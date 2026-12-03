@@ -2,6 +2,7 @@ import { builtinModules } from 'node:module';
 import type { Finding } from '../types.ts';
 import { clip, ext, JS_EXT, ruleFinding, type Rule, type RuleContext } from './common.ts';
 import { L, t } from '../i18n.ts';
+import { aliasesFor, isLocalImport, isPrivatePackage, npmrcInfo, workspacePackages, type Aliases, type NpmrcInfo } from './project.ts';
 
 const IMPORT_RE =
   /(?:(?<![@\w.$])import\s+(?:type\s+)?(?:[\w*{}\s,]+\s+from\s+)?|\bimport\s*\(\s*|\brequire\s*\(\s*|\bexport\s+(?:\*|\{[^}]*\})\s+from\s+)['"]([^'"]+)['"]/g;
@@ -41,55 +42,95 @@ export function existsInNpm(name: string): Promise<boolean | null> {
   return p;
 }
 
+function readPackageJson(pjPath: string, ctx: RuleContext, cache: Map<string, PackageJson | null>): PackageJson | null {
+  if (!cache.has(pjPath)) {
+    const raw = ctx.readFile(pjPath);
+    let pj: PackageJson | null = null;
+    if (raw) {
+      try {
+        const j = JSON.parse(raw);
+        const deps = new Set<string>();
+        for (const key of ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies']) {
+          for (const d of Object.keys(j[key] ?? {})) deps.add(d);
+        }
+        const workspaceNames = new Set<string>();
+        if (j.name) workspaceNames.add(j.name);
+        pj = { path: pjPath, deps, workspaceNames };
+      } catch {
+        pj = null;
+      }
+    }
+    cache.set(pjPath, pj);
+  }
+  return cache.get(pjPath) ?? null;
+}
+
+/**
+ * The nearest package.json above the file, with the dependencies of every package.json further up
+ * added in: in a monorepo, shared dependencies usually live only in the root one.
+ */
 function findPackageJson(filePath: string, ctx: RuleContext, cache: Map<string, PackageJson | null>): PackageJson | null {
   const parts = filePath.split('/');
   parts.pop();
-  while (true) {
+  let nearest: PackageJson | null = null;
+  const deps = new Set<string>();
+  const names = new Set<string>();
+  for (;;) {
     const dir = parts.join('/');
-    const pjPath = dir ? `${dir}/package.json` : 'package.json';
-    if (!cache.has(pjPath)) {
-      const raw = ctx.readFile(pjPath);
-      if (raw) {
-        try {
-          const j = JSON.parse(raw);
-          const deps = new Set<string>();
-          for (const key of ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies']) {
-            for (const d of Object.keys(j[key] ?? {})) deps.add(d);
-          }
-          const workspaceNames = new Set<string>();
-          if (j.name) workspaceNames.add(j.name);
-          cache.set(pjPath, { path: pjPath, deps, workspaceNames });
-        } catch {
-          cache.set(pjPath, null);
-        }
-      } else cache.set(pjPath, null);
+    const pj = readPackageJson(dir ? `${dir}/package.json` : 'package.json', ctx, cache);
+    if (pj) {
+      nearest ??= pj;
+      for (const d of pj.deps) deps.add(d);
+      for (const n of pj.workspaceNames) names.add(n);
     }
-    const found = cache.get(pjPath);
-    if (found) return found;
-    if (!dir) return null;
+    if (!dir) break;
     parts.pop();
   }
+  return nearest ? { path: nearest.path, deps, workspaceNames: names } : null;
+}
+
+/** Whether position i of a line falls inside a quoted string that opened earlier on the same line. */
+export function insideString(line: string, i: number): boolean {
+  let quote: string | null = null;
+  for (let k = 0; k < i; k++) {
+    const c = line[k];
+    if (quote) {
+      if (c === '\\') k++;
+      else if (c === quote) quote = null;
+    } else if (c === '"' || c === "'" || c === '`') quote = c;
+    else if (c === '/' && line[k + 1] === '/') return false; // the rest is a comment
+  }
+  return quote !== null;
 }
 
 export function makeImportsRule(): Rule {
   const pjCache = new Map<string, PackageJson | null>();
+  const aliasCache = new Map<string, Aliases>();
+  let workspace: Set<string> | undefined;
+  let npmrc: NpmrcInfo | undefined;
   return {
     id: 'phantom-import',
     async check(file, ctx) {
       if (!JS_EXT.has(ext(file.path)) || file.status === 'deleted') return [];
       const pj = findPackageJson(file.path, ctx, pjCache);
       if (!pj) return [];
+      const aliases = aliasesFor(file.path, ctx, aliasCache);
+      workspace ??= workspacePackages(ctx.root);
+      npmrc ??= npmrcInfo(ctx.root);
       const seen = new Set<string>();
       const out: Finding[] = [];
       for (const l of file.added) {
         IMPORT_RE.lastIndex = 0;
         let m: RegExpExecArray | null;
         while ((m = IMPORT_RE.exec(l.text))) {
+          if (insideString(l.text, m.index)) continue; // an import written inside a string (fixtures, docs, codegen)
           const name = packageName(m[1]);
-          if (!name || seen.has(name) || pj.deps.has(name) || pj.workspaceNames.has(name)) continue;
-          if (name.startsWith('@types/')) continue;
+          if (!name || seen.has(name) || pj.deps.has(name) || pj.workspaceNames.has(name) || workspace.has(name)) continue;
+          if (name.startsWith('@types/') || isLocalImport(m[1], aliases, ctx.root)) continue;
           seen.add(name);
-          const exists = ctx.checkRegistry ? await existsInNpm(name) : null;
+          // Packages from a private registry are never looked up on the public one (their names stay inside).
+          const internal = isPrivatePackage(name, npmrc);
+          const exists = ctx.checkRegistry && !internal ? await existsInNpm(name) : null;
           if (exists === false) {
             out.push(
               ruleFinding({
@@ -110,7 +151,9 @@ export function makeImportsRule(): Rule {
                 rule: 'undeclared-import',
                 file: file.path,
                 line: l.n,
-                severity: 'major',
+                // Without the registry check (work setups, private packages) it can't be told apart from
+                // something the build resolves another way, so it informs instead of blocking.
+                severity: ctx.checkRegistry && !internal ? 'major' : 'minor',
                 category: 'bug',
                 title: t(`Se usa "${name}" pero no está en ${pj.path}`, `"${name}" is used but isn't in ${pj.path}`),
                 explanation: L('El paquete no figura en las dependencias. En tu máquina puede andar porque está instalado de rebote, pero en el servidor o en otra máquina el build se rompe.', 'The package isn\'t in the dependencies. It may work on your machine because it\'s installed indirectly, but on the server or another machine the build breaks.'),
