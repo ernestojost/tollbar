@@ -5,6 +5,7 @@ import { appendHistory } from './history.ts';
 import { agentPrompt } from './report.ts';
 import { review, type ReviewResult } from './review.ts';
 import type { Severity } from './types.ts';
+import { t } from './i18n.ts';
 
 /**
  * Claude Code Stop hook: when the agent is about to say "done", review what it left uncommitted.
@@ -95,10 +96,13 @@ export async function claudeStop(input: HookInput, opts: { ai: boolean; gate: Se
 
   const many = roots.length > 1;
   const reason = [
-    `tollbar revisó los cambios sin commitear y encontró problemas que hay que resolver antes de terminar:`,
-    ...blocking.flatMap((r) => ['', ...(many ? [`En ${r.root}:`] : []), agentPrompt(r)]),
+    t(`tollbar revisó los cambios sin commitear y encontró problemas que hay que resolver antes de terminar:`, `tollbar reviewed the uncommitted changes and found problems to fix before finishing:`),
+    ...blocking.flatMap((r) => ['', ...(many ? [t(`En ${r.root}:`, `In ${r.root}:`)] : []), agentPrompt(r)]),
     '',
-    'Arreglá los que sean reales. Si alguno te parece una falsa alarma, no lo ignores por tu cuenta: explicale al usuario por qué en tu respuesta, y él decide si lo anota con "tollbar ignore".',
+    t(
+      'Arreglá los que sean reales. Si alguno te parece una falsa alarma, no lo ignores por tu cuenta: explicale al usuario por qué en tu respuesta, y él decide si lo anota con "tollbar ignore".',
+      'Fix the real ones. If one looks like a false alarm, do not ignore it on your own: explain why to the user in your reply, and they decide whether to record it with "tollbar ignore".',
+    ),
   ].join('\n');
   return { block: true, reason, result: blocking[0] };
 }
@@ -119,7 +123,7 @@ export function installHook(cwd: string, opts: { ai: boolean; local: boolean }):
     try {
       settings = JSON.parse(readFileSync(path, 'utf8'));
     } catch {
-      throw new Error(`${path} no es JSON válido; no lo toco.`);
+      throw new Error(t(`${path} no es JSON válido; no lo toco.`, `${path} is not valid JSON; leaving it alone.`));
     }
   }
   const command = `${HOOK_MARK}${opts.ai ? ' --ai' : ''}`;

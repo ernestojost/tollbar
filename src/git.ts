@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Range } from './types.ts';
+import { t } from './i18n.ts';
 
 const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 export const DEPLOY_REF = 'refs/tollbar/last-deploy';
@@ -17,13 +18,13 @@ export function git(cwd: string, args: string[], allowFail = false): string {
   } catch (err) {
     if (allowFail) return '';
     const e = err as { stderr?: string; message: string };
-    throw new Error(`git ${args.join(' ')} falló: ${(e.stderr || e.message).trim()}`);
+    throw new Error(t(`git ${args.join(' ')} falló: ${(e.stderr || e.message).trim()}`, `git ${args.join(' ')} failed: ${(e.stderr || e.message).trim()}`));
   }
 }
 
 export function repoRoot(cwd: string): string {
   const out = git(cwd, ['rev-parse', '--show-toplevel'], true).trim();
-  if (!out) throw new Error('No estás dentro de un repositorio git.');
+  if (!out) throw new Error(t('No estás dentro de un repositorio git.', 'Not inside a git repository.'));
   return out;
 }
 
@@ -51,8 +52,8 @@ export interface RangeOptions {
 export function resolveRange(root: string, opts: RangeOptions): Range {
   if (opts.all) {
     const head = verify(root, 'HEAD');
-    if (!head) throw new Error('El repositorio no tiene commits todavía.');
-    return { base: EMPTY_TREE, head: 'HEAD', label: `todo el proyecto (${shortSha(root, head)})`, includeUntracked: false };
+    if (!head) throw new Error(t('El repositorio no tiene commits todavía.', 'The repository has no commits yet.'));
+    return { base: EMPTY_TREE, head: 'HEAD', label: t(`todo el proyecto (${shortSha(root, head)})`, `whole project (${shortSha(root, head)})`), includeUntracked: false };
   }
   if (opts.sinceDeploy) {
     const deployed = verify(root, DEPLOY_REF);
@@ -60,39 +61,39 @@ export function resolveRange(root: string, opts: RangeOptions): Range {
       const fallback = resolveRange(root, { ...opts, sinceDeploy: false });
       return {
         ...fallback,
-        note: 'No hay ningún deploy marcado todavía: revisé el último cambio. Después de deployar corré "tollbar mark-deploy".',
+        note: t('No hay ningún deploy marcado todavía: revisé el último cambio. Después de deployar corré "tollbar mark-deploy".', 'No deploy is marked yet: reviewed the latest change. After deploying, run "tollbar mark-deploy".'),
       };
     }
     const dirty = hasLocalChanges(root);
     return {
       base: deployed,
       head: dirty ? 'WORKTREE' : 'HEAD',
-      label: `cambios desde el último deploy (${shortSha(root, deployed)})${dirty ? ' + sin commitear' : ''}`,
+      label: t(`cambios desde el último deploy (${shortSha(root, deployed)})${dirty ? ' + sin commitear' : ''}`, `changes since the last deploy (${shortSha(root, deployed)})${dirty ? ' + uncommitted' : ''}`),
       includeUntracked: dirty,
     };
   }
   if (opts.commit) {
     const sha = verify(root, opts.commit);
-    if (!sha) throw new Error(`No encuentro el commit ${opts.commit}`);
+    if (!sha) throw new Error(t(`No encuentro el commit ${opts.commit}`, `Commit not found: ${opts.commit}`));
     const parent = verify(root, `${sha}~1`) || EMPTY_TREE;
     return { base: parent, head: sha, label: `commit ${shortSha(root, sha)}`, includeUntracked: false };
   }
   if (opts.base) {
     const baseSha = verify(root, opts.base);
-    if (!baseSha) throw new Error(`No encuentro la rama o commit ${opts.base}`);
+    if (!baseSha) throw new Error(t(`No encuentro la rama o commit ${opts.base}`, `Branch or commit not found: ${opts.base}`));
     const headSha = opts.head ? verify(root, opts.head) : 'HEAD';
-    if (!headSha) throw new Error(`No encuentro el commit ${opts.head}`);
+    if (!headSha) throw new Error(t(`No encuentro el commit ${opts.head}`, `Commit not found: ${opts.head}`));
     const mergeBase = git(root, ['merge-base', baseSha, headSha], true).trim() || baseSha;
-    return { base: mergeBase, head: headSha, label: opts.label ?? `cambios contra ${opts.base}`, includeUntracked: false };
+    return { base: mergeBase, head: headSha, label: opts.label ?? t(`cambios contra ${opts.base}`, `changes against ${opts.base}`), includeUntracked: false };
   }
   if (opts.uncommitted || hasLocalChanges(root)) {
     const head = verify(root, 'HEAD') || EMPTY_TREE;
-    return { base: head, head: 'WORKTREE', label: 'cambios sin commitear', includeUntracked: true };
+    return { base: head, head: 'WORKTREE', label: t('cambios sin commitear', 'uncommitted changes'), includeUntracked: true };
   }
   const head = verify(root, 'HEAD');
-  if (!head) throw new Error('El repositorio no tiene commits todavía.');
+  if (!head) throw new Error(t('El repositorio no tiene commits todavía.', 'The repository has no commits yet.'));
   const parent = verify(root, 'HEAD~1') || EMPTY_TREE;
-  return { base: parent, head: 'HEAD', label: `último commit (${shortSha(root, head)})`, includeUntracked: false };
+  return { base: parent, head: 'HEAD', label: t(`último commit (${shortSha(root, head)})`, `last commit (${shortSha(root, head)})`), includeUntracked: false };
 }
 
 export function hasLocalChanges(root: string): boolean {
@@ -181,7 +182,7 @@ export function changedFiles(root: string, from: string, to: string): string[] {
 
 export function markDeploy(root: string): string {
   const head = verify(root, 'HEAD');
-  if (!head) throw new Error('El repositorio no tiene commits todavía.');
+  if (!head) throw new Error(t('El repositorio no tiene commits todavía.', 'The repository has no commits yet.'));
   git(root, ['update-ref', DEPLOY_REF, head]);
   return shortSha(root, head);
 }

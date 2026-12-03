@@ -11,6 +11,7 @@ import { runRules } from './rules/index.ts';
 import { fingerprint } from './rules/common.ts';
 import { redactSecrets } from './rules/secrets.ts';
 import { isSuppressed, loadLearnings } from './learnings.ts';
+import { t } from './i18n.ts';
 import {
   CATEGORIES,
   SEVERITY_RANK,
@@ -128,7 +129,7 @@ function buildBatches(root: string, files: FileDiff[], read: (p: string) => stri
     cur.body += (cur.body ? '\n\n' : '') + block;
   }
   if (cur.files.length && batches.length < MAX_BATCHES) batches.push(cur);
-  if (left.length) progress(`El cambio es muy grande: ${left.length} archivos quedan sin revisión de IA (solo reglas).`);
+  if (left.length) progress(t(`El cambio es muy grande: ${left.length} archivos quedan sin revisión de IA (solo reglas).`, `The change is very large: ${left.length} files get no AI review (rules only).`));
   return { batches, left };
 }
 
@@ -136,7 +137,7 @@ function buildBatches(root: string, files: FileDiff[], read: (p: string) => stri
 function cleanSuggestion(raw: unknown, current: string | undefined): string | undefined {
   if (typeof raw !== 'string') return undefined;
   const s = raw.replace(/^```\w*\n?/, '').replace(/\n?```\s*$/, '').replace(/\s+$/, '');
-  if (!s.trim() || s.includes('[SECRETO-OCULTO]')) return undefined;
+  if (!s.trim() || s.includes('[REDACTED]')) return undefined;
   if (current !== undefined && s.trim() === current.trim()) return undefined;
   return s;
 }
@@ -144,7 +145,7 @@ function cleanSuggestion(raw: unknown, current: string | undefined): string | un
 /** Checks that an AI finding points at a real changed line and quotes real code. */
 function validate(raw: any, batch: Batch, read: (p: string) => string | null): { finding?: Finding; reason?: string } {
   const file = batch.files.find((f) => f.path === raw?.file) ?? batch.files.find((f) => String(raw?.file ?? '').endsWith(f.path));
-  if (!file) return { reason: `archivo "${raw?.file}" no está en el cambio` };
+  if (!file) return { reason: t(`archivo "${raw?.file}" no está en el cambio`, `file "${raw?.file}" is not in the change`) };
   const severity: Severity = ['critical', 'major', 'minor', 'info'].includes(raw.severity) ? raw.severity : 'minor';
   const category: Category = (CATEGORIES as string[]).includes(raw.category) ? raw.category : 'bug';
   const evidence = (
@@ -171,8 +172,8 @@ function validate(raw: any, batch: Batch, read: (p: string) => string | null): {
   if (!Number.isFinite(line) || !nearAdded(line) || (lines.length && !evidenceNear(line))) {
     const hit = ev ? file.added.find((l) => norm(l.text).includes(ev)) : undefined;
     if (hit) line = hit.n;
-    else if (!Number.isFinite(line) || !nearAdded(line)) return { reason: 'apunta a una línea que el cambio no toca' };
-    else return { reason: 'la cita no coincide con el código' };
+    else if (!Number.isFinite(line) || !nearAdded(line)) return { reason: t('apunta a una línea que el cambio no toca', 'points at a line the change does not touch') };
+    else return { reason: t('la cita no coincide con el código', 'the quote does not match the code') };
   }
 
   return {
@@ -242,7 +243,7 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
     return cache.get(p) ?? null;
   };
 
-  progress(`Revisando ${files.length} archivos (${range.label})…`);
+  progress(t(`Revisando ${files.length} archivos (${range.label})…`, `Reviewing ${files.length} files (${range.label})…`));
   const ruleFindings = await runRules(files, { root, readFile: read, checkRegistry: config.checkRegistry, audit: opts.all }, config.disabledRules);
 
   const result: ReviewResult = {
@@ -287,7 +288,7 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
     const spent = spentThisMonth();
     result.monthSpentUsd = spent;
     if (spent >= budget) {
-      result.notes.push(`Tope mensual de US$${budget} alcanzado (llevás US$${spent.toFixed(2)}): esta revisión va solo con reglas.`);
+      result.notes.push(t(`Tope mensual de US$${budget} alcanzado (llevás US$${spent.toFixed(2)}): esta revisión va solo con reglas.`, `Monthly cap of US$${budget} reached (US$${spent.toFixed(2)} so far): this review runs with rules only.`));
       driver = null;
     }
   }
@@ -332,7 +333,7 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
       const left = budget - (result.monthSpentUsd ?? 0);
       if (estimate > left) {
         result.notes.push(
-          `Esta revisión costaría ~US$${estimate.toFixed(2)} y te quedan US$${left.toFixed(2)} del tope mensual: va solo con reglas.`,
+          t(`Esta revisión costaría ~US$${estimate.toFixed(2)} y te quedan US$${left.toFixed(2)} del tope mensual: va solo con reglas.`, `This review would cost ~US$${estimate.toFixed(2)} and you have US$${left.toFixed(2)} left this month: rules only.`),
         );
         batches = [];
         result.ai = null;
@@ -340,7 +341,7 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
     }
 
     for (const [i, batch] of batches.entries()) {
-      progress(`IA revisando${batches.length > 1 ? ` (parte ${i + 1}/${batches.length})` : ''} con ${llm.name}…`);
+      progress(t(`IA revisando${batches.length > 1 ? ` (parte ${i + 1}/${batches.length})` : ''} con ${llm.name}…`, `AI reviewing${batches.length > 1 ? ` (part ${i + 1}/${batches.length})` : ''} with ${llm.name}…`));
       const hints = ruleFindings
         .filter((f) => batch.files.some((b) => b.path === f.file))
         .map((f) => `- ${f.file}:${f.line} [${f.severity}] ${f.title}`)
@@ -362,7 +363,7 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
           else
             result.dropped.push({
               finding: { ...r, id: '', source: 'ai', title: String(r?.title ?? ''), explanation: '' } as Finding,
-              reason: v.reason ?? 'inválido',
+              reason: v.reason ?? t('inválido', 'invalid'),
             });
         }
       } catch (err) {
@@ -371,7 +372,7 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
     }
 
     if (config.ai.verify && aiFindings.length) {
-      progress(`Verificando ${aiFindings.length} hallazgos de la IA…`);
+      progress(t(`Verificando ${aiFindings.length} hallazgos de la IA…`, `Verifying ${aiFindings.length} AI findings…`));
       const toVerify = aiFindings.slice(0, MAX_VERIFY);
       const prompt = toVerify
         .map(
@@ -386,13 +387,13 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
         aiFindings = aiFindings.filter((f, i) => {
           const v = i < toVerify.length ? verdicts.get(`h${i}`) : undefined;
           if (v && v.keep === false) {
-            result.dropped.push({ finding: f, reason: `verificación: ${v.reason}` });
+            result.dropped.push({ finding: f, reason: t(`verificación: ${v.reason}`, `verification: ${v.reason}`) });
             return false;
           }
           return true;
         });
       } catch (err) {
-        result.aiErrors.push(`verificación: ${(err as Error).message}`);
+        result.aiErrors.push(t(`verificación: ${(err as Error).message}`, `verification: ${(err as Error).message}`));
       }
     }
   }
@@ -406,7 +407,7 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
       f.source === 'ai' &&
       merged.some((m) => m.source === 'rule' && m.file === f.file && Math.abs(m.line - f.line) <= 1 && (m.category === f.category || m.severity === f.severity))
     ) {
-      result.dropped.push({ finding: f, reason: 'ya lo reporta una regla' });
+      result.dropped.push({ finding: f, reason: t('ya lo reporta una regla', 'a rule already reports it') });
       continue;
     }
     seen.add(f.id);
@@ -423,7 +424,7 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
   }
   if (result.suppressed.length) {
     result.notes.push(
-      `${result.suppressed.length} ${result.suppressed.length === 1 ? 'hallazgo no se muestra porque está' : 'hallazgos no se muestran porque están'} en ${config.learningsFile}.`,
+      t(`${result.suppressed.length} ${result.suppressed.length === 1 ? 'hallazgo no se muestra porque está' : 'hallazgos no se muestran porque están'} en ${config.learningsFile}.`, `${result.suppressed.length} ${result.suppressed.length === 1 ? 'finding is hidden because it is' : 'findings are hidden because they are'} in ${config.learningsFile}.`),
     );
   }
 

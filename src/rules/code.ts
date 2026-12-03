@@ -1,5 +1,6 @@
 import type { Category, FileDiff, Finding, Severity } from '../types.ts';
 import { clip, ext, isTestFile, JS_EXT, PHP_EXT, ruleFinding, type Rule, type RuleContext } from './common.ts';
+import { L, type Msg } from '../i18n.ts';
 
 interface LineRule {
   id: string;
@@ -13,9 +14,9 @@ interface LineRule {
   fileIf?: RegExp;
   severity: Severity;
   category: Category;
-  title: string;
-  explanation: string;
-  fix: string;
+  title: Msg;
+  explanation: Msg;
+  fix: Msg;
 }
 
 const PY_EXT = new Set(['py']);
@@ -27,10 +28,9 @@ const LINE_RULES: LineRule[] = [
     re: /(\/\/|#|\/\*|<!--|\{\/\*)\s*(\.{3}|…)\s*(rest|existing|remaining|resto|el resto|c[oó]digo (existente|anterior)|same as|unchanged|sin cambios|igual que|other|más|mas)\b/i,
     severity: 'major',
     category: 'ai-slop',
-    title: 'Parece código cortado por la IA',
-    explanation:
-      'Este comentario ("... resto del código") es típico de cuando una IA resume en vez de escribir el archivo completo. Lo que había ahí probablemente se borró.',
-    fix: 'Compará con la versión anterior del archivo y recuperá lo que falta, o pedile al agente que escriba el archivo completo.',
+    title: L('Parece código cortado por la IA', 'Looks like code the AI cut short'),
+    explanation: L('Este comentario ("... resto del código") es típico de cuando una IA resume en vez de escribir el archivo completo. Lo que había ahí probablemente se borró.', 'This comment ("... rest of the code") is typical of an AI summarizing instead of writing the whole file. Whatever was there was probably deleted.'),
+    fix: L('Compará con la versión anterior del archivo y recuperá lo que falta, o pedile al agente que escriba el archivo completo.', 'Compare with the previous version of the file and restore what\'s missing, or ask the agent to write the complete file.'),
   },
   {
     id: 'ai-not-implemented',
@@ -38,9 +38,9 @@ const LINE_RULES: LineRule[] = [
     skipTests: true,
     severity: 'major',
     category: 'ai-slop',
-    title: 'Quedó una función sin implementar',
-    explanation: 'Cuando el programa llegue a esta línea va a fallar a propósito: la función nunca se terminó.',
-    fix: 'Implementala o sacá el camino que la llama.',
+    title: L('Quedó una función sin implementar', 'A function was left unimplemented'),
+    explanation: L('Cuando el programa llegue a esta línea va a fallar a propósito: la función nunca se terminó.', 'When the program reaches this line it will fail on purpose: the function was never finished.'),
+    fix: L('Implementala o sacá el camino que la llama.', 'Implement it or remove the path that calls it.'),
   },
   {
     id: 'ai-placeholder',
@@ -48,9 +48,9 @@ const LINE_RULES: LineRule[] = [
     skipTests: true,
     severity: 'minor',
     category: 'ai-slop',
-    title: 'Quedó un placeholder ("implementar después")',
-    explanation: 'Hay una parte marcada como provisoria. Si llega así a producción, puede mostrar datos falsos o no hacer nada.',
-    fix: 'Terminá esa parte o dejala anotada como pendiente fuera del código que se deploya.',
+    title: L('Quedó un placeholder ("implementar después")', 'A placeholder was left ("implement later")'),
+    explanation: L('Hay una parte marcada como provisoria. Si llega así a producción, puede mostrar datos falsos o no hacer nada.', 'Part of this is marked as temporary. If it reaches production like this, it may show fake data or do nothing.'),
+    fix: L('Terminá esa parte o dejala anotada como pendiente fuera del código que se deploya.', 'Finish that part, or track it as pending outside the code you deploy.'),
   },
   {
     id: 'lorem-ipsum',
@@ -58,18 +58,18 @@ const LINE_RULES: LineRule[] = [
     skipTests: true,
     severity: 'minor',
     category: 'ai-slop',
-    title: 'Quedó texto de relleno (lorem ipsum)',
-    explanation: 'El texto de ejemplo va a verse en el sitio si se deploya así.',
-    fix: 'Reemplazalo por el texto real.',
+    title: L('Quedó texto de relleno (lorem ipsum)', 'Filler text was left (lorem ipsum)'),
+    explanation: L('El texto de ejemplo va a verse en el sitio si se deploya así.', 'The sample text will show up on the site if you deploy like this.'),
+    fix: L('Reemplazalo por el texto real.', 'Replace it with the real text.'),
   },
   {
     id: 'empty-catch',
     re: /catch\s*(\([^)]*\))?\s*\{\s*\}/,
     severity: 'minor',
     category: 'bug',
-    title: 'Se tragan los errores sin avisar',
-    explanation: 'Si algo falla acá, nadie se va a enterar: el error se ignora en silencio y el problema aparece después, más difícil de encontrar.',
-    fix: 'Registrá el error (console.error / error_log) o mostrá un mensaje; si de verdad se puede ignorar, dejá un comentario explicando por qué.',
+    title: L('Se tragan los errores sin avisar', 'Errors are swallowed silently'),
+    explanation: L('Si algo falla acá, nadie se va a enterar: el error se ignora en silencio y el problema aparece después, más difícil de encontrar.', 'If something fails here, nobody will know: the error is ignored and the problem shows up later, when it\'s harder to find.'),
+    fix: L('Registrá el error (console.error / error_log) o mostrá un mensaje; si de verdad se puede ignorar, dejá un comentario explicando por qué.', 'Log the error (console.error / error_log) or show a message; if it really can be ignored, leave a comment explaining why.'),
   },
   {
     id: 'empty-except',
@@ -77,9 +77,9 @@ const LINE_RULES: LineRule[] = [
     re: /^\s*except(\s+[\w.,() ]+)?\s*:\s*pass\s*$/,
     severity: 'minor',
     category: 'bug',
-    title: 'Se tragan los errores sin avisar',
-    explanation: 'Si algo falla acá, nadie se va a enterar: el error se ignora en silencio.',
-    fix: 'Registrá el error con logging o manejalo; no uses un except vacío.',
+    title: L('Se tragan los errores sin avisar', 'Errors are swallowed silently'),
+    explanation: L('Si algo falla acá, nadie se va a enterar: el error se ignora en silencio.', 'If something fails here, nobody will know: the error is ignored silently.'),
+    fix: L('Registrá el error con logging o manejalo; no uses un except vacío.', 'Log the error or handle it; don\'t use an empty except.'),
   },
 
   // ---- debug que no debería llegar a producción ----
@@ -88,18 +88,18 @@ const LINE_RULES: LineRule[] = [
     re: /define\(\s*['"]WP_DEBUG(_DISPLAY)?['"]\s*,\s*true/i,
     severity: 'major',
     category: 'deploy',
-    title: 'WP_DEBUG quedó activado',
-    explanation: 'Con el modo debug prendido, WordPress muestra errores con rutas del servidor a cualquier visitante.',
-    fix: "Ponelo en false en producción (o usá WP_DEBUG_LOG sin WP_DEBUG_DISPLAY).",
+    title: L('WP_DEBUG quedó activado', 'WP_DEBUG was left on'),
+    explanation: L('Con el modo debug prendido, WordPress muestra errores con rutas del servidor a cualquier visitante.', 'With debug mode on, WordPress shows errors with server paths to every visitor.'),
+    fix: L("Ponelo en false en producción (o usá WP_DEBUG_LOG sin WP_DEBUG_DISPLAY).", "Set it to false in production (or use WP_DEBUG_LOG without WP_DEBUG_DISPLAY)."),
   },
   {
     id: 'debug-php',
     re: /ini_set\(\s*['"]display_errors['"]\s*,\s*['"]?(1|on|true)['"]?\s*\)|APP_DEBUG\s*=\s*true/i,
     severity: 'major',
     category: 'deploy',
-    title: 'Se muestran los errores en pantalla',
-    explanation: 'Los visitantes van a ver mensajes de error con información interna del servidor.',
-    fix: 'Desactivá display_errors / APP_DEBUG en producción y mandá los errores a un log.',
+    title: L('Se muestran los errores en pantalla', 'Errors are shown on screen'),
+    explanation: L('Los visitantes van a ver mensajes de error con información interna del servidor.', 'Visitors will see error messages with internal server information.'),
+    fix: L('Desactivá display_errors / APP_DEBUG en producción y mandá los errores a un log.', 'Turn off display_errors / APP_DEBUG in production and send errors to a log.'),
   },
   {
     id: 'debug-js',
@@ -108,9 +108,9 @@ const LINE_RULES: LineRule[] = [
     unless: /\/\/.*debugger|['"`][^'"`]*debugger[^'"`]*['"`]/,
     severity: 'major',
     category: 'deploy',
-    title: 'Quedó un "debugger" en el código',
-    explanation: 'Frena la ejecución en el navegador de quien tenga las herramientas de desarrollo abiertas.',
-    fix: 'Borrá la línea.',
+    title: L('Quedó un "debugger" en el código', 'A "debugger" statement was left in the code'),
+    explanation: L('Frena la ejecución en el navegador de quien tenga las herramientas de desarrollo abiertas.', 'It pauses execution in the browser of anyone with developer tools open.'),
+    fix: L('Borrá la línea.', 'Delete the line.'),
   },
   {
     id: 'debug-print',
@@ -119,9 +119,9 @@ const LINE_RULES: LineRule[] = [
     re: /^\s*(var_dump|print_r|var_export|dd|dump)\s*\(/,
     severity: 'minor',
     category: 'deploy',
-    title: 'Quedó un var_dump / print_r de prueba',
-    explanation: 'Imprime datos internos en la página, a la vista de los visitantes.',
-    fix: 'Borralo o usá error_log() si necesitás registrarlo.',
+    title: L('Quedó un var_dump / print_r de prueba', 'A test var_dump / print_r was left'),
+    explanation: L('Imprime datos internos en la página, a la vista de los visitantes.', 'It prints internal data on the page, in front of visitors.'),
+    fix: L('Borralo o usá error_log() si necesitás registrarlo.', 'Delete it, or use error_log() if you need to record it.'),
   },
 
   // ---- PHP / WordPress ----
@@ -132,10 +132,9 @@ const LINE_RULES: LineRule[] = [
     unless: /->prepare\s*\(/,
     severity: 'critical',
     category: 'security',
-    title: 'Consulta SQL armada con variables (inyección SQL)',
-    explanation:
-      'La consulta mete una variable directo en el SQL. Si esa variable viene del usuario, alguien puede leer o borrar la base de datos entera.',
-    fix: 'Usá $wpdb->prepare() con %s / %d en lugar de concatenar la variable.',
+    title: L('Consulta SQL armada con variables (inyección SQL)', 'SQL query built with variables (SQL injection)'),
+    explanation: L('La consulta mete una variable directo en el SQL. Si esa variable viene del usuario, alguien puede leer o borrar la base de datos entera.', 'The query puts a variable straight into the SQL. If that variable comes from the user, someone can read or delete the whole database.'),
+    fix: L('Usá $wpdb->prepare() con %s / %d en lugar de concatenar la variable.', 'Use $wpdb->prepare() with %s / %d instead of concatenating the variable.'),
   },
   {
     id: 'php-sql-injection',
@@ -143,9 +142,9 @@ const LINE_RULES: LineRule[] = [
     re: /(mysqli_query|->query|mysql_query|pg_query)\s*\([^;]*\$_(GET|POST|REQUEST|COOKIE)/,
     severity: 'critical',
     category: 'security',
-    title: 'Consulta SQL con datos del usuario (inyección SQL)',
-    explanation: 'Lo que manda el visitante va directo a la base de datos. Con eso pueden leer, cambiar o borrar todo.',
-    fix: 'Usá consultas preparadas (prepare + bind) y nunca metas $_GET/$_POST en el SQL.',
+    title: L('Consulta SQL con datos del usuario (inyección SQL)', 'SQL query with user input (SQL injection)'),
+    explanation: L('Lo que manda el visitante va directo a la base de datos. Con eso pueden leer, cambiar o borrar todo.', 'What the visitor sends goes straight to the database. With that they can read, change or delete everything.'),
+    fix: L('Usá consultas preparadas (prepare + bind) y nunca metas $_GET/$_POST en el SQL.', 'Use prepared statements (prepare + bind) and never put $_GET/$_POST into SQL.'),
   },
   {
     id: 'php-xss',
@@ -154,9 +153,9 @@ const LINE_RULES: LineRule[] = [
     unless: /(esc_html|esc_attr|esc_url|htmlspecialchars|htmlentities|intval|absint|sanitize_\w+|wp_kses)\s*\(/,
     severity: 'critical',
     category: 'security',
-    title: 'Se muestra en la página algo que mandó el usuario, sin limpiar (XSS)',
-    explanation: 'Alguien puede armar un link que ejecute código en el navegador de otro visitante y robarle la sesión.',
-    fix: 'Escapalo antes de mostrarlo: esc_html() / esc_attr() en WordPress, htmlspecialchars() en PHP plano.',
+    title: L('Se muestra en la página algo que mandó el usuario, sin limpiar (XSS)', 'User input is printed on the page without escaping (XSS)'),
+    explanation: L('Alguien puede armar un link que ejecute código en el navegador de otro visitante y robarle la sesión.', 'Someone can craft a link that runs code in another visitor\'s browser and steal their session.'),
+    fix: L('Escapalo antes de mostrarlo: esc_html() / esc_attr() en WordPress, htmlspecialchars() en PHP plano.', 'Escape it before printing: esc_html() / esc_attr() in WordPress, htmlspecialchars() in plain PHP.'),
   },
   {
     id: 'php-code-exec',
@@ -164,10 +163,9 @@ const LINE_RULES: LineRule[] = [
     re: /\b(eval|assert|create_function)\s*\(\s*\$|\b(shell_exec|system|passthru|exec|popen|proc_open)\s*\([^)]*\$|`[^`]*\$_(GET|POST|REQUEST)|eval\s*\(\s*(base64_decode|gzinflate|str_rot13)/,
     severity: 'critical',
     category: 'security',
-    title: 'Se ejecuta código o comandos armados con variables',
-    explanation:
-      'Si esa variable la controla alguien de afuera, puede ejecutar cualquier comando en tu servidor. Este patrón también es típico de sitios hackeados.',
-    fix: 'Evitá eval/exec con datos variables; si hace falta un comando, usá escapeshellarg() y una lista cerrada de valores permitidos.',
+    title: L('Se ejecuta código o comandos armados con variables', 'Code or shell commands are built from variables'),
+    explanation: L('Si esa variable la controla alguien de afuera, puede ejecutar cualquier comando en tu servidor. Este patrón también es típico de sitios hackeados.', 'If an outsider controls that variable, they can run any command on your server. This pattern is also typical of hacked sites.'),
+    fix: L('Evitá eval/exec con datos variables; si hace falta un comando, usá escapeshellarg() y una lista cerrada de valores permitidos.', 'Avoid eval/exec with variable data; if you need a command, use escapeshellarg() and an allowlist of values.'),
   },
   {
     id: 'php-file-include',
@@ -175,9 +173,9 @@ const LINE_RULES: LineRule[] = [
     re: /\b(include|require)(_once)?\s*\(?\s*[^;]*\$_(GET|POST|REQUEST|COOKIE)/,
     severity: 'critical',
     category: 'security',
-    title: 'Se incluye un archivo que elige el usuario',
-    explanation: 'Alguien puede hacer que el servidor cargue archivos que no debería, incluso con código malicioso.',
-    fix: 'Usá una lista cerrada de archivos permitidos en lugar del valor que llega por la URL.',
+    title: L('Se incluye un archivo que elige el usuario', 'A file chosen by the user is included'),
+    explanation: L('Alguien puede hacer que el servidor cargue archivos que no debería, incluso con código malicioso.', 'Someone can make the server load files it shouldn\'t, even malicious code.'),
+    fix: L('Usá una lista cerrada de archivos permitidos en lugar del valor que llega por la URL.', 'Use an allowlist of files instead of the value that comes in the URL.'),
   },
   {
     id: 'php-unserialize',
@@ -185,9 +183,9 @@ const LINE_RULES: LineRule[] = [
     re: /\bunserialize\s*\(\s*[^)]*\$_(GET|POST|REQUEST|COOKIE)/,
     severity: 'critical',
     category: 'security',
-    title: 'unserialize() con datos del usuario',
-    explanation: 'Con datos armados a propósito, alguien puede ejecutar código en el servidor.',
-    fix: 'Usá json_decode() en lugar de unserialize() para datos que vienen de afuera.',
+    title: L('unserialize() con datos del usuario', 'unserialize() with user input'),
+    explanation: L('Con datos armados a propósito, alguien puede ejecutar código en el servidor.', 'With crafted data, someone can run code on the server.'),
+    fix: L('Usá json_decode() en lugar de unserialize() para datos que vienen de afuera.', 'Use json_decode() instead of unserialize() for data that comes from outside.'),
   },
   {
     id: 'wp-missing-nonce',
@@ -197,10 +195,9 @@ const LINE_RULES: LineRule[] = [
     fileUnless: /(wp_verify_nonce|check_admin_referer|check_ajax_referer|wp_nonce_field)/,
     severity: 'major',
     category: 'security',
-    title: 'Formulario de WordPress sin nonce (CSRF)',
-    explanation:
-      'El código procesa datos de un formulario sin comprobar que vienen de tu propio sitio. Otra página podría hacer que un admin logueado ejecute la acción sin darse cuenta.',
-    fix: 'Agregá wp_nonce_field() en el formulario y wp_verify_nonce() / check_admin_referer() antes de procesar.',
+    title: L('Formulario de WordPress sin nonce (CSRF)', 'WordPress form without a nonce (CSRF)'),
+    explanation: L('El código procesa datos de un formulario sin comprobar que vienen de tu propio sitio. Otra página podría hacer que un admin logueado ejecute la acción sin darse cuenta.', 'The code processes form data without checking it came from your own site. Another page could make a logged-in admin run the action without noticing.'),
+    fix: L('Agregá wp_nonce_field() en el formulario y wp_verify_nonce() / check_admin_referer() antes de procesar.', 'Add wp_nonce_field() to the form and wp_verify_nonce() / check_admin_referer() before processing.'),
   },
 
   {
@@ -209,10 +206,9 @@ const LINE_RULES: LineRule[] = [
     re: /\$wpdb->prepare\s*\(\s*"[^"]*\$\w/,
     severity: 'critical',
     category: 'security',
-    title: 'prepare() con la variable metida en el texto (inyección SQL)',
-    explanation:
-      'La variable está escrita dentro del SQL en lugar de pasarse aparte. Así prepare() no la protege y la consulta queda igual de expuesta que sin prepare.',
-    fix: 'Poné %s / %d en el SQL y pasá la variable como argumento: $wpdb->prepare("... WHERE id = %d", $id).',
+    title: L('prepare() con la variable metida en el texto (inyección SQL)', 'prepare() with the variable inside the SQL text (SQL injection)'),
+    explanation: L('La variable está escrita dentro del SQL en lugar de pasarse aparte. Así prepare() no la protege y la consulta queda igual de expuesta que sin prepare.', 'The variable is written inside the SQL instead of being passed separately. That way prepare() doesn\'t protect it and the query is as exposed as without prepare.'),
+    fix: L('Poné %s / %d en el SQL y pasá la variable como argumento: $wpdb->prepare("... WHERE id = %d", $id).', 'Put %s / %d in the SQL and pass the variable as an argument: $wpdb->prepare("... WHERE id = %d", $id).'),
   },
   {
     id: 'wp-ajax-nopriv-no-nonce',
@@ -221,9 +217,9 @@ const LINE_RULES: LineRule[] = [
     fileUnless: /(check_ajax_referer|wp_verify_nonce)\s*\(/,
     severity: 'major',
     category: 'security',
-    title: 'Acción AJAX pública sin nonce',
-    explanation: 'Cualquier visitante, incluso sin cuenta, puede llamar a esta acción, y el archivo no comprueba ningún nonce.',
-    fix: 'Validá check_ajax_referer() al principio del handler y sanitizá todo lo que llega.',
+    title: L('Acción AJAX pública sin nonce', 'Public AJAX action without a nonce'),
+    explanation: L('Cualquier visitante, incluso sin cuenta, puede llamar a esta acción, y el archivo no comprueba ningún nonce.', 'Any visitor, even without an account, can call this action, and the file never checks a nonce.'),
+    fix: L('Validá check_ajax_referer() al principio del handler y sanitizá todo lo que llega.', 'Check check_ajax_referer() at the start of the handler and sanitize everything that comes in.'),
   },
   {
     id: 'wp-admin-no-capability',
@@ -232,10 +228,9 @@ const LINE_RULES: LineRule[] = [
     fileUnless: /current_user_can\s*\(/,
     severity: 'major',
     category: 'security',
-    title: 'Acción de administración sin chequear permisos',
-    explanation:
-      'Cualquier usuario logueado (también un suscriptor) puede ejecutar esta acción, porque el archivo nunca llama a current_user_can().',
-    fix: "Al principio del handler: if (!current_user_can('manage_options')) wp_die('Sin permiso', 403); (o la capacidad que corresponda).",
+    title: L('Acción de administración sin chequear permisos', 'Admin action without a permission check'),
+    explanation: L('Cualquier usuario logueado (también un suscriptor) puede ejecutar esta acción, porque el archivo nunca llama a current_user_can().', 'Any logged-in user (a subscriber too) can run this action, because the file never calls current_user_can().'),
+    fix: L("Al principio del handler: if (!current_user_can('manage_options')) wp_die('Sin permiso', 403); (o la capacidad que corresponda).", "At the start of the handler: if (!current_user_can('manage_options')) wp_die('Forbidden', 403); (or the right capability)."),
   },
   {
     id: 'wp-rest-open',
@@ -243,9 +238,9 @@ const LINE_RULES: LineRule[] = [
     re: /['"]permission_callback['"]\s*=>\s*['"]__return_true['"]/,
     severity: 'major',
     category: 'security',
-    title: 'Endpoint REST abierto a cualquiera',
-    explanation: 'Cualquiera en internet puede llamar a este endpoint. Está bien solo si es de lectura y no devuelve datos privados.',
-    fix: "Si modifica datos o devuelve algo privado, usá un permission_callback que chequee current_user_can().",
+    title: L('Endpoint REST abierto a cualquiera', 'REST endpoint open to anyone'),
+    explanation: L('Cualquiera en internet puede llamar a este endpoint. Está bien solo si es de lectura y no devuelve datos privados.', 'Anyone on the internet can call this endpoint. That\'s fine only if it\'s read-only and returns nothing private.'),
+    fix: L("Si modifica datos o devuelve algo privado, usá un permission_callback que chequee current_user_can().", "If it changes data or returns anything private, use a permission_callback that checks current_user_can()."),
   },
   {
     id: 'php-option-raw',
@@ -254,9 +249,9 @@ const LINE_RULES: LineRule[] = [
     unless: /(sanitize_\w+|absint|intval|esc_\w+|wp_kses\w*)\s*\(/,
     severity: 'major',
     category: 'security',
-    title: 'Se guarda en la base lo que manda el usuario, sin limpiar',
-    explanation: 'El dato llega tal cual a la base de datos y después se va a mostrar en alguna pantalla: es la receta del XSS guardado.',
-    fix: 'Sanitizalo antes de guardar: sanitize_text_field(), absint(), esc_url_raw(), wp_kses_post() según el tipo.',
+    title: L('Se guarda en la base lo que manda el usuario, sin limpiar', 'User input is saved to the database without sanitizing'),
+    explanation: L('El dato llega tal cual a la base de datos y después se va a mostrar en alguna pantalla: es la receta del XSS guardado.', 'The data reaches the database as-is and will be shown on some screen later: the recipe for stored XSS.'),
+    fix: L('Sanitizalo antes de guardar: sanitize_text_field(), absint(), esc_url_raw(), wp_kses_post() según el tipo.', 'Sanitize it before saving: sanitize_text_field(), absint(), esc_url_raw(), wp_kses_post() depending on the type.'),
   },
   {
     id: 'php-upload-unchecked',
@@ -265,9 +260,9 @@ const LINE_RULES: LineRule[] = [
     fileUnless: /(wp_check_filetype|wp_handle_upload|mime_content_type|finfo_|getimagesize|pathinfo\s*\([^)]*PATHINFO_EXTENSION)/,
     severity: 'major',
     category: 'security',
-    title: 'Subida de archivos sin validar el tipo',
-    explanation: 'Si alguien sube un .php en lugar de una imagen, puede ejecutarlo en tu servidor y tomar el control del sitio.',
-    fix: 'Validá extensión y tipo real (wp_check_filetype / finfo) contra una lista cerrada, y guardá los archivos fuera de carpetas ejecutables.',
+    title: L('Subida de archivos sin validar el tipo', 'File upload without checking the type'),
+    explanation: L('Si alguien sube un .php en lugar de una imagen, puede ejecutarlo en tu servidor y tomar el control del sitio.', 'If someone uploads a .php instead of an image, they can run it on your server and take over the site.'),
+    fix: L('Validá extensión y tipo real (wp_check_filetype / finfo) contra una lista cerrada, y guardá los archivos fuera de carpetas ejecutables.', 'Check the extension and real type (wp_check_filetype / finfo) against an allowlist, and store files outside executable folders.'),
   },
   {
     id: 'php-extract-input',
@@ -275,9 +270,9 @@ const LINE_RULES: LineRule[] = [
     re: /\bextract\s*\(\s*\$_(GET|POST|REQUEST|COOKIE)/,
     severity: 'critical',
     category: 'security',
-    title: 'extract() con datos del usuario',
-    explanation: 'Convierte cada parámetro de la URL en una variable: un atacante puede pisar cualquier variable del código, incluidas las de permisos.',
-    fix: 'Leé solo los campos que necesitás: $id = absint($_POST["id"] ?? 0);',
+    title: L('extract() con datos del usuario', 'extract() with user input'),
+    explanation: L('Convierte cada parámetro de la URL en una variable: un atacante puede pisar cualquier variable del código, incluidas las de permisos.', 'It turns every URL parameter into a variable: an attacker can overwrite any variable in the code, including permission ones.'),
+    fix: L('Leé solo los campos que necesitás: $id = absint($_POST["id"] ?? 0);', 'Read only the fields you need: $id = absint($_POST["id"] ?? 0);'),
   },
   {
     id: 'php-ssrf-lfi',
@@ -285,10 +280,9 @@ const LINE_RULES: LineRule[] = [
     re: /\b(file_get_contents|fopen|readfile|file|curl_init|wp_remote_get|wp_remote_post|simplexml_load_file|unlink)\s*\(\s*[^;)]*\$_(GET|POST|REQUEST|COOKIE)/,
     severity: 'critical',
     category: 'security',
-    title: 'Se abre o se pide una ruta/URL que elige el usuario',
-    explanation:
-      'Con eso alguien puede leer archivos del servidor (wp-config.php, claves) o hacer que tu servidor pida URLs internas.',
-    fix: 'Nunca uses la ruta o URL tal como llega: compará contra una lista cerrada o armala vos con un id validado.',
+    title: L('Se abre o se pide una ruta/URL que elige el usuario', 'A path or URL chosen by the user is opened or fetched'),
+    explanation: L('Con eso alguien puede leer archivos del servidor (wp-config.php, claves) o hacer que tu servidor pida URLs internas.', 'With that someone can read server files (wp-config.php, keys) or make your server request internal URLs.'),
+    fix: L('Nunca uses la ruta o URL tal como llega: compará contra una lista cerrada o armala vos con un id validado.', 'Never use the path or URL as it comes in: compare it against an allowlist, or build it yourself from a validated id.'),
   },
   {
     id: 'php-open-redirect',
@@ -297,18 +291,18 @@ const LINE_RULES: LineRule[] = [
     unless: /(wp_safe_redirect|wp_validate_redirect)\s*\(/,
     severity: 'major',
     category: 'security',
-    title: 'Redirección a una URL que elige el usuario',
-    explanation: 'Sirve para phishing: un link a tu sitio que termina mandando a la gente a una página falsa.',
-    fix: 'Usá wp_safe_redirect() o validá que la URL sea de tu propio dominio.',
+    title: L('Redirección a una URL que elige el usuario', 'Redirect to a URL chosen by the user'),
+    explanation: L('Sirve para phishing: un link a tu sitio que termina mandando a la gente a una página falsa.', 'Useful for phishing: a link to your site that ends up sending people to a fake page.'),
+    fix: L('Usá wp_safe_redirect() o validá que la URL sea de tu propio dominio.', 'Use wp_safe_redirect() or check that the URL is on your own domain.'),
   },
   {
     id: 'tls-verify-off',
     re: /['"]sslverify['"]\s*=>\s*false|CURLOPT_SSL_VERIFY(PEER|HOST)\s*,\s*(false|0)\b|rejectUnauthorized\s*:\s*false|NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*['"]?0|verify\s*=\s*False/,
     severity: 'major',
     category: 'security',
-    title: 'Se apagó la verificación del certificado SSL',
-    explanation: 'La conexión sigue cifrada pero ya no se comprueba con quién: alguien en el medio puede leer o cambiar los datos (claves, pagos).',
-    fix: 'Volvé a activar la verificación; si el certificado es propio, configurá su CA en lugar de apagar el chequeo.',
+    title: L('Se apagó la verificación del certificado SSL', 'SSL certificate verification was turned off'),
+    explanation: L('La conexión sigue cifrada pero ya no se comprueba con quién: alguien en el medio puede leer o cambiar los datos (claves, pagos).', 'The connection is still encrypted but nobody checks who\'s on the other end: someone in the middle can read or change the data (keys, payments).'),
+    fix: L('Volvé a activar la verificación; si el certificado es propio, configurá su CA en lugar de apagar el chequeo.', 'Turn verification back on; if the certificate is your own, configure its CA instead of disabling the check.'),
   },
   {
     id: 'php-weak-password-hash',
@@ -316,9 +310,9 @@ const LINE_RULES: LineRule[] = [
     re: /\b(md5|sha1|crc32)\s*\(\s*\$\w*(pass|pwd|clave|contrase)/i,
     severity: 'major',
     category: 'security',
-    title: 'Contraseña guardada con un hash débil',
-    explanation: 'md5/sha1 se rompen en segundos con tablas que ya existen: si se filtra la base, se filtran las contraseñas.',
-    fix: 'Usá password_hash() y password_verify() (o wp_hash_password en WordPress).',
+    title: L('Contraseña guardada con un hash débil', 'Password stored with a weak hash'),
+    explanation: L('md5/sha1 se rompen en segundos con tablas que ya existen: si se filtra la base, se filtran las contraseñas.', 'md5/sha1 break in seconds with tables that already exist: if the database leaks, the passwords leak.'),
+    fix: L('Usá password_hash() y password_verify() (o wp_hash_password en WordPress).', 'Use password_hash() and password_verify() (or wp_hash_password in WordPress).'),
   },
   {
     id: 'php-loose-secret-compare',
@@ -326,9 +320,9 @@ const LINE_RULES: LineRule[] = [
     re: /\$\w*(token|secret|hash|pass(word)?|clave|nonce|signature|firma)\w*\s*(==|!=)(?!=)\s*\$|[^=!](==|!=)\s*\$\w*(token|secret|hash|pass(word)?|clave|nonce|signature|firma)\w*/i,
     severity: 'minor',
     category: 'security',
-    title: 'Comparación de un secreto con ==',
-    explanation: 'En PHP, == convierte tipos ("0e123" == "0e456" da true) y además deja medir por tiempo cuánto acertaste.',
-    fix: 'Usá hash_equals($esperado, $recibido) para tokens y firmas, y password_verify() para contraseñas.',
+    title: L('Comparación de un secreto con ==', 'A secret is compared with =='),
+    explanation: L('En PHP, == convierte tipos ("0e123" == "0e456" da true) y además deja medir por tiempo cuánto acertaste.', 'In PHP, == converts types ("0e123" == "0e456" is true) and also lets an attacker measure by timing how much they got right.'),
+    fix: L('Usá hash_equals($esperado, $recibido) para tokens y firmas, y password_verify() para contraseñas.', 'Use hash_equals($expected, $received) for tokens and signatures, and password_verify() for passwords.'),
   },
 
   // ---- JavaScript ----
@@ -338,9 +332,9 @@ const LINE_RULES: LineRule[] = [
     re: /\.(innerHTML|outerHTML)\s*\+?=(?!=)\s*(?!\s*(['"])[^'"]*\2\s*;?\s*$)(?!\s*['"]\s*;?\s*$)/,
     severity: 'major',
     category: 'security',
-    title: 'Se inserta HTML armado con variables (posible XSS)',
-    explanation: 'Si alguna de esas variables trae texto de un usuario o de una API, puede ejecutar código en el navegador de tus visitantes.',
-    fix: 'Usá textContent para texto, o creá los elementos con document.createElement; si necesitás HTML, sanitizalo (DOMPurify).',
+    title: L('Se inserta HTML armado con variables (posible XSS)', 'HTML is built with variables (possible XSS)'),
+    explanation: L('Si alguna de esas variables trae texto de un usuario o de una API, puede ejecutar código en el navegador de tus visitantes.', 'If any of those variables carries text from a user or an API, it can run code in your visitors\' browsers.'),
+    fix: L('Usá textContent para texto, o creá los elementos con document.createElement; si necesitás HTML, sanitizalo (DOMPurify).', 'Use textContent for text, or create elements with document.createElement; if you need HTML, sanitize it (DOMPurify).'),
   },
   {
     id: 'js-eval',
@@ -348,9 +342,9 @@ const LINE_RULES: LineRule[] = [
     re: /(^|[^.\w])(eval|new Function)\s*\(/,
     severity: 'major',
     category: 'security',
-    title: 'Se usa eval / new Function',
-    explanation: 'Ejecuta texto como código. Si ese texto puede venir de afuera, alguien puede ejecutar lo que quiera.',
-    fix: 'Reemplazalo por JSON.parse o por lógica explícita.',
+    title: L('Se usa eval / new Function', 'eval / new Function is used'),
+    explanation: L('Ejecuta texto como código. Si ese texto puede venir de afuera, alguien puede ejecutar lo que quiera.', 'It runs text as code. If that text can come from outside, someone can run whatever they want.'),
+    fix: L('Reemplazalo por JSON.parse o por lógica explícita.', 'Replace it with JSON.parse or explicit logic.'),
   },
 ];
 
@@ -412,10 +406,9 @@ function testsWithoutAssertions(file: FileDiff, ctx: RuleContext): Finding[] {
       line: first?.n ?? 1,
       severity: 'major',
       category: 'ai-slop',
-      title: 'Tests que no comprueban nada',
-      explanation:
-        'Los tests de este archivo no tienen ninguna verificación (expect / assert). Siempre van a pasar, aunque el código esté roto: dan una falsa sensación de seguridad.',
-      fix: 'Agregá verificaciones reales del resultado, o pedile al agente que los rehaga comprobando el comportamiento.',
+      title: L('Tests que no comprueban nada', 'Tests that check nothing'),
+      explanation: L('Los tests de este archivo no tienen ninguna verificación (expect / assert). Siempre van a pasar, aunque el código esté roto: dan una falsa sensación de seguridad.', 'The tests in this file have no checks at all (expect / assert). They always pass, even when the code is broken: a false sense of safety.'),
+      fix: L('Agregá verificaciones reales del resultado, o pedile al agente que los rehaga comprobando el comportamiento.', 'Add real checks of the result, or ask the agent to redo them so they test the behavior.'),
       evidence: clip(first?.text ?? ''),
     }),
   ];
@@ -435,10 +428,9 @@ function wpDirectAccess(file: FileDiff, ctx: RuleContext): Finding[] {
       line: 1,
       severity: 'minor',
       category: 'security',
-      title: 'El archivo PHP se puede abrir directo desde el navegador',
-      explanation:
-        'Cualquiera puede entrar a la URL de este archivo sin pasar por WordPress. A veces eso muestra errores con rutas del servidor o ejecuta código a medias.',
-      fix: "Agregá al principio, después de <?php: defined('ABSPATH') || exit;",
+      title: L('El archivo PHP se puede abrir directo desde el navegador', 'The PHP file can be opened directly from the browser'),
+      explanation: L('Cualquiera puede entrar a la URL de este archivo sin pasar por WordPress. A veces eso muestra errores con rutas del servidor o ejecuta código a medias.', 'Anyone can open this file\'s URL without going through WordPress. Sometimes that shows errors with server paths or runs half the code.'),
+      fix: L("Agregá al principio, después de <?php: defined('ABSPATH') || exit;", "Add at the top, after <?php: defined('ABSPATH') || exit;"),
       evidence: file.path,
     }),
   ];

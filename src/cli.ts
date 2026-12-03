@@ -1,12 +1,13 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { CONFIG_FILES, CONFIG_TEMPLATE } from './config.ts';
+import { CONFIG_FILES, configTemplate } from './config.ts';
 import { gitDir, markDeploy, repoRoot } from './git.ts';
 import { appendHistory } from './history.ts';
 import { renderJson, renderMarkdown, renderText } from './report.ts';
 import { review, type ReviewResult } from './review.ts';
 import { SEVERITIES, type Finding, type Severity } from './types.ts';
+import { t } from './i18n.ts';
 
 const VERSION = '0.1.0';
 
@@ -52,6 +53,50 @@ Opciones:
 
 Códigos de salida: 0 ok · 1 error · 2 bloqueado por --gate · 3 drift con --strict`;
 
+const HELP_EN = `tollbar ${VERSION}: code review with your own AI, before you deploy.
+
+Usage:
+  tollbar review [options]    Review changes (default: uncommitted work, or the last commit)
+  tollbar mark-deploy         Mark the current commit as deployed
+  tollbar init                Write .tollbar.yml with the default settings
+  tollbar ignore <n> [--reason "why"] [--rule [--path glob]]
+                              False alarm: record it in .tollbar/learnings.md so it isn't flagged again
+                              (n = number in the last review; --rule = the whole rule in that file or glob)
+  tollbar github              Inside GitHub Actions: review the PR or push and post the comments
+  tollbar hook install [--ai] [--local]
+                              Hook tollbar into Claude Code: review when each task ends and hand
+                              back to the agent whatever needs fixing
+  tollbar stats               How many findings got fixed, how many were false alarms
+  tollbar eval [--limit 10] [--no-ai]
+                              Would tollbar have caught the bugs you fixed? (uses your "fix" commits)
+  tollbar drift --ssh u@host --path /dir [--ref c] [--ignore glob] [--strict]
+                              Compare the server with the last deploy: hand-edited, missing or
+                              untracked files (--strict exits 3 on hand-edited files a deploy would overwrite)
+
+What to review:
+  --since-deploy              Everything since the last "tollbar mark-deploy"
+  --base <branch>             This branch's changes against <branch> (e.g. main)
+  --commit <sha>              One commit
+  --uncommitted               Only what you haven't committed yet
+  --all                       The whole project, as if it were new (audit of an inherited project)
+
+Options:
+  --gate <level>              Exit with code 2 if something of that level or worse shows up (critical|major|minor)
+  --no-ai                     Rules only, no AI
+  --model <model>             Model for the AI (e.g. haiku, sonnet, opus)
+  --format <text|markdown|json>
+  --max-findings <n>          How many findings to show (default 7)
+  --min-severity <level>      Hide what is below this level
+  --offline                   Don't query npm to validate packages
+  --notify                    Send the result to Telegram (TOLLBAR_TELEGRAM_TOKEN and TOLLBAR_TELEGRAM_CHAT)
+  --quiet                     No progress messages
+  -h, --help / -v, --version
+
+Language: Spanish or English, from the system (force it with language: es|en in .tollbar.yml or TOLLBAR_LANG).
+Exit codes: 0 ok · 1 error · 2 blocked by --gate · 3 drift with --strict`;
+
+const help = () => t(HELP, HELP_EN);
+
 interface LastReview {
   findings: Finding[];
   hidden: Finding[];
@@ -74,14 +119,14 @@ function readLastReview(root: string): LastReview {
   try {
     return JSON.parse(readFileSync(lastReviewPath(root), 'utf8')) as LastReview;
   } catch {
-    throw new Error('No hay una revisión anterior en este repo: corré "tollbar review" primero.');
+    throw new Error(t('No hay una revisión anterior en este repo: corré "tollbar review" primero.', 'No previous review in this repo: run "tollbar review" first.'));
   }
 }
 
 function sev(v: string | undefined, flag: string): Severity | undefined {
   if (v === undefined) return undefined;
   if ((SEVERITIES as string[]).includes(v)) return v as Severity;
-  throw new Error(`${flag} tiene que ser uno de: ${SEVERITIES.join(', ')}`);
+  throw new Error(t(`${flag} tiene que ser uno de: ${SEVERITIES.join(', ')}`, `${flag} must be one of: ${SEVERITIES.join(', ')}`));
 }
 
 async function main(argv: string[]): Promise<number> {
@@ -124,17 +169,17 @@ async function main(argv: string[]): Promise<number> {
   }
   const cmd = positionals[0] ?? (values.help ? 'help' : 'review');
   if (values.help || cmd === 'help') {
-    console.log(HELP);
+    console.log(help());
     return 0;
   }
 
   const cwd = process.cwd();
   const format = values.format ?? 'text';
-  if (!['text', 'markdown', 'json'].includes(format)) throw new Error('--format tiene que ser text, markdown o json');
+  if (!['text', 'markdown', 'json'].includes(format)) throw new Error(t('--format tiene que ser text, markdown o json', '--format must be text, markdown or json'));
 
   if (cmd === 'mark-deploy') {
     const sha = markDeploy(repoRoot(cwd));
-    console.log(`Deploy marcado en ${sha}. La próxima vez: tollbar review --since-deploy`);
+    console.log(t(`Deploy marcado en ${sha}. La próxima vez: tollbar review --since-deploy`, `Deploy marked at ${sha}. Next time: tollbar review --since-deploy`));
     return 0;
   }
 
@@ -142,11 +187,11 @@ async function main(argv: string[]): Promise<number> {
     const root = repoRoot(cwd);
     const existing = CONFIG_FILES.find((f) => existsSync(join(root, f)));
     if (existing) {
-      console.error(`Ya existe ${existing}; no lo toco.`);
+      console.error(t(`Ya existe ${existing}; no lo toco.`, `${existing} already exists; leaving it alone.`));
       return 1;
     }
-    writeFileSync(join(root, '.tollbar.yml'), CONFIG_TEMPLATE, 'utf8');
-    console.log('Creado .tollbar.yml');
+    writeFileSync(join(root, '.tollbar.yml'), configTemplate(), 'utf8');
+    console.log(t('Creado .tollbar.yml', 'Created .tollbar.yml'));
     return 0;
   }
 
@@ -156,10 +201,16 @@ async function main(argv: string[]): Promise<number> {
     if (sub === 'install') {
       const r = installHook(cwd, { ai: Boolean(values.ai), local: Boolean(values.local) });
       console.log(
-        `${r.replaced ? 'Actualizado' : 'Agregado'} el hook Stop en ${r.path}:\n  ${r.command}\n\n` +
-          `Desde ahora, cuando Claude Code termine una tarea en este repo, tollbar revisa lo que quedó sin commitear` +
-          ` y, si hay algo importante, se lo devuelve para que lo arregle antes de decir "listo".` +
-          (values.ai ? '' : '\nCon --ai también revisa la lógica (tarda más: 15-40 s por vez).'),
+        t(
+          `${r.replaced ? 'Actualizado' : 'Agregado'} el hook Stop en ${r.path}:\n  ${r.command}\n\n` +
+            `Desde ahora, cuando Claude Code termine una tarea en este repo, tollbar revisa lo que quedó sin commitear` +
+            ` y, si hay algo importante, se lo devuelve para que lo arregle antes de decir "listo".` +
+            (values.ai ? '' : '\nCon --ai también revisa la lógica (tarda más: 15-40 s por vez).'),
+          `${r.replaced ? 'Updated' : 'Added'} the Stop hook in ${r.path}:\n  ${r.command}\n\n` +
+            `From now on, when Claude Code finishes a task here, tollbar reviews what's left uncommitted` +
+            ` and, if something is serious, hands it back so the agent fixes it before saying "done".` +
+            (values.ai ? '' : '\nWith --ai it also reviews the logic (slower: 15-40 s each time).'),
+        ),
       );
       return 0;
     }
@@ -182,7 +233,7 @@ async function main(argv: string[]): Promise<number> {
       if (d.block) process.stdout.write(JSON.stringify({ decision: 'block', reason: d.reason }) + '\n');
       return 0;
     }
-    throw new Error('Uso: tollbar hook install [--ai] [--local]  ·  tollbar hook claude-stop (lo llama Claude Code)');
+    throw new Error(t('Uso: tollbar hook install [--ai] [--local]  ·  tollbar hook claude-stop (lo llama Claude Code)', 'Usage: tollbar hook install [--ai] [--local]  ·  tollbar hook claude-stop (called by Claude Code)'));
   }
 
   if (cmd === 'stats') {
@@ -203,27 +254,27 @@ async function main(argv: string[]): Promise<number> {
 
   if (cmd === 'ignore') {
     const target = positionals[1];
-    if (!target) throw new Error('Uso: tollbar ignore <número o id> [--reason "por qué"] [--rule [--path glob]]');
+    if (!target) throw new Error(t('Uso: tollbar ignore <número o id> [--reason "por qué"] [--rule [--path glob]]', 'Usage: tollbar ignore <number or id> [--reason "why"] [--rule [--path glob]]'));
     const root = repoRoot(cwd);
     const last = readLastReview(root);
     const pool = [...last.findings, ...last.hidden];
     const f = /^\d+$/.test(target) ? last.findings[Number(target) - 1] : pool.find((x) => x.id.startsWith(target));
-    if (!f) throw new Error(`No encuentro el hallazgo "${target}" en la última revisión (${last.findings.length} hallazgos).`);
+    if (!f) throw new Error(t(`No encuentro el hallazgo "${target}" en la última revisión (${last.findings.length} hallazgos).`, `Finding "${target}" not found in the last review (${last.findings.length} findings).`));
     const { addLearning, findingEntry, ruleEntry } = await import('./learnings.ts');
     const { loadConfig } = await import('./config.ts');
     const file = loadConfig(root).learningsFile;
     let entry: string;
     if (values.rule) {
-      if (!f.rule) throw new Error('Ese hallazgo es de la IA, no de una regla: sacá --rule para ignorar solo ese caso.');
+      if (!f.rule) throw new Error(t('Ese hallazgo es de la IA, no de una regla: sacá --rule para ignorar solo ese caso.', 'That finding comes from the AI, not a rule: drop --rule to ignore just that case.'));
       entry = ruleEntry(f.rule, values.path ?? f.file, values.reason ?? '');
     } else entry = findingEntry(f, values.reason ?? '');
     addLearning(root, file, entry);
-    console.log(`Anotado en ${file}:\n${entry}\n\nCommitealo para que valga también en GitHub y para el resto del equipo.`);
+    console.log(t(`Anotado en ${file}:\n${entry}\n\nCommitealo para que valga también en GitHub y para el resto del equipo.`, `Recorded in ${file}:\n${entry}\n\nCommit it so it also applies on GitHub and for the rest of the team.`));
     return 0;
   }
 
   if (cmd === 'drift') {
-    if (!values.ssh || !values.path) throw new Error('Uso: tollbar drift --ssh usuario@servidor --path /ruta/en/el/servidor [--ref commit] [--strict]');
+    if (!values.ssh || !values.path) throw new Error(t('Uso: tollbar drift --ssh usuario@servidor --path /ruta/en/el/servidor [--ref commit] [--strict]', 'Usage: tollbar drift --ssh user@server --path /path/on/the/server [--ref commit] [--strict]'));
     const { drift, renderDrift, unmangleRemotePath } = await import('./drift.ts');
     const remotePath = unmangleRemotePath(values.path);
     const r = drift({ cwd, ssh: values.ssh, path: remotePath, ref: values.ref, ignore: values.ignore });
@@ -245,20 +296,23 @@ async function main(argv: string[]): Promise<number> {
       checkRegistry: values.offline ? false : undefined,
       onProgress: values.quiet ? undefined : (m) => console.error(m),
     });
-    if (outcome.learned) console.error(`Aprendizaje anotado en ${outcome.learned.file}: ${outcome.learned.entry}`);
+    if (outcome.learned) console.error(t(`Aprendizaje anotado en ${outcome.learned.file}: ${outcome.learned.entry}`, `Learning recorded in ${outcome.learned.file}: ${outcome.learned.entry}`));
     const r = outcome.result;
     if (r) {
       console.error(renderText(r, false));
       const p = outcome.posted;
       console.error(
-        `GitHub: ${p.reviewComments} comentarios nuevos · ${p.resolved} hilos resueltos · resumen ${p.summary === 'none' ? 'no publicado' : p.summary === 'created' ? 'creado' : 'actualizado'}${p.commitComment ? ' · comentario en el commit' : ''}`,
+        t(
+          `GitHub: ${p.reviewComments} comentarios nuevos · ${p.resolved} hilos resueltos · resumen ${p.summary === 'none' ? 'no publicado' : p.summary === 'created' ? 'creado' : 'actualizado'}${p.commitComment ? ' · comentario en el commit' : ''}`,
+          `GitHub: ${p.reviewComments} new comments · ${p.resolved} threads resolved · summary ${p.summary === 'none' ? 'not posted' : p.summary}${p.commitComment ? ' · commit comment' : ''}`,
+        ),
       );
     }
     return r?.blocked ? 2 : 0;
   }
 
   if (cmd !== 'review') {
-    console.error(`Comando desconocido: ${cmd}\n\n${HELP}`);
+    console.error(t(`Comando desconocido: ${cmd}\n\n${help()}`, `Unknown command: ${cmd}\n\n${help()}`));
     return 1;
   }
 
@@ -293,7 +347,7 @@ async function main(argv: string[]): Promise<number> {
     const { sendTelegram, telegramText } = await import('./notify.ts');
     const project = result.root.split(/[\\/]/).pop() ?? 'repo';
     const err = await sendTelegram(telegramText(result, project));
-    if (err) console.error(`Aviso: no se mandó el mensaje de Telegram (${err}).`);
+    if (err) console.error(t(`Aviso: no se mandó el mensaje de Telegram (${err}).`, `Warning: the Telegram message was not sent (${err}).`));
   }
 
   return result.blocked ? 2 : 0;

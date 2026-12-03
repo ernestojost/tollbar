@@ -2,6 +2,7 @@ import { isCode } from './context.ts';
 import { git, repoRoot } from './git.ts';
 import { review } from './review.ts';
 import type { Finding } from './types.ts';
+import { t } from './i18n.ts';
 
 /**
  * Recall against the repo's own history (SZZ-style): for each "fix" commit, find the commit that
@@ -117,7 +118,7 @@ export async function runEval(opts: EvalOptions): Promise<EvalResult> {
     const c: EvalCase = { fix: sha.slice(0, 7), subject, status: 'skipped' };
     const targets = touchedLines(root, sha);
     if (!targets.length) {
-      c.why = 'no toca código';
+      c.why = t('no toca código', "doesn't touch code");
       cases.push(c);
       continue;
     }
@@ -129,7 +130,7 @@ export async function runEval(opts: EvalOptions): Promise<EvalResult> {
       }
     }
     if (!best) {
-      c.why = 'git blame no encontró el origen';
+      c.why = t('git blame no encontró el origen', "git blame couldn't find the origin");
       cases.push(c);
       continue;
     }
@@ -139,14 +140,14 @@ export async function runEval(opts: EvalOptions): Promise<EvalResult> {
     const parent = git(root, ['rev-parse', '--verify', '-q', `${best.intro}~1`], true).trim();
     const added = Number(git(root, ['diff', '--shortstat', parent || '4b825dc642cb6eb9a060e54bf8d69288fbee4904', best.intro], true).match(/(\d+) insertion/)?.[1] ?? 0);
     if (!parent || added > MAX_INTRO_LINES) {
-      c.why = !parent ? 'el bug vino en el primer commit del repo' : `el commit que lo introdujo es enorme (+${added} líneas)`;
+      c.why = !parent ? t('el bug vino en el primer commit del repo', 'the bug came in the first commit of the repo') : t(`el commit que lo introdujo es enorme (+${added} líneas)`, `the commit that introduced it is huge (+${added} lines)`);
       cases.push(c);
       continue;
     }
 
     let findings = reviewed.get(best.intro);
     if (!findings) {
-      progress(`Revisando ${c.intro} (introdujo lo que arregló ${c.fix}: "${subject.slice(0, 60)}")…`);
+      progress(t(`Revisando ${c.intro} (introdujo lo que arregló ${c.fix}: "${subject.slice(0, 60)}")…`, `Reviewing ${c.intro} (it introduced what ${c.fix} fixed: "${subject.slice(0, 60)}")…`));
       const r = await review({ cwd: root, commit: best.intro, ai: opts.ai, model: opts.model, maxFindings: 50, minSeverity: 'minor' });
       result.costUsd += r.costUsd;
       result.calls += r.calls;
@@ -167,24 +168,24 @@ export async function runEval(opts: EvalOptions): Promise<EvalResult> {
 
 export function renderEval(r: EvalResult, ai: boolean): string {
   const out: string[] = [];
-  out.push(`tollbar eval · bugs reales de este repo (commits "fix") · ${ai ? 'reglas + IA' : 'solo reglas'}`);
+  out.push(t(`tollbar eval · bugs reales de este repo (commits "fix") · ${ai ? 'reglas + IA' : 'solo reglas'}`, `tollbar eval · real bugs from this repo ("fix" commits) · ${ai ? 'rules + AI' : 'rules only'}`));
   out.push('');
   for (const c of r.cases) {
     const mark = c.status === 'caught' ? '✔' : c.status === 'missed' ? '✘' : '·';
     out.push(`${mark} ${c.fix} "${c.subject.slice(0, 70)}"`);
-    if (c.status === 'skipped') out.push(`    omitido: ${c.why}`);
+    if (c.status === 'skipped') out.push(t(`    omitido: ${c.why}`, `    skipped: ${c.why}`));
     else {
-      out.push(`    lo introdujo ${c.intro} en ${c.file}:${c.lines!.slice(0, 6).join(',')}${c.lines!.length > 6 ? '…' : ''}`);
-      if (c.finding) out.push(`    tollbar lo marcó: [${c.finding.severity}] ${c.finding.title} (${c.finding.source === 'rule' ? 'regla' : 'IA'}, línea ${c.finding.line})`);
-      else out.push('    tollbar no marcó nada en esas líneas');
+      out.push(t(`    lo introdujo ${c.intro} en ${c.file}:${c.lines!.slice(0, 6).join(',')}${c.lines!.length > 6 ? '…' : ''}`, `    introduced by ${c.intro} in ${c.file}:${c.lines!.slice(0, 6).join(',')}${c.lines!.length > 6 ? '…' : ''}`));
+      if (c.finding) out.push(t(`    tollbar lo marcó: [${c.finding.severity}] ${c.finding.title} (${c.finding.source === 'rule' ? 'regla' : 'IA'}, línea ${c.finding.line})`, `    tollbar flagged it: [${c.finding.severity}] ${c.finding.title} (${c.finding.source === 'rule' ? 'rule' : 'AI'}, line ${c.finding.line})`));
+      else out.push(t('    tollbar no marcó nada en esas líneas', '    tollbar flagged nothing on those lines'));
     }
   }
   out.push('');
   out.push(
     r.evaluated
-      ? `Recall: ${r.caught}/${r.evaluated} (${Math.round((r.caught / r.evaluated) * 100)}%) · ${r.calls} llamadas a la IA · costo ~US$${r.costUsd.toFixed(2)}`
-      : 'No hubo casos evaluables (hacen falta commits "fix" que toquen código).',
+      ? t(`Recall: ${r.caught}/${r.evaluated} (${Math.round((r.caught / r.evaluated) * 100)}%) · ${r.calls} llamadas a la IA · costo ~US$${r.costUsd.toFixed(2)}`, `Recall: ${r.caught}/${r.evaluated} (${Math.round((r.caught / r.evaluated) * 100)}%) · ${r.calls} AI calls · cost ~US$${r.costUsd.toFixed(2)}`)
+      : t('No hubo casos evaluables (hacen falta commits "fix" que toquen código).', 'No cases to evaluate (it needs "fix" commits that touch code).'),
   );
-  out.push('Ojo: muchos "fix" arreglan cosas que ningún review puede ver (textos, diseño, datos). Mirá los ✘ uno por uno antes de sacar conclusiones.');
+  out.push(t('Ojo: muchos "fix" arreglan cosas que ningún review puede ver (textos, diseño, datos). Mirá los ✘ uno por uno antes de sacar conclusiones.', 'Careful: many "fix" commits fix things no review can see (copy, design, data). Read the ✘ one by one before drawing conclusions.'));
   return out.join('\n');
 }

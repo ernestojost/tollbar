@@ -1,6 +1,7 @@
 import { builtinModules } from 'node:module';
 import type { Finding } from '../types.ts';
 import { clip, ext, JS_EXT, ruleFinding, type Rule, type RuleContext } from './common.ts';
+import { L, t } from '../i18n.ts';
 
 const IMPORT_RE =
   /(?:(?<![@\w.$])import\s+(?:type\s+)?(?:[\w*{}\s,]+\s+from\s+)?|\bimport\s*\(\s*|\brequire\s*\(\s*|\bexport\s+(?:\*|\{[^}]*\})\s+from\s+)['"]([^'"]+)['"]/g;
@@ -97,10 +98,9 @@ export function makeImportsRule(): Rule {
                 line: l.n,
                 severity: 'critical',
                 category: 'ai-slop',
-                title: `El paquete "${name}" no existe en npm`,
-                explanation:
-                  'El código importa un paquete que no existe. Suele pasar cuando la IA inventa un nombre. Es peligroso: alguien puede publicar un paquete con ese nombre y meter código malicioso (se llama slopsquatting).',
-                fix: `Buscá el paquete correcto (o si es un archivo propio, usá una ruta relativa como "./${name}"). No instales "${name}" sin revisar qué es.`,
+                title: t(`El paquete "${name}" no existe en npm`, `The package "${name}" doesn't exist on npm`),
+                explanation: L('El código importa un paquete que no existe. Suele pasar cuando la IA inventa un nombre. Es peligroso: alguien puede publicar un paquete con ese nombre y meter código malicioso (se llama slopsquatting).', 'The code imports a package that doesn\'t exist. It usually happens when the AI invents a name. It\'s dangerous: someone can publish a package with that name and ship malicious code (it\'s called slopsquatting).'),
+                fix: t(`Buscá el paquete correcto (o si es un archivo propio, usá una ruta relativa como "./${name}"). No instales "${name}" sin revisar qué es.`, `Find the right package (or, if it's your own file, use a relative path like "./${name}"). Don't install "${name}" without checking what it is.`),
                 evidence: clip(l.text),
               }),
             );
@@ -112,10 +112,9 @@ export function makeImportsRule(): Rule {
                 line: l.n,
                 severity: 'major',
                 category: 'bug',
-                title: `Se usa "${name}" pero no está en ${pj.path}`,
-                explanation:
-                  'El paquete no figura en las dependencias. En tu máquina puede andar porque está instalado de rebote, pero en el servidor o en otra máquina el build se rompe.',
-                fix: `Agregalo con npm install ${name} (o revisá si el nombre está mal escrito).`,
+                title: t(`Se usa "${name}" pero no está en ${pj.path}`, `"${name}" is used but isn't in ${pj.path}`),
+                explanation: L('El paquete no figura en las dependencias. En tu máquina puede andar porque está instalado de rebote, pero en el servidor o en otra máquina el build se rompe.', 'The package isn\'t in the dependencies. It may work on your machine because it\'s installed indirectly, but on the server or another machine the build breaks.'),
+                fix: t(`Agregalo con npm install ${name} (o revisá si el nombre está mal escrito).`, `Add it with npm install ${name} (or check whether the name is misspelled).`),
                 evidence: clip(l.text),
               }),
             );

@@ -77,8 +77,8 @@ test('packageName', () => {
 });
 
 test('redactSecrets hides keys but keeps placeholders', () => {
-  assert.equal(redactSecrets('k = "sk-ant-api03-abcdefghijklmnopqrstuvwxyz"'), 'k = "[SECRETO-OCULTO]"');
-  assert.equal(redactSecrets(`$password = 'hunter2hunter2';`), `$password = '[SECRETO-OCULTO]';`);
+  assert.equal(redactSecrets('k = "sk-ant-api03-abcdefghijklmnopqrstuvwxyz"'), 'k = "[REDACTED]"');
+  assert.equal(redactSecrets(`$password = 'hunter2hunter2';`), `$password = '[REDACTED]';`);
   assert.equal(redactSecrets(`password: "your-password-here"`), `password: "your-password-here"`);
 });
 

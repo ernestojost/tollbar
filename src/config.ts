@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { parse } from 'yaml';
 import { SEVERITIES, type Severity } from './types.ts';
+import { resolveLanguage, setLang, t } from './i18n.ts';
 
 export const PROVIDERS = [
   'claude-cli',
@@ -130,28 +131,30 @@ export function loadConfig(root: string): Config {
       try {
         raw = (parse(readFileSync(p, 'utf8')) as Record<string, any>) ?? {};
       } catch (err) {
-        throw new Error(`No pude leer ${name}: ${(err as Error).message}`);
+        throw new Error(t(`No pude leer ${name}: ${(err as Error).message}`, `Couldn't read ${name}: ${(err as Error).message}`));
       }
       source = name;
       break;
     }
   }
 
+  const language = resolveLanguage(raw.language);
+  setLang(language);
   const ai = (raw.ai ?? {}) as Record<string, any>;
   const provider = (ai.provider as ProviderName | undefined) ?? detectProvider();
   if (!(PROVIDERS as readonly string[]).includes(provider)) {
-    throw new Error(`Proveedor de IA "${provider}" no soportado. Opciones: ${PROVIDERS.join(', ')}.`);
+    throw new Error(t(`Proveedor de IA "${provider}" no soportado. Opciones: ${PROVIDERS.join(', ')}.`, `AI provider "${provider}" is not supported. Options: ${PROVIDERS.join(', ')}.`));
   }
   const defaults = PROVIDER_DEFAULTS[provider] ?? {};
   const model = ai.model ?? defaults.model;
   if (provider === 'cli' && !ai.command) {
-    throw new Error('Con provider "cli" tenés que poner ai.command, por ejemplo: "codex exec" o "gemini -p".');
+    throw new Error(t('Con provider "cli" tenés que poner ai.command, por ejemplo: "codex exec" o "gemini -p".', 'With provider "cli" you need ai.command, for example "codex exec" or "gemini -p".'));
   }
   if (['openai', 'openrouter', 'gemini', 'ollama', 'openai-compatible'].includes(provider) && !model) {
-    throw new Error(`Con provider "${provider}" tenés que elegir el modelo en ai.model.`);
+    throw new Error(t(`Con provider "${provider}" tenés que elegir el modelo en ai.model.`, `With provider "${provider}" you need to choose the model in ai.model.`));
   }
   if (provider === 'openai-compatible' && !ai.base_url) {
-    throw new Error('Con provider "openai-compatible" tenés que poner ai.base_url (ej. https://api.deepseek.com/v1).');
+    throw new Error(t('Con provider "openai-compatible" tenés que poner ai.base_url (ej. https://api.deepseek.com/v1).', 'With provider "openai-compatible" you need ai.base_url (e.g. https://api.deepseek.com/v1).'));
   }
   const price =
     ai.price && Number.isFinite(Number(ai.price.input)) && Number.isFinite(Number(ai.price.output))
@@ -174,7 +177,7 @@ export function loadConfig(root: string): Config {
       timeoutSeconds: Number(ai.timeout_seconds ?? 300),
     },
     budgetUsdMonth: budget !== undefined && Number.isFinite(budget) ? budget : undefined,
-    language: raw.language ?? 'es',
+    language,
     gate: raw.gate === 'none' ? 'none' : isSeverity(raw.gate) ? raw.gate : 'none',
     minSeverity: isSeverity(raw.min_severity) ? raw.min_severity : 'minor',
     maxFindings: Number(raw.max_findings ?? 7),
@@ -210,7 +213,7 @@ ai:
 
 # budget_usd_month: 5    # tope mensual en esta máquina: al llegar, revisa solo con reglas
 
-language: es
+# language: es         # es | en (por defecto: el idioma del sistema)
 gate: major              # tollbar review --gate: corta con código 2 si hay algo major o peor
 min_severity: minor      # lo que está debajo no se muestra
 max_findings: 7          # tope de detalles menores (lo grave se muestra siempre)
@@ -229,3 +232,50 @@ rules_files:
 learnings_file: .tollbar/learnings.md
 check_registry: true     # busca en npm los paquetes importados para detectar nombres inventados
 `;
+
+export const CONFIG_TEMPLATE_EN = `# tollbar: code review with your own AI. AI costs go to your own account.
+ai:
+  # Pick ONE:
+  #   claude-cli   your installed Claude Code (uses your subscription or API key)
+  #   cli          any command that reads the prompt on stdin: "codex exec", "gemini -p", "ollama run qwen2.5-coder"
+  #   anthropic    Anthropic API with your ANTHROPIC_API_KEY
+  #   openai       OpenAI API with your OPENAI_API_KEY
+  #   openrouter   OpenRouter with your OPENROUTER_API_KEY (hundreds of models)
+  #   gemini       Google API with your GEMINI_API_KEY
+  #   ollama       local model, free (more false alarms)
+  #   openai-compatible  any OpenAI-compatible API (set base_url and api_key_env)
+  #   none         rules only, no AI
+  provider: claude-cli
+  model: sonnet
+  # anthropic: claude-opus-5-5 (default, reviews best) · claude-sonnet-5-5 (cheaper) · claude-haiku-5-5 (cheapest)
+  # effort: high          # anthropic: low | medium | high | xhigh | max
+  # api_key_env: MY_KEY   # name of the environment variable holding the key
+  # base_url: https://api.deepseek.com/v1
+  # price: { input: 2, output: 10 }   # US$ per million tokens, to estimate cost for models tollbar doesn't know
+  verify: true           # second pass that tries to refute each finding
+
+# budget_usd_month: 5    # monthly cap on this machine: once reached, reviews run with rules only
+
+# language: en           # es | en (default: the system language)
+gate: major              # tollbar review --gate: exit 2 if something major or worse shows up
+min_severity: minor      # anything below is not shown
+max_findings: 7          # cap on minor issues (serious ones are always shown)
+
+ignore:
+  - "assets/**"
+
+disabled_rules: []       # e.g. [debug-print]
+
+# Files with project rules the AI must follow
+rules_files:
+  - CLAUDE.md
+  - AGENTS.md
+  - .tollbar/rules.md
+
+learnings_file: .tollbar/learnings.md
+check_registry: true     # look up imported packages on npm to catch invented names
+`;
+
+export function configTemplate(): string {
+  return t(CONFIG_TEMPLATE, CONFIG_TEMPLATE_EN);
+}

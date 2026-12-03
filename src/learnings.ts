@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { matchesAny } from './diff.ts';
 import type { Finding } from './types.ts';
+import { t } from './i18n.ts';
 
 /**
  * Learnings live in a Markdown file in the repo (default .tollbar/learnings.md): visible, versioned and
@@ -17,16 +18,18 @@ export interface Learnings {
   text: string;
 }
 
-const HEADER = `# Aprendizajes de tollbar
-
-Falsas alarmas que tollbar no tiene que volver a marcar. Se leen en cada revisión: podés editarlas o borrarlas a mano.
-`;
+function header(): string {
+  return t(
+    '# Aprendizajes de tollbar\n\nFalsas alarmas que tollbar no tiene que volver a marcar. Se leen en cada revisión: podés editarlas o borrarlas a mano.\n',
+    "# tollbar learnings\n\nFalse alarms tollbar must not flag again. They're read on every review: edit or delete them by hand.\n",
+  );
+}
 
 export function parseLearnings(text: string): Learnings {
   const fingerprints = new Set<string>();
   for (const m of text.matchAll(/<!--\s*fp:([0-9a-f]{12})\s*-->/g)) fingerprints.add(m[1]);
   const rules: Learnings['rules'] = [];
-  for (const m of text.matchAll(/ignorar (?:la )?regla `([\w-]+)`(?: en `([^`]+)`)?/gi)) rules.push({ rule: m[1], glob: m[2] });
+  for (const m of text.matchAll(/(?:ignorar (?:la )?regla|ignore (?:the )?rule) `([\w-]+)`(?: (?:en|in) `([^`]+)`)?/gi)) rules.push({ rule: m[1], glob: m[2] });
   return { fingerprints, rules, text };
 }
 
@@ -46,16 +49,19 @@ function oneLine(s: string): string {
 
 export function findingEntry(f: Finding, reason: string, who?: string): string {
   const by = who ? ` (${who})` : '';
-  return `- \`${f.file}\`: "${oneLine(f.title)}". ${oneLine(reason) || 'No es un problema.'}${by} <!-- fp:${f.id} -->`;
+  return `- \`${f.file}\`: "${oneLine(f.title)}". ${oneLine(reason) || t('No es un problema.', 'Not a problem.')}${by} <!-- fp:${f.id} -->`;
 }
 
 export function ruleEntry(rule: string, glob: string | undefined, reason: string): string {
-  return `- ignorar regla \`${rule}\`${glob ? ` en \`${glob}\`` : ''}: ${oneLine(reason) || 'no aplica en este proyecto.'}`;
+  return t(
+    `- ignorar regla \`${rule}\`${glob ? ` en \`${glob}\`` : ''}: ${oneLine(reason) || 'no aplica en este proyecto.'}`,
+    `- ignore rule \`${rule}\`${glob ? ` in \`${glob}\`` : ''}: ${oneLine(reason) || 'does not apply to this project.'}`,
+  );
 }
 
 /** Returns the new file content with the entry appended (creating the header if needed). */
 export function appendEntry(current: string, entry: string): string {
-  const base = current.trim() ? current.replace(/\s*$/, '\n') : HEADER + '\n';
+  const base = current.trim() ? current.replace(/\s*$/, '\n') : header() + '\n';
   return base + entry + '\n';
 }
 

@@ -1,16 +1,22 @@
 import type { ReviewResult } from './review.ts';
 import type { Finding, Severity } from './types.ts';
+import { t } from './i18n.ts';
 
-const SEV_LABEL: Record<Severity, string> = { critical: 'CRÍTICO', major: 'IMPORTANTE', minor: 'MENOR', info: 'INFO' };
-const CAT_LABEL: Record<string, string> = {
-  security: 'Seguridad',
-  bug: 'Bug',
-  data: 'Datos',
-  performance: 'Rendimiento',
-  maintainability: 'Mantenimiento',
-  deploy: 'Deploy',
-  'ai-slop': 'Error típico de IA',
-};
+export function sevLabel(s: Severity): string {
+  return { critical: t('CRÍTICO', 'CRITICAL'), major: t('IMPORTANTE', 'MAJOR'), minor: t('MENOR', 'MINOR'), info: 'INFO' }[s];
+}
+export function catLabel(c: string): string {
+  const labels: Record<string, string> = {
+    security: t('Seguridad', 'Security'),
+    bug: 'Bug',
+    data: t('Datos', 'Data'),
+    performance: t('Rendimiento', 'Performance'),
+    maintainability: t('Mantenimiento', 'Maintainability'),
+    deploy: 'Deploy',
+    'ai-slop': t('Error típico de IA', 'Typical AI mistake'),
+  };
+  return labels[c] ?? c;
+}
 
 interface Paint {
   red(s: string): string;
@@ -35,13 +41,19 @@ function paint(enabled: boolean): Paint {
 
 function headline(r: ReviewResult): { label: string; text: string } {
   const n = r.findings.length + r.hiddenCount;
-  if (r.light === 'green') return { label: 'OK', text: n ? 'Nada grave.' : 'No encontré problemas.' };
+  if (r.light === 'green') return { label: 'OK', text: n ? t('Nada grave.', 'Nothing serious.') : t('No encontré problemas.', 'No problems found.') };
   const graves = r.findings.filter((f) => f.severity === 'critical' || f.severity === 'major').length;
   if (r.light === 'red') {
-    const label = r.blocked ? 'BLOQUEA' : 'REVISAR';
-    return { label, text: `${graves} ${graves === 1 ? 'problema importante' : 'problemas importantes'}${r.blocked ? ': no deployes así.' : '.'}` };
+    const label = r.blocked ? t('BLOQUEA', 'BLOCKED') : t('REVISAR', 'REVIEW');
+    return {
+      label,
+      text: t(
+        `${graves} ${graves === 1 ? 'problema importante' : 'problemas importantes'}${r.blocked ? ': no deployes así.' : '.'}`,
+        `${graves} serious ${graves === 1 ? 'problem' : 'problems'}${r.blocked ? ': don\'t ship this.' : '.'}`,
+      ),
+    };
   }
-  return { label: 'REVISAR', text: `${n} ${n === 1 ? 'detalle menor' : 'detalles menores'}.` };
+  return { label: t('REVISAR', 'REVIEW'), text: t(`${n} ${n === 1 ? 'detalle menor' : 'detalles menores'}.`, `${n} minor ${n === 1 ? 'issue' : 'issues'}.`) };
 }
 
 function sevColor(p: Paint, s: Severity): (x: string) => string {
@@ -54,53 +66,56 @@ export function agentPrompt(r: ReviewResult): string {
   const lines = r.findings.map(
     (f, i) => `${i + 1}. ${f.file}:${f.line} — ${f.title}.${f.fix ? ` ${f.fix}` : ''}`,
   );
-  return `Revisá y corregí estos problemas que encontró un review automático. Verificá cada uno antes de cambiar nada; si alguno no es real, explicá por qué y no lo toques:\n${lines.join('\n')}`;
+  return t(
+    `Revisá y corregí estos problemas que encontró un review automático. Verificá cada uno antes de cambiar nada; si alguno no es real, explicá por qué y no lo toques:\n${lines.join('\n')}`,
+    `Review and fix these problems found by an automated review. Check each one before changing anything; if one isn't real, explain why and leave it alone:\n${lines.join('\n')}`,
+  );
 }
 
 export function renderText(r: ReviewResult, color: boolean): string {
   const p = paint(color);
   const out: string[] = [];
   const h = headline(r);
-  out.push(p.dim(`tollbar · ${r.range.label} · ${r.files.length} archivos, +${r.added} −${r.removed}`));
+  out.push(p.dim(`tollbar · ${r.range.label} · ${r.files.length} ${t('archivos', 'files')}, +${r.added} −${r.removed}`));
   out.push('');
   out.push(`${p.badge(r.light, h.label)} ${p.bold(h.text)}`);
 
   r.findings.forEach((f: Finding, i: number) => {
     out.push('');
     const sc = sevColor(p, f.severity);
-    out.push(`${p.bold(`${i + 1}.`)} ${sc(`[${SEV_LABEL[f.severity]}]`)} ${p.bold(f.title)}`);
-    out.push(`   ${p.dim(`${CAT_LABEL[f.category] ?? f.category} · ${f.file}:${f.line}${f.source === 'rule' ? ` · regla ${f.rule}` : ' · IA'}`)}`);
+    out.push(`${p.bold(`${i + 1}.`)} ${sc(`[${sevLabel(f.severity)}]`)} ${p.bold(f.title)}`);
+    out.push(`   ${p.dim(`${catLabel(f.category)} · ${f.file}:${f.line}${f.source === 'rule' ? ` · ${t('regla', 'rule')} ${f.rule}` : ` · ${t('IA', 'AI')}`}`)}`);
     if (f.evidence) out.push(`   ${p.dim('>')} ${f.evidence}`);
     if (f.explanation) out.push(`   ${f.explanation}`);
-    if (f.fix) out.push(`   ${p.green('Arreglo:')} ${f.fix}`);
+    if (f.fix) out.push(`   ${p.green(t('Arreglo:', 'Fix:'))} ${f.fix}`);
     if (f.suggestion) {
-      out.push(`   ${p.green('Código sugerido:')}`);
+      out.push(`   ${p.green(t('Código sugerido:', 'Suggested code:'))}`);
       for (const l of f.suggestion.split('\n')) out.push(`   ${p.green('+')} ${l}`);
     }
   });
 
-  if (r.hiddenCount) out.push('', p.dim(`(+${r.hiddenCount} detalles menores sin mostrar; usá --max-findings para verlos)`));
+  if (r.hiddenCount) out.push('', p.dim(t(`(+${r.hiddenCount} detalles menores sin mostrar; usá --max-findings para verlos)`, `(+${r.hiddenCount} minor issues not shown; use --max-findings to see them)`)));
 
   const prompt = agentPrompt(r);
   if (prompt) {
-    out.push('', p.bold('Prompt para tu agente (copiá y pegá):'), p.dim('─'.repeat(40)), prompt, p.dim('─'.repeat(40)));
-    out.push(p.dim('¿Alguno es una falsa alarma? tollbar ignore <número> --reason "por qué"  (no se vuelve a marcar)'));
+    out.push('', p.bold(t('Prompt para tu agente (copiá y pegá):', 'Prompt for your agent (copy and paste):')), p.dim('─'.repeat(40)), prompt, p.dim('─'.repeat(40)));
+    out.push(p.dim(t('¿Alguno es una falsa alarma? tollbar ignore <número> --reason "por qué"  (no se vuelve a marcar)', 'A false alarm? tollbar ignore <number> --reason "why"  (it won\'t be flagged again)')));
   }
 
   out.push('');
   const meta: string[] = [];
-  if (r.ai) meta.push(`IA: ${r.ai}`);
-  else meta.push('sin IA (solo reglas)');
-  if (r.calls) meta.push(`${r.calls} llamadas`, `${Math.round(r.inputTokens / 1000)}k tokens de entrada`);
-  if (r.costUsd) meta.push(`costo ~US$${r.costUsd.toFixed(3)}`);
+  if (r.ai) meta.push(`${t('IA', 'AI')}: ${r.ai}`);
+  else meta.push(t('sin IA (solo reglas)', 'no AI (rules only)'));
+  if (r.calls) meta.push(t(`${r.calls} llamadas`, `${r.calls} calls`), t(`${Math.round(r.inputTokens / 1000)}k tokens de entrada`, `${Math.round(r.inputTokens / 1000)}k input tokens`));
+  if (r.costUsd) meta.push(t(`costo ~US$${r.costUsd.toFixed(3)}`, `cost ~US$${r.costUsd.toFixed(3)}`));
   if (r.monthSpentUsd !== undefined) {
-    meta.push(`este mes US$${r.monthSpentUsd.toFixed(2)}${r.config.budgetUsdMonth !== undefined ? ` de ${r.config.budgetUsdMonth}` : ''}`);
+    meta.push(t(`este mes US$${r.monthSpentUsd.toFixed(2)}${r.config.budgetUsdMonth !== undefined ? ` de ${r.config.budgetUsdMonth}` : ''}`, `this month US$${r.monthSpentUsd.toFixed(2)}${r.config.budgetUsdMonth !== undefined ? ` of ${r.config.budgetUsdMonth}` : ''}`));
   }
-  if (r.dropped.length) meta.push(`${r.dropped.length} descartados`);
+  if (r.dropped.length) meta.push(t(`${r.dropped.length} descartados`, `${r.dropped.length} dropped`));
   meta.push(`${(r.durationMs / 1000).toFixed(1)} s`);
   out.push(p.dim(meta.join(' · ')));
   for (const n of r.notes) out.push(p.yellow(n));
-  for (const e of r.aiErrors) out.push(p.yellow(`Aviso: la IA falló (${e}). Lo que no revisó la IA quedó solo con reglas.`));
+  for (const e of r.aiErrors) out.push(p.yellow(t(`Aviso: la IA falló (${e}). Lo que no revisó la IA quedó solo con reglas.`, `Warning: the AI failed (${e}). What it didn't review was checked with rules only.`)));
   return out.join('\n');
 }
 
@@ -109,20 +124,20 @@ export function renderMarkdown(r: ReviewResult): string {
   const icon = r.light === 'red' ? '🔴' : r.light === 'yellow' ? '🟡' : '🟢';
   const out: string[] = [];
   out.push(`### ${icon} ${h.label}: ${h.text}`);
-  out.push(`<sub>${r.range.label} · ${r.files.length} archivos, +${r.added} −${r.removed}</sub>`);
+  out.push(`<sub>${r.range.label} · ${r.files.length} ${t('archivos', 'files')}, +${r.added} −${r.removed}</sub>`);
   for (const [i, f] of r.findings.entries()) {
     out.push('');
-    out.push(`**${i + 1}. [${SEV_LABEL[f.severity]}] ${f.title}**  `);
-    out.push(`\`${f.file}:${f.line}\` · ${CAT_LABEL[f.category] ?? f.category}${f.source === 'rule' ? ` · regla \`${f.rule}\`` : ' · IA'}`);
+    out.push(`**${i + 1}. [${sevLabel(f.severity)}] ${f.title}**  `);
+    out.push(`\`${f.file}:${f.line}\` · ${catLabel(f.category)}${f.source === 'rule' ? ` · ${t('regla', 'rule')} \`${f.rule}\`` : ` · ${t('IA', 'AI')}`}`);
     if (f.evidence) out.push('', '```', f.evidence, '```');
     if (f.explanation) out.push('', f.explanation);
-    if (f.fix) out.push('', `**Arreglo:** ${f.fix}`);
+    if (f.fix) out.push('', `**${t('Arreglo', 'Fix')}:** ${f.fix}`);
     if (f.suggestion) out.push('', '```', f.suggestion, '```');
   }
-  if (r.hiddenCount) out.push('', `_+${r.hiddenCount} hallazgos menores sin mostrar._`);
-  for (const n of [...r.notes, ...r.aiErrors.map((e) => `La IA falló: ${e}`)]) out.push('', `> ${n}`);
+  if (r.hiddenCount) out.push('', t(`_+${r.hiddenCount} hallazgos menores sin mostrar._`, `_+${r.hiddenCount} minor findings not shown._`));
+  for (const n of [...r.notes, ...r.aiErrors.map((e) => t(`La IA falló: ${e}`, `The AI failed: ${e}`))]) out.push('', `> ${n}`);
   const prompt = agentPrompt(r);
-  if (prompt) out.push('', '<details><summary>Prompt para tu agente</summary>', '', '```', prompt, '```', '', '</details>');
+  if (prompt) out.push('', `<details><summary>${t('Prompt para tu agente', 'Prompt for your agent')}</summary>`, '', '```', prompt, '```', '', '</details>');
   return out.join('\n');
 }
 

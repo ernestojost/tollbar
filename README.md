@@ -16,7 +16,7 @@
 - **Plain language.** Every finding is explained simply, and you get a **ready-to-paste prompt for your coding agent**.
 - **No PR needed.** Review everything since the last deploy and block it if something is serious.
 
-> tollbar's messages are in Spanish today (it started with Spanish-speaking agencies). With `language: en` the AI writes its findings in English; the built-in rule messages are still Spanish. English rule messages are on the roadmap.
+> tollbar speaks English and Spanish: it follows your system language. Force one with `language: en` (or `es`) in `.tollbar.yml`, or `TOLLBAR_LANG`.
 
 ## Install
 

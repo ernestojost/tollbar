@@ -12,7 +12,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/*.test.ts",
+    "test": "node --env-file=test/.env --test test/*.test.ts",
     "prepublishOnly": "npm run build && npm run typecheck && npm test"
   },
   "license": "MIT",

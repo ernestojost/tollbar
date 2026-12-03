@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Category, FileDiff, Finding, NumberedLine, Severity } from '../types.ts';
+import { m, type Msg } from '../i18n.ts';
 
 export interface RuleContext {
   root: string;
@@ -26,9 +27,9 @@ export interface FindingInput {
   line: number;
   severity: Severity;
   category: Category;
-  title: string;
-  explanation: string;
-  fix?: string;
+  title: Msg;
+  explanation: Msg;
+  fix?: Msg;
   evidence?: string;
 }
 
@@ -38,6 +39,9 @@ export function ruleFinding(f: FindingInput): Finding {
     source: 'rule',
     confidence: 1,
     ...f,
+    title: m(f.title),
+    explanation: m(f.explanation),
+    fix: f.fix === undefined ? undefined : m(f.fix),
   };
 }
 

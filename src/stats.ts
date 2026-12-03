@@ -5,6 +5,7 @@ import { repoRoot } from './git.ts';
 import { readHistory, type HistoryEntry } from './history.ts';
 import { isSuppressed, loadLearnings } from './learnings.ts';
 import type { Finding } from './types.ts';
+import { t } from './i18n.ts';
 
 export type Outcome = 'fixed' | 'false-alarm' | 'open' | 'unknown';
 
@@ -26,7 +27,7 @@ export function outcomeOf(f: HistoryEntry['findings'][number], root: string, lea
   } catch {
     return 'unknown';
   }
-  const parts = ev.split('[SECRETO-OCULTO]').map(norm).filter((p) => p.length >= 4);
+  const parts = ev.split('[REDACTED]').map(norm).filter((p) => p.length >= 4);
   if (!parts.length) return 'unknown';
   return parts.every((p) => content.includes(p)) ? 'open' : 'fixed';
 }
@@ -91,30 +92,30 @@ function pct(a: number, b: number): string {
 }
 
 export function renderStats(s: Stats): string {
-  if (!s.reviews) return 'Todavía no hay revisiones en este repo. Corré "tollbar review" y volvé.';
+  if (!s.reviews) return t('Todavía no hay revisiones en este repo. Corré "tollbar review" y volvé.', 'No reviews in this repo yet. Run "tollbar review" and come back.');
   const out: string[] = [];
-  out.push(`tollbar stats · ${s.reviews} revisiones (${s.first?.slice(0, 10)} a ${s.last?.slice(0, 10)})`);
+  out.push(t(`tollbar stats · ${s.reviews} revisiones (${s.first?.slice(0, 10)} a ${s.last?.slice(0, 10)})`, `tollbar stats · ${s.reviews} reviews (${s.first?.slice(0, 10)} to ${s.last?.slice(0, 10)})`));
   out.push('');
-  out.push(`Con IA: ${s.withAi} · desde el hook de Claude Code: ${s.hookReviews} · bloquearon: ${s.blocked}`);
-  out.push(`Tiempo promedio: ${s.avgSeconds.toFixed(1)} s · costo total informado: US$${s.costUsd.toFixed(2)}`);
+  out.push(t(`Con IA: ${s.withAi} · desde el hook de Claude Code: ${s.hookReviews} · bloquearon: ${s.blocked}`, `With AI: ${s.withAi} · from the Claude Code hook: ${s.hookReviews} · blocked: ${s.blocked}`));
+  out.push(t(`Tiempo promedio: ${s.avgSeconds.toFixed(1)} s · costo total informado: US$${s.costUsd.toFixed(2)}`, `Average time: ${s.avgSeconds.toFixed(1)} s · total reported cost: US$${s.costUsd.toFixed(2)}`));
   out.push('');
   const o = s.outcomes;
   const judged = o.fixed + o['false-alarm'];
-  out.push(`${s.unique} hallazgos distintos:`);
-  out.push(`  arreglados (la línea marcada ya no está): ${o.fixed}`);
-  out.push(`  falsas alarmas (en learnings.md):         ${o['false-alarm']}`);
-  out.push(`  siguen ahí:                               ${o.open}`);
-  if (o.unknown) out.push(`  sin datos para saber:                     ${o.unknown}`);
+  out.push(t(`${s.unique} hallazgos distintos:`, `${s.unique} distinct findings:`));
+  out.push(t(`  arreglados (la línea marcada ya no está): ${o.fixed}`, `  fixed (the flagged line is gone):        ${o.fixed}`));
+  out.push(t(`  falsas alarmas (en learnings.md):         ${o['false-alarm']}`, `  false alarms (in learnings.md):           ${o['false-alarm']}`));
+  out.push(t(`  siguen ahí:                               ${o.open}`, `  still there:                              ${o.open}`));
+  if (o.unknown) out.push(t(`  sin datos para saber:                     ${o.unknown}`, `  not enough data to tell:                  ${o.unknown}`));
   out.push('');
-  out.push(`Aceptación (arreglados / arreglados + falsas alarmas): ${pct(o.fixed, judged)}  — meta: más de 50%`);
+  out.push(t(`Aceptación (arreglados / arreglados + falsas alarmas): ${pct(o.fixed, judged)}  — meta: más de 50%`, `Acceptance (fixed / fixed + false alarms): ${pct(o.fixed, judged)}  — goal: over 50%`));
   for (const src of ['rule', 'ai'] as const) {
     const b = s.bySource[src];
     const n = b.fixed + b['false-alarm'] + b.open + b.unknown;
-    if (n) out.push(`  ${src === 'rule' ? 'reglas' : 'IA    '}: ${pct(b.fixed, b.fixed + b['false-alarm'])} de ${n} hallazgos`);
+    if (n) out.push(t(`  ${src === 'rule' ? 'reglas' : 'IA    '}: ${pct(b.fixed, b.fixed + b['false-alarm'])} de ${n} hallazgos`, `  ${src === 'rule' ? 'rules' : 'AI   '}: ${pct(b.fixed, b.fixed + b['false-alarm'])} of ${n} findings`));
   }
   if (s.topRules.length) {
-    out.push('', 'Reglas que más saltan:');
-    for (const r of s.topRules) out.push(`  ${r.rule.padEnd(26)} ${String(r.count).padStart(3)}${r.falseAlarms ? `  (${r.falseAlarms} falsas alarmas)` : ''}`);
+    out.push('', t('Reglas que más saltan:', 'Rules that fire most:'));
+    for (const r of s.topRules) out.push(`  ${r.rule.padEnd(26)} ${String(r.count).padStart(3)}${r.falseAlarms ? `  (${r.falseAlarms} ${t('falsas alarmas', 'false alarms')})` : ''}`);
   }
   return out.join('\n');
 }

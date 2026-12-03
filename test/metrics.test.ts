@@ -33,7 +33,7 @@ test('outcomeOf: fixed, open, false alarm', () => {
     assert.equal(outcomeOf(f, r.dir, parseLearnings('<!-- fp:aaaaaaaaaaaa -->')), 'false-alarm');
     assert.equal(outcomeOf({ ...f, file: 'gone.js' }, r.dir, none), 'fixed');
     writeFileSync(join(r.dir, 'k.js'), 'const k = "sk-ant-real-key-here";\n');
-    assert.equal(outcomeOf({ ...f, file: 'k.js', evidence: 'const k = "[SECRETO-OCULTO]";' }, r.dir, none), 'open');
+    assert.equal(outcomeOf({ ...f, file: 'k.js', evidence: 'const k = "[REDACTED]";' }, r.dir, none), 'open');
   } finally {
     r.done();
   }

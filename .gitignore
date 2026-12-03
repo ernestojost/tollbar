@@ -1,7 +1,11 @@
-node_modules/
-dist/
 *.log
-debug*.txt
-.tollbar/usage.json
 *.tgz
+.impeccable/
+.impeccable/mocks/
+.impeccable/review/
+.tollbar/usage.json
 PLAN.md
+debug*.txt
+design/
+dist/
+node_modules/

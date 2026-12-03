@@ -15,6 +15,8 @@
 - **Habla claro.** Explica cada problema en lenguaje simple y te da un **prompt listo para pegarle a tu agente**.
 - **No depende de los PR.** Revisa lo que cambió desde el último deploy y puede frenarlo.
 
+> tollbar habla español e inglés: sigue el idioma de tu sistema. Para forzar uno, poné `language: es` (o `en`) en `.tollbar.yml`, o usá `TOLLBAR_LANG`.
+
 ## Instalar
 
 ```bash

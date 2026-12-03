@@ -4,6 +4,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { estimateCost, knownPrice } from './budget.ts';
 import type { AiConfig } from './config.ts';
 import type { LlmDriver, LlmRequest, LlmResponse } from './types.ts';
+import { t } from './i18n.ts';
 
 interface RunResult {
   stdout: string;
@@ -18,9 +19,9 @@ function run(cmd: string, args: string[], input: string, timeoutMs: number, shel
     let stderr = '';
     child.stdout.setEncoding('utf8').on('data', (d: string) => (stdout += d));
     child.stderr.setEncoding('utf8').on('data', (d: string) => (stderr += d));
-    child.on('error', (err) => reject(new Error(`No pude ejecutar "${cmd}": ${err.message}`)));
+    child.on('error', (err) => reject(new Error(t(`No pude ejecutar "${cmd}": ${err.message}`, `Couldn't run "${cmd}": ${err.message}`))));
     child.on('close', (code, signal) => {
-      if (signal) reject(new Error(`"${cmd}" tardó más de ${Math.round(timeoutMs / 1000)} s y se cortó.`));
+      if (signal) reject(new Error(t(`"${cmd}" tardó más de ${Math.round(timeoutMs / 1000)} s y se cortó.`, `"${cmd}" took longer than ${Math.round(timeoutMs / 1000)} s and was stopped.`)));
       else resolve({ stdout, stderr, code });
     });
     child.stdin.on('error', () => {});
@@ -47,7 +48,7 @@ export function extractJson(text: string): unknown {
       return JSON.parse(trimmed.slice(start, end + 1));
     } catch {}
   }
-  throw new Error('La IA no devolvió un JSON válido.');
+  throw new Error(t('La IA no devolvió un JSON válido.', "The AI didn't return valid JSON."));
 }
 
 function fullPrompt(req: LlmRequest): string {
@@ -83,10 +84,10 @@ function claudeCli(cfg: AiConfig): LlmDriver {
       try {
         j = JSON.parse(r.stdout);
       } catch {
-        throw new Error(`claude no devolvió JSON (código ${r.code}): ${(r.stderr || r.stdout).trim().slice(0, 400)}`);
+        throw new Error(t(`claude no devolvió JSON (código ${r.code}): `, `claude didn't return JSON (code ${r.code}): `) + (r.stderr || r.stdout).trim().slice(0, 400));
       }
       if (j.is_error || j.subtype !== 'success') {
-        throw new Error(`claude devolvió un error: ${String(j.result ?? j.api_error_status ?? j.subtype).slice(0, 400)}`);
+        throw new Error(t(`claude devolvió un error: `, `claude returned an error: `) + String(j.result ?? j.api_error_status ?? j.subtype).slice(0, 400));
       }
       const data = j.structured_output ?? extractJson(String(j.result ?? ''));
       const usage = j.usage ?? {};
@@ -115,7 +116,7 @@ function genericCli(cfg: AiConfig): LlmDriver {
       for (let attempt = 0; attempt < 2; attempt++) {
         const r = await run(command, [], prompt, cfg.timeoutSeconds * 1000, true);
         if (r.code !== 0 && !r.stdout.trim()) {
-          throw new Error(`"${command}" terminó con código ${r.code}: ${r.stderr.trim().slice(0, 400)}`);
+          throw new Error(t(`"${command}" terminó con código ${r.code}: `, `"${command}" exited with code ${r.code}: `) + r.stderr.trim().slice(0, 400));
         }
         try {
           return { data: extractJson(r.stdout) };
@@ -123,7 +124,7 @@ function genericCli(cfg: AiConfig): LlmDriver {
           lastErr = err as Error;
         }
       }
-      throw lastErr ?? new Error('La IA no respondió.');
+      throw lastErr ?? new Error(t('La IA no respondió.', "The AI didn't answer."));
     },
   };
 }
@@ -140,7 +141,7 @@ function anthropicApi(cfg: AiConfig): LlmDriver {
   const model = cfg.model ?? 'claude-opus-5-5';
   const apiKey = cfg.apiKeyEnv ? process.env[cfg.apiKeyEnv] : undefined;
   if (cfg.apiKeyEnv && cfg.apiKeyEnv !== 'ANTHROPIC_API_KEY' && !apiKey) {
-    throw new Error(`La variable ${cfg.apiKeyEnv} está vacía: ahí tiene que estar tu API key de Anthropic.`);
+    throw new Error(t(`La variable ${cfg.apiKeyEnv} está vacía: ahí tiene que estar tu API key de Anthropic.`, `The variable ${cfg.apiKeyEnv} is empty: it must hold your Anthropic API key.`));
   }
   // Without an explicit key the SDK resolves ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN or an `ant auth login` profile.
   const client = new Anthropic({
@@ -175,31 +176,31 @@ function anthropicApi(cfg: AiConfig): LlmDriver {
         message = await stream.finalMessage();
       } catch (err) {
         if (err instanceof Anthropic.AuthenticationError) {
-          throw new Error('Anthropic rechazó la API key (401). Revisá ANTHROPIC_API_KEY o ai.api_key_env.');
+          throw new Error(t('Anthropic rechazó la API key (401). Revisá ANTHROPIC_API_KEY o ai.api_key_env.', 'Anthropic rejected the API key (401). Check ANTHROPIC_API_KEY or ai.api_key_env.'));
         }
         if (err instanceof Anthropic.PermissionDeniedError) {
-          throw new Error(`Tu cuenta de Anthropic no tiene acceso a ${model} (403).`);
+          throw new Error(t(`Tu cuenta de Anthropic no tiene acceso a ${model} (403).`, `Your Anthropic account has no access to ${model} (403).`));
         }
         if (err instanceof Anthropic.NotFoundError) {
-          throw new Error(`Anthropic no encuentra el modelo "${model}" (404). Revisá ai.model.`);
+          throw new Error(t(`Anthropic no encuentra el modelo "${model}" (404). Revisá ai.model.`, `Anthropic can't find the model "${model}" (404). Check ai.model.`));
         }
         if (err instanceof Anthropic.RateLimitError) {
-          throw new Error('Anthropic: límite de uso alcanzado (429). Probá en un rato o con un modelo más chico.');
+          throw new Error(t('Anthropic: límite de uso alcanzado (429). Probá en un rato o con un modelo más chico.', 'Anthropic: rate limit reached (429). Try again later or with a smaller model.'));
         }
         if (err instanceof Anthropic.BadRequestError) {
-          throw new Error(`Anthropic rechazó el pedido (400): ${err.message.slice(0, 300)}`);
+          throw new Error(t(`Anthropic rechazó el pedido (400): `, `Anthropic rejected the request (400): `) + err.message.slice(0, 300));
         }
         if (err instanceof Anthropic.APIError) {
-          throw new Error(`Error de la API de Anthropic${err.status ? ` (${err.status})` : ''}: ${err.message.slice(0, 300)}`);
+          throw new Error(t(`Error de la API de Anthropic${err.status ? ` (${err.status})` : ''}: `, `Anthropic API error${err.status ? ` (${err.status})` : ''}: `) + err.message.slice(0, 300));
         }
         throw err;
       }
 
       if (message.stop_reason === 'refusal') {
         const cat = message.stop_details && 'category' in message.stop_details ? message.stop_details.category : null;
-        throw new Error(`el modelo se negó a revisar este cambio${cat ? ` (filtro de seguridad: ${cat})` : ''}`);
+        throw new Error(t(`el modelo se negó a revisar este cambio${cat ? ` (filtro de seguridad: ${cat})` : ''}`, `the model declined to review this change${cat ? ` (safety filter: ${cat})` : ''}`));
       }
-      if (message.stop_reason === 'max_tokens') throw new Error('la respuesta de la IA quedó cortada (max_tokens).');
+      if (message.stop_reason === 'max_tokens') throw new Error(t('la respuesta de la IA quedó cortada (max_tokens).', "the AI's answer was cut off (max_tokens)."));
 
       const text = message.content
         .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text')
@@ -233,7 +234,7 @@ function openaiCompatible(cfg: AiConfig): LlmDriver {
   const base = (cfg.baseUrl ?? '').replace(/\/+$/, '');
   const key = cfg.apiKeyEnv ? process.env[cfg.apiKeyEnv] : undefined;
   if (cfg.apiKeyEnv && !key && cfg.provider !== 'ollama') {
-    throw new Error(`La variable ${cfg.apiKeyEnv} está vacía: ahí tiene que estar tu API key de ${cfg.provider}.`);
+    throw new Error(t(`La variable ${cfg.apiKeyEnv} está vacía: ahí tiene que estar tu API key de ${cfg.provider}.`, `The variable ${cfg.apiKeyEnv} is empty: it must hold your ${cfg.provider} API key.`));
   }
   let mode: ResponseFormatMode = 'json_schema';
 
@@ -274,24 +275,24 @@ function openaiCompatible(cfg: AiConfig): LlmDriver {
         }
       } catch (err) {
         const e = err as Error;
-        if (e.name === 'TimeoutError') throw new Error(`${cfg.provider} tardó más de ${cfg.timeoutSeconds} s.`);
-        throw new Error(`No pude conectar con ${base}: ${e.message}${cfg.provider === 'ollama' ? ' (¿está corriendo "ollama serve"?)' : ''}`);
+        if (e.name === 'TimeoutError') throw new Error(t(`${cfg.provider} tardó más de ${cfg.timeoutSeconds} s.`, `${cfg.provider} took longer than ${cfg.timeoutSeconds} s.`));
+        throw new Error(t(`No pude conectar con ${base}: ${e.message}${cfg.provider === 'ollama' ? ' (¿está corriendo "ollama serve"?)' : ''}`, `Couldn't connect to ${base}: ${e.message}${cfg.provider === 'ollama' ? ' (is "ollama serve" running?)' : ''}`));
       }
       const raw = await res.text();
       if (!res.ok) {
-        const hint = res.status === 401 ? ' Revisá la API key.' : res.status === 404 ? ' Revisá ai.model y ai.base_url.' : '';
-        throw new Error(`${cfg.provider} respondió ${res.status}.${hint} ${raw.slice(0, 300)}`);
+        const hint = res.status === 401 ? t(' Revisá la API key.', ' Check the API key.') : res.status === 404 ? t(' Revisá ai.model y ai.base_url.', ' Check ai.model and ai.base_url.') : '';
+        throw new Error(t(`${cfg.provider} respondió ${res.status}.${hint} `, `${cfg.provider} answered ${res.status}.${hint} `) + raw.slice(0, 300));
       }
       let j: any;
       try {
         j = JSON.parse(raw);
       } catch {
-        throw new Error(`${cfg.provider} no devolvió JSON: ${raw.slice(0, 200)}`);
+        throw new Error(t(`${cfg.provider} no devolvió JSON: `, `${cfg.provider} didn't return JSON: `) + raw.slice(0, 200));
       }
       const choice = j.choices?.[0];
       const text = choice?.message?.content ?? '';
-      if (!text && choice?.message?.refusal) throw new Error(`el modelo se negó: ${String(choice.message.refusal).slice(0, 200)}`);
-      if (choice?.finish_reason === 'length') throw new Error('la respuesta de la IA quedó cortada (límite de tokens).');
+      if (!text && choice?.message?.refusal) throw new Error(t(`el modelo se negó: `, `the model declined: `) + String(choice.message.refusal).slice(0, 200));
+      if (choice?.finish_reason === 'length') throw new Error(t('la respuesta de la IA quedó cortada (límite de tokens).', "the AI's answer was cut off (token limit)."));
       const input = j.usage?.prompt_tokens ?? 0;
       const output = j.usage?.completion_tokens ?? 0;
       const price = knownPrice(cfg.model, cfg.price);
