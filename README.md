@@ -61,6 +61,8 @@ tollbar review --since-deploy --gate major || { echo "Deploy blocked"; exit 1; }
 ./deploy.sh && tollbar mark-deploy
 ```
 
+The verdict says what was actually reviewed. If the AI is off, fails or hits the monthly cap, you get `Rules only` or `NO AI` instead of a plain `OK`. Add `--require-ai` (or `require_ai: true`) to exit with code 4 in that case, so a gate never passes on rules alone by accident.
+
 ## Choose your AI (`.tollbar.yml`)
 
 | `provider` | Uses | You set |

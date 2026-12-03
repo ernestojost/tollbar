@@ -60,12 +60,13 @@ Opciones:
   --max-findings <n>          Cuántos hallazgos mostrar (por defecto 7)
   --min-severity <nivel>      Ocultar lo que esté debajo de este nivel
   --offline                   No consultar npm para validar paquetes
+  --require-ai                Código 4 si la IA no revisó todo (falló, tope mensual, cambio muy grande)
   --notify                    Mandar el resultado por Telegram (TOLLBAR_TELEGRAM_TOKEN y TOLLBAR_TELEGRAM_CHAT)
   --quiet                     Sin mensajes de progreso
   -h, --help / -v, --version
 
 Códigos de salida: 0 ok · 1 error (status: algo no anda) · 2 bloqueado por --gate (setup: sin terminal
-y sin --yes, no hizo nada) · 3 drift con --strict`;
+y sin --yes, no hizo nada) · 3 drift con --strict · 4 la IA no revisó todo (--require-ai)`;
 
 const HELP_EN = `tollbar ${VERSION}: code review with your own AI, before you deploy.
 
@@ -115,12 +116,13 @@ Options:
   --max-findings <n>          How many findings to show (default 7)
   --min-severity <level>      Hide what is below this level
   --offline                   Don't query npm to validate packages
+  --require-ai                Exit 4 if the AI didn't review everything (it failed, monthly cap, change too large)
   --notify                    Send the result to Telegram (TOLLBAR_TELEGRAM_TOKEN and TOLLBAR_TELEGRAM_CHAT)
   --quiet                     No progress messages
   -h, --help / -v, --version
 
 Exit codes: 0 ok · 1 error (status: something is broken) · 2 blocked by --gate (setup: no terminal
-and no --yes, nothing done) · 3 drift with --strict`;
+and no --yes, nothing done) · 3 drift with --strict · 4 the AI didn't review everything (--require-ai)`;
 
 const help = () => t(HELP, HELP_EN);
 
@@ -209,6 +211,7 @@ async function main(argv: string[]): Promise<number> {
       'max-findings': { type: 'string' },
       'min-severity': { type: 'string' },
       offline: { type: 'boolean' },
+      'require-ai': { type: 'boolean' },
       notify: { type: 'boolean' },
       ssh: { type: 'string' },
       path: { type: 'string' },
@@ -496,6 +499,7 @@ async function main(argv: string[]): Promise<number> {
     maxFindings: values['max-findings'] ? Number(values['max-findings']) : undefined,
     minSeverity: sev(values['min-severity'], '--min-severity'),
     checkRegistry: values.offline ? false : undefined,
+    requireAi: values['require-ai'] ? true : undefined,
     onProgress: showProgress
       ? (m) => process.stderr.write(process.stderr.isTTY && !process.env.NO_COLOR ? `\x1b[2m${m}\x1b[0m\n` : `${m}\n`)
       : undefined,
@@ -521,7 +525,7 @@ async function main(argv: string[]): Promise<number> {
     if (err) console.error(t(`Aviso: no se mandó el mensaje de Telegram (${err}).`, `Warning: the Telegram message was not sent (${err}).`));
   }
 
-  return result.blocked ? 2 : 0;
+  return result.blocked ? 2 : result.aiMissing ? 4 : 0;
 }
 
 main(process.argv.slice(2)).then(

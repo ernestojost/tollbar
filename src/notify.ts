@@ -1,11 +1,12 @@
 import type { ReviewResult } from './review.ts';
 import { t } from './i18n.ts';
-import { sevLabel } from './report.ts';
+import { sevLabel, shownLight } from './report.ts';
 
 
 export function telegramText(r: ReviewResult, project: string): string {
-  const icon = r.light === 'red' ? '🔴' : r.light === 'yellow' ? '🟡' : '🟢';
-  const state = r.blocked ? t('BLOQUEADO', 'BLOCKED') : r.light === 'green' ? 'OK' : t('REVISAR', 'REVIEW');
+  const light = shownLight(r);
+  const icon = light === 'red' ? '🔴' : light === 'yellow' ? '🟡' : '🟢';
+  const state = r.blocked ? t('BLOQUEADO', 'BLOCKED') : r.light === 'green' ? (light === 'green' ? 'OK' : t('SIN IA', 'NO AI')) : t('REVISAR', 'REVIEW');
   const lines = [`${icon} ${state} · ${project}`, `${r.range.label} · ${r.files.length} ${t('archivos', 'files')}, +${r.added} −${r.removed}`];
   if (!r.findings.length) lines.push('', t('No encontré problemas.', 'No problems found.'));
   for (const [i, f] of r.findings.slice(0, 8).entries()) {

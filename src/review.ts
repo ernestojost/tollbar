@@ -31,6 +31,8 @@ export interface ReviewOptions extends RangeOptions {
   maxFindings?: number;
   minSeverity?: Severity;
   checkRegistry?: boolean;
+  /** Same as require_ai in the config: the AI must review everything, or the result says so (exit 4). */
+  requireAi?: boolean;
   /** Only send these files to the AI (rules still run on everything). Used for incremental PR reviews. */
   aiFiles?: Set<string>;
   onProgress?: (msg: string) => void;
@@ -57,6 +59,14 @@ export interface ReviewResult {
   dropped: Dropped[];
   ai: string | null;
   aiErrors: string[];
+  /**
+   * What the AI actually did: "ran" (everything it was given), "partial" (some parts failed or were
+   * too large), "failed" (nothing came back), "budget" (skipped by the monthly cap), "off" (no AI
+   * configured, --no-ai, or nothing to send).
+   */
+  aiStatus: 'ran' | 'partial' | 'failed' | 'budget' | 'off';
+  /** require_ai / --require-ai was set and the AI did not review everything. */
+  aiMissing: boolean;
   /** Files the AI looked at (empty when the AI did not run). */
   aiFiles: string[];
   /** Informational messages (budget, skipped AI). */
@@ -261,6 +271,8 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
     dropped: [],
     ai: null,
     aiErrors: [],
+    aiStatus: 'off',
+    aiMissing: false,
     aiFiles: [],
     notes: [...(range.note ? [range.note] : []), ...config.warnings],
     costUsd: 0,
@@ -280,6 +292,7 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
       driver = makeDriver(config.ai);
     } catch (err) {
       result.aiErrors.push((err as Error).message);
+      result.aiStatus = 'failed';
     }
   }
 
@@ -290,6 +303,7 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
     if (spent >= budget) {
       result.notes.push(t(`Tope mensual de US$${budget} alcanzado (llevás US$${spent.toFixed(2)}): esta revisión va solo con reglas.`, `Monthly cap of US$${budget} reached (US$${spent.toFixed(2)} so far): this review runs with rules only.`));
       driver = null;
+      result.aiStatus = 'budget';
     }
   }
 
@@ -323,8 +337,16 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
     ]
       .filter(Boolean)
       .join('\n\n');
-    let { batches } = buildBatches(root, aiTargets, read, progress);
+    let { batches, left } = buildBatches(root, aiTargets, read, progress);
     result.aiFiles = aiTargets.map((f) => f.path);
+    if (left.length) {
+      result.notes.push(
+        t(
+          `El cambio es muy grande: ${left.length} ${left.length === 1 ? 'archivo quedó' : 'archivos quedaron'} sin revisión de IA (solo reglas): ${left.slice(0, 5).join(', ')}${left.length > 5 ? '…' : ''}`,
+          `The change is very large: ${left.length} ${left.length === 1 ? 'file got' : 'files got'} no AI review (rules only): ${left.slice(0, 5).join(', ')}${left.length > 5 ? '…' : ''}`,
+        ),
+      );
+    }
 
     const price = knownPrice(config.ai.model, config.ai.price);
     if (budget !== undefined && price) {
@@ -337,8 +359,10 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
         );
         batches = [];
         result.ai = null;
+        result.aiStatus = 'budget';
       }
     }
+    let batchesOk = 0;
 
     for (const [i, batch] of batches.entries()) {
       progress(t(`IA revisando${batches.length > 1 ? ` (parte ${i + 1}/${batches.length})` : ''} con ${llm.name}…`, `AI reviewing${batches.length > 1 ? ` (part ${i + 1}/${batches.length})` : ''} with ${llm.name}…`));
@@ -356,6 +380,7 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
         .join('\n\n');
       try {
         const data = await call(reviewSystem(config.language), prefix, prompt, FINDINGS_SCHEMA as unknown as Record<string, unknown>);
+        batchesOk++;
         const raw: any[] = Array.isArray(data?.findings) ? data.findings : [];
         for (const r of raw) {
           const v = validate(r, batch, read);
@@ -369,6 +394,10 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
       } catch (err) {
         result.aiErrors.push((err as Error).message);
       }
+    }
+
+    if (batches.length) {
+      result.aiStatus = batchesOk === 0 ? 'failed' : batchesOk < batches.length || left.length ? 'partial' : 'ran';
     }
 
     if (config.ai.verify && aiFindings.length) {
@@ -438,6 +467,16 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
   const topRank = merged.length ? SEVERITY_RANK[merged[0].severity] : -1;
   result.light = topRank >= SEVERITY_RANK.major ? 'red' : topRank >= SEVERITY_RANK.minor ? 'yellow' : 'green';
   result.blocked = config.gate !== 'none' && topRank >= SEVERITY_RANK[config.gate];
+  const aiWanted = opts.ai !== false && config.ai.provider !== 'none';
+  result.aiMissing = Boolean(opts.requireAi ?? config.requireAi) && aiWanted && ['failed', 'budget', 'partial'].includes(result.aiStatus);
+  if (result.aiMissing) {
+    result.notes.push(
+      t(
+        'require_ai está activo y la IA no revisó todo el cambio: sale con código 4.',
+        'require_ai is on and the AI did not review the whole change: exiting with code 4.',
+      ),
+    );
+  }
 
   // Anything major or worse is always shown (it is what blocks a deploy); the cap only trims minor noise.
   const visible = merged.filter((f) => SEVERITY_RANK[f.severity] >= SEVERITY_RANK[config.minSeverity]);

@@ -72,6 +72,8 @@ export interface Config {
   learningsLocal: boolean;
   /** Look up imported npm packages in the public registry to catch invented names. */
   checkRegistry: boolean;
+  /** Exit with code 4 when the AI was configured but did not review everything (failed, cap, too large). */
+  requireAi: boolean;
   /** Where the config was loaded from, if anywhere. */
   source?: string;
   /** Settings from the repo's file that were not applied, explained for the person. */
@@ -355,6 +357,7 @@ export function loadConfig(root: string): Config {
     learningsFile,
     learningsLocal,
     checkRegistry: raw.check_registry ?? true,
+    requireAi: raw.require_ai === true,
     source,
     warnings,
   };

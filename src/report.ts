@@ -39,9 +39,35 @@ function paint(enabled: boolean): Paint {
   };
 }
 
+/** What the AI did, in a few words, when it matters for trusting the verdict (undefined when it ran fully). */
+export function coverageNote(r: ReviewResult): string | undefined {
+  switch (r.aiStatus) {
+    case 'failed':
+      return t('La IA no respondió: solo corrieron las reglas, la lógica no se revisó.', "The AI didn't answer: only the rules ran, the logic wasn't reviewed.");
+    case 'budget':
+      return t('Tope mensual alcanzado: solo corrieron las reglas, la lógica no se revisó.', 'Monthly cap reached: only the rules ran, the logic wasn\'t reviewed.');
+    case 'partial':
+      return t('Parte del cambio no la revisó la IA (ver abajo).', "Part of the change wasn't reviewed by the AI (see below).");
+    case 'off':
+      return r.config.ai.provider === 'none' || !r.ai ? t('Solo reglas: la lógica no se revisó.', "Rules only: the logic wasn't reviewed.") : undefined;
+    default:
+      return undefined;
+  }
+}
+
+/** The light to show: a green verdict without the AI it was supposed to have reads as yellow. */
+export function shownLight(r: ReviewResult): ReviewResult['light'] {
+  return r.light === 'green' && (r.aiStatus === 'failed' || r.aiStatus === 'budget') ? 'yellow' : r.light;
+}
+
 function headline(r: ReviewResult): { label: string; text: string } {
   const n = r.findings.length + r.hiddenCount;
-  if (r.light === 'green') return { label: 'OK', text: n ? t('Nada grave.', 'Nothing serious.') : t('No encontré problemas.', 'No problems found.') };
+  if (r.light === 'green') {
+    const base = n ? t('Nada grave.', 'Nothing serious.') : t('No encontré problemas.', 'No problems found.');
+    if (r.aiStatus === 'failed' || r.aiStatus === 'budget') return { label: t('SIN IA', 'NO AI'), text: `${base} ${coverageNote(r)}` };
+    const note = coverageNote(r);
+    return { label: 'OK', text: note ? `${base} ${note}` : base };
+  }
   const graves = r.findings.filter((f) => f.severity === 'critical' || f.severity === 'major').length;
   if (r.light === 'red') {
     const label = r.blocked ? t('BLOQUEA', 'BLOCKED') : t('REVISAR', 'REVIEW');
@@ -78,7 +104,7 @@ export function renderText(r: ReviewResult, color: boolean): string {
   const h = headline(r);
   out.push(p.dim(`tollbar · ${r.range.label} · ${r.files.length} ${t('archivos', 'files')}, +${r.added} −${r.removed}`));
   out.push('');
-  out.push(`${p.badge(r.light, h.label)} ${p.bold(h.text)}`);
+  out.push(`${p.badge(shownLight(r), h.label)} ${p.bold(h.text)}`);
 
   r.findings.forEach((f: Finding, i: number) => {
     out.push('');
@@ -121,7 +147,8 @@ export function renderText(r: ReviewResult, color: boolean): string {
 
 export function renderMarkdown(r: ReviewResult): string {
   const h = headline(r);
-  const icon = r.light === 'red' ? '🔴' : r.light === 'yellow' ? '🟡' : '🟢';
+  const light = shownLight(r);
+  const icon = light === 'red' ? '🔴' : light === 'yellow' ? '🟡' : '🟢';
   const out: string[] = [];
   out.push(`### ${icon} ${h.label}: ${h.text}`);
   out.push(`<sub>${r.range.label} · ${r.files.length} ${t('archivos', 'files')}, +${r.added} −${r.removed}</sub>`);
