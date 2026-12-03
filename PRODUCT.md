@@ -26,11 +26,11 @@ tollbar reviews code before it ships. It runs deterministic rules first (instant
 
 ## Operating Context
 
-Terminal (`npm install -g tollbar`, `tollbar review`), GitHub Actions (inline PR comments with one-click suggestions, single summary comment, threads resolve themselves), Claude Code Stop hook, deploy scripts (`--since-deploy --gate major`), SSH drift check against the server, Telegram alerts. Learnings from false alarms live in a versioned `.tollbar/learnings.md`.
+Terminal (`npm install -g @ernestojost/tollbar`, `tollbar review`), GitHub Actions (inline PR comments with one-click suggestions, single summary comment, threads resolve themselves), Claude Code Stop hook, deploy scripts (`--since-deploy --gate major`), SSH drift check against the server, Telegram alerts. Learnings from false alarms live in a versioned `.tollbar/learnings.md`.
 
 ## Capabilities and Constraints
 
-- Node.js 20+ and git. Published on npm as `tollbar` (publishing in progress), repo `github.com/ernestojost/tollbar`, landing on GitHub Pages from `docs/`.
+- Node.js 20+ and git. Published on npm as `@ernestojost/tollbar` (the name `tollbar` was refused as too close to `rollbar`); the command is still `tollbar`, repo `github.com/ernestojost/tollbar`, landing on GitHub Pages from `docs/`.
 - Output language follows the system locale (Spanish or English), overridable with `language: es|en`.
 - The landing must be a static, self-contained page (GitHub Pages): no trackers, no external fonts or CDNs.
 - Landing default language is always English, with a Spanish toggle.

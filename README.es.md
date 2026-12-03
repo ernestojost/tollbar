@@ -20,7 +20,7 @@
 ## Instalar
 
 ```bash
-npm install -g tollbar      # Node.js 20+ y git
+npm install -g @ernestojost/tollbar   # Node.js 20+ y git
 tollbar review              # en cualquier repo
 ```
 

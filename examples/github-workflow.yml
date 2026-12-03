@@ -1,5 +1,5 @@
-# Copiá este archivo a .github/workflows/tollbar.yml en tu repo.
-# La IA corre con TU cuenta: elegí una opción en "env" y cargá el secreto en
+# Copy this file to .github/workflows/tollbar.yml in your repo.
+# The AI runs on YOUR account: pick one option under "env" and add the secret in
 # Settings → Secrets and variables → Actions.
 name: tollbar
 
@@ -7,13 +7,13 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   push:
-    branches: [main]        # sacalo si solo querés revisar PRs
+    branches: [main]        # remove it if you only want PR reviews
   pull_request_review_comment:
-    types: [created]        # respuestas tipo "ignorar" a un comentario de tollbar: se anotan como aprendizaje
+    types: [created]        # "false positive" replies to a tollbar comment are saved as learnings
 
 permissions:
-  contents: write           # comentar commits en los push y anotar aprendizajes en .tollbar/learnings.md
-  pull-requests: write      # comentar el PR
+  contents: write           # comment on pushed commits and save learnings to .tollbar/learnings.md
+  pull-requests: write      # comment on the PR
 
 concurrency:
   group: tollbar-${{ github.event.comment.id || github.event.pull_request.number || github.sha }}
@@ -28,21 +28,21 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0    # tollbar necesita el historial para comparar
+          fetch-depth: 0    # tollbar needs the history to compare against
 
-      - uses: TU_USUARIO/tollbar@v0
+      - uses: ernestojost/tollbar@v0
         with:
-          gate: major       # el job falla si hay algo importante o crítico
-          # install-claude: 'true'   # para la opción B
+          gate: major       # the job fails if something major or critical shows up
+          # install-claude: 'true'   # for option B
         env:
-          # Opción A: API de Anthropic
+          # Option A: Anthropic API
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          # Opción B: tu suscripción de Claude (generá el token con `claude setup-token`)
+          # Option B: your Claude subscription (create the token with `claude setup-token`)
           # CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          # Opción C: otro proveedor (configuralo en .tollbar.yml)
+          # Option C: another provider (set it up in .tollbar.yml)
           # OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          # Sin ninguna clave, tollbar revisa solo con reglas.
+          # With no key at all, tollbar reviews with rules only.
 
-# Seguridad: no uses "pull_request_target". En PRs que vienen de forks GitHub no
-# pasa secretos ni deja escribir: tollbar revisa solo con reglas y deja
-# anotaciones en el diff y el resumen en el job.
+# Security: don't use "pull_request_target". On PRs from forks GitHub passes no
+# secrets and grants no write access: tollbar reviews with rules only and leaves
+# annotations on the diff and the summary in the job.
