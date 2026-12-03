@@ -437,7 +437,7 @@ test('status: settings, AI, hooks and the deploy mark, in plain words', async ()
       assert.deepEqual(s.budget, { spentUsd: 0, capUsd: 5 });
 
       const text = renderStatus(s);
-      assert.match(text, /^tollbar 9\.9\.9 · perfil: trabajo · idioma: es/);
+      assert.match(text, /^tollbar 9\.9\.9 · perfil: trabajo\n/);
       assert.match(text, /\.tollbar\.yml del repo: no hay/);
       assert.match(text, /IA {10}ninguna · solo reglas/);
       assert.match(text, /el código no sale de tu máquina/);
