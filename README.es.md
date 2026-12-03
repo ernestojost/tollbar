@@ -31,6 +31,12 @@ Para la IA necesitás alguna de estas cosas:
 
 Si no hay ninguna, revisa solo con reglas.
 
+**O dejá que lo instale tu agente.** Pegale esto a Claude Code:
+
+> Instalá y configurá tollbar en esta PC siguiendo https://ernestojost.github.io/tollbar/setup.md y activalo en este repo.
+
+El agente sigue [docs/setup.md](docs/setup.md). Deja todo local y pregunta antes de tocar un repo.
+
 ## Uso
 
 ```bash

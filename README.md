@@ -32,6 +32,12 @@ For the AI, have one of these:
 
 Without any of them, tollbar runs rules only.
 
+**Or let your coding agent set it up.** Paste this into Claude Code:
+
+> Install and set up tollbar on this machine following https://ernestojost.github.io/tollbar/setup.md and turn it on in this repo.
+
+The agent follows [docs/setup.md](docs/setup.md). It keeps everything local and asks before touching a repo.
+
 ## Usage
 
 ```bash

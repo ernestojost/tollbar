@@ -49,6 +49,7 @@ h1{font-size:clamp(2.75rem,5vw,4.6rem);line-height:.98;letter-spacing:-.032em}
 h2{font-size:clamp(2rem,3.5vw,3.1rem);line-height:1.03;letter-spacing:-.028em;margin-bottom:.5em}
 h3{font-size:1.25rem;line-height:1.2;letter-spacing:-.012em;font-weight:700;margin-bottom:.4em}
 .lead{font-size:1.1875rem;line-height:1.5;color:var(--on-desk-soft);max-width:34em}
+.agent-lead{margin:46px 0 0;color:var(--on-desk);font-size:1.0625rem}
 .lead b{color:var(--on-desk);font-weight:700}
 section{padding-block:clamp(72px,9vw,128px) 0}
 .soft{color:var(--on-desk-soft)}
@@ -809,6 +810,12 @@ tollbar stats</pre>
       <button class="copy" type="button" data-copy="npm install -g @ernestojost/tollbar" aria-label="Copy the install command" data-es-aria-label="Copiar el comando de instalación"><span class="lbl"><span class="en">Copy</span><span class="es">Copiar</span></span><span class="ok"><span class="en">Copied</span><span class="es">Copiado</span></span></button>
     </div>
     <p class="fine"><span class="en">Needs Node.js 20+ and git. Source, issues and full docs on <a href="https://github.com/ernestojost/tollbar">GitHub</a>.</span><span class="es">Necesita Node.js 20+ y git. Código, issues y documentación completa en <a href="https://github.com/ernestojost/tollbar">GitHub</a>.</span></p>
+    <p class="lead agent-lead"><span class="en">Or let your coding agent set it up. Paste this into Claude Code:</span><span class="es">O dejá que lo instale tu agente. Pegale esto a Claude Code:</span></p>
+    <div class="strip">
+      <pre><span class="en">Install and set up tollbar on this machine following https://ernestojost.github.io/tollbar/setup.md and turn it on in this repo.</span><span class="es">Instalá y configurá tollbar en esta PC siguiendo https://ernestojost.github.io/tollbar/setup.md y activalo en este repo.</span></pre>
+      <button class="copy" type="button" data-copy="Install and set up tollbar on this machine following https://ernestojost.github.io/tollbar/setup.md and turn it on in this repo." data-es-copy="Instalá y configurá tollbar en esta PC siguiendo https://ernestojost.github.io/tollbar/setup.md y activalo en este repo." aria-label="Copy the prompt for your agent" data-es-aria-label="Copiar el prompt para tu agente"><span class="lbl"><span class="en">Copy</span><span class="es">Copiar</span></span><span class="ok"><span class="en">Copied</span><span class="es">Copiado</span></span></button>
+    </div>
+    <p class="fine"><span class="en">It works on a work machine too: everything stays local, nothing connects to your company&rsquo;s GitHub, and it uses the Claude you already have. The agent asks before touching a repo. <a href="setup.md">Read the steps it follows</a>.</span><span class="es">También sirve en la PC del trabajo: todo queda local, no se conecta nada al GitHub de tu empresa y usa el Claude que ya tenés. El agente pregunta antes de tocar un repo. <a href="setup.md">Mirá los pasos que sigue</a>.</span></p>
   </div>
   <article class="paper bands" aria-label="What a clean review looks like" data-es-aria-label="Cómo se ve una revisión limpia">
     <span class="rubber big">OK</span>
@@ -867,7 +874,7 @@ tollbar stats</pre>
     return out.join('\n');
   }
   all('[data-copy],[data-copy-el]').forEach(function(b){b.addEventListener('click',function(){
-    var t=b.getAttribute('data-copy')||promptText(d.getElementById(b.getAttribute('data-copy-el')));
+    var t=(h.lang==='es'&&b.getAttribute('data-es-copy'))||b.getAttribute('data-copy')||promptText(d.getElementById(b.getAttribute('data-copy-el')));
     if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t).then(function(){done(b)},function(){if(fallback(t))done(b)});
     else if(fallback(t))done(b);
   })});
