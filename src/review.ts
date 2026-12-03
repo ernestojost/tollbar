@@ -1,6 +1,6 @@
 import { appendFileSync, existsSync, readFileSync, statSync } from 'node:fs';
 import { estimateCost, knownPrice, recordSpend, spentThisMonth } from './budget.ts';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { loadConfig, type Config } from './config.ts';
 import { changedSymbols, estimateTokens, renderDiff, renderFileContext, renderUsages } from './context.ts';
 import { matchesAny, parseDiff, untrackedAsDiff } from './diff.ts';
@@ -82,7 +82,7 @@ const MAX_UNTRACKED_BYTES = 512 * 1024;
 function readRepoText(root: string, names: string[], maxChars: number): string {
   const parts: string[] = [];
   for (const name of names) {
-    const p = join(root, name);
+    const p = resolve(root, name);
     if (!existsSync(p)) continue;
     try {
       const t = readFileSync(p, 'utf8').trim();

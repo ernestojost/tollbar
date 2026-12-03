@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { parse } from 'yaml';
+import { isMap, isScalar, parse, parseDocument, type Document, type YAMLMap } from 'yaml';
+import { gitDir } from './git.ts';
 import { SEVERITIES, type Severity } from './types.ts';
 import { resolveLanguage, setLang, t } from './i18n.ts';
 import { resolveCommand } from './which.ts';
@@ -50,6 +51,8 @@ export interface AiConfig {
   /** Run a second, skeptical pass that tries to refute each AI finding. */
   verify: boolean;
   timeoutSeconds: number;
+  /** No `ai.provider` anywhere: tollbar picked one by itself (Claude Code if installed, else an Anthropic key, else none). */
+  detected?: boolean;
 }
 
 export interface Config {
@@ -63,7 +66,10 @@ export interface Config {
   ignore: string[];
   disabledRules: string[];
   rulesFiles: string[];
+  /** Relative to the repo root (it may point into .git with `learnings: local`). */
   learningsFile: string;
+  /** False alarms are kept in this clone's .git folder, out of the repo (`learnings: local`). */
+  learningsLocal: boolean;
   /** Look up imported npm packages in the public registry to catch invented names. */
   checkRegistry: boolean;
   /** Where the config was loaded from, if anywhere. */
@@ -235,6 +241,11 @@ export function restrictRepoConfig(repo: Record<string, any>, user: Record<strin
     dropped.push('check_registry: true');
     delete out.check_registry;
   }
+  // Learnings kept out of the repo (work profile): the repo's file can't move them back in.
+  if (user?.learnings === 'local' && repo.learnings !== undefined && repo.learnings !== 'local') {
+    dropped.push(`learnings: ${repo.learnings}`);
+    delete out.learnings;
+  }
   if (!dropped.length) return { repo: out, warnings: [] };
   return {
     repo: out,
@@ -280,11 +291,23 @@ export function loadConfig(root: string): Config {
   const raw = mergeConfig(user ?? {}, repo ?? {});
   const source = [user ? userPath : undefined, file?.name].filter(Boolean).join(' + ') || undefined;
   const rulesFiles = ((raw.rules_files as string[]) ?? DEFAULT_RULES_FILES).filter((f) => insideRepo(root, f));
-  const learningsFile = insideRepo(root, raw.learnings_file) ? raw.learnings_file : '.tollbar/learnings.md';
+  let learningsFile = insideRepo(root, raw.learnings_file) ? raw.learnings_file : '.tollbar/learnings.md';
+  // `learnings: local` keeps false alarms in this clone's .git folder (worktrees too), never in the repo.
+  // In CI there is no clone to keep them in: they go to the repo file as usual.
+  let learningsLocal = false;
+  if (raw.learnings === 'local' && !isCi()) {
+    try {
+      learningsFile = relative(resolve(root), join(gitDir(root), 'tollbar', 'learnings.md')).split(sep).join('/');
+      learningsLocal = true;
+    } catch {
+      // not a git repo: keep the default
+    }
+  }
 
   const language = resolveLanguage(raw.language);
   setLang(language);
   const ai = (raw.ai ?? {}) as Record<string, any>;
+  const aiDetected = !ai.provider;
   const provider = (ai.provider as ProviderName | undefined) ?? detectProvider();
   if (!(PROVIDERS as readonly string[]).includes(provider)) {
     throw new Error(t(`Proveedor de IA "${provider}" no soportado. Opciones: ${PROVIDERS.join(', ')}.`, `AI provider "${provider}" is not supported. Options: ${PROVIDERS.join(', ')}.`));
@@ -319,6 +342,7 @@ export function loadConfig(root: string): Config {
       price,
       verify: ai.verify ?? true,
       timeoutSeconds: Number(ai.timeout_seconds ?? 300),
+      detected: aiDetected || undefined,
     },
     budgetUsdMonth: budget !== undefined && Number.isFinite(budget) ? budget : undefined,
     language,
@@ -329,6 +353,7 @@ export function loadConfig(root: string): Config {
     disabledRules: (raw.disabled_rules as string[]) ?? [],
     rulesFiles,
     learningsFile,
+    learningsLocal,
     checkRegistry: raw.check_registry ?? true,
     source,
     warnings,
@@ -449,4 +474,89 @@ ai:
 
 export function userConfigTemplate(): string {
   return t(USER_CONFIG_TEMPLATE, USER_CONFIG_TEMPLATE_EN);
+}
+
+// ---------------------------------------------------------------------------
+// Editing the personal config in place (tollbar setup). The person's comments, key order and keys
+// tollbar doesn't know survive; a value that changes gets the new explanation as its inline comment
+// (the old one described the old value).
+
+export interface ConfigEdit {
+  path: string[];
+  /** undefined deletes the key. */
+  value: string | number | boolean | undefined;
+  /** Inline comment for the value when it is written. */
+  comment?: string;
+}
+
+export interface EditOptions {
+  /** Comment at the top of a new file. */
+  header?: string;
+  /** Comment at the end of a new file. */
+  footer?: string;
+  /** Comment above a section (e.g. `hooks`) when it has to be created. */
+  sections?: Record<string, string>;
+}
+
+function commentText(s: string): string {
+  return s
+    .split('\n')
+    .map((l) => ` ${l}`)
+    .join('\n');
+}
+
+function ensureMap(doc: Document, path: string[], opts: EditOptions): YAMLMap {
+  if (!path.length) {
+    if (doc.contents == null) doc.contents = doc.createNode({}) as any;
+    if (!isMap(doc.contents)) throw new Error(t('la configuración no es una lista de claves (clave: valor).', 'the settings file is not a list of keys (key: value).'));
+    return doc.contents as YAMLMap;
+  }
+  const parent = ensureMap(doc, path.slice(0, -1), opts);
+  const key = path[path.length - 1];
+  const node = parent.get(key, true);
+  if (isMap(node)) return node as YAMLMap;
+  const fresh = doc.createNode({}) as YAMLMap;
+  if (parent.has(key)) parent.set(key, fresh);
+  else {
+    const pair = doc.createPair(key, fresh);
+    const note = opts.sections?.[path.join('.')];
+    if (note && isScalar(pair.key)) pair.key.commentBefore = commentText(note);
+    parent.add(pair);
+  }
+  return parent.get(key, true) as unknown as YAMLMap;
+}
+
+/** Applies the edits to a YAML text (or to a new file when there is none) and returns the new text. */
+export function editYaml(text: string | undefined, edits: ConfigEdit[], opts: EditOptions = {}): string {
+  const fresh = text === undefined || !text.trim();
+  const doc = parseDocument(fresh ? '' : text);
+  if (doc.errors.length) throw new Error(t(`No pude leer la configuración: ${doc.errors[0].message}`, `Couldn't read the settings: ${doc.errors[0].message}`));
+  if (fresh) {
+    if (opts.header) doc.commentBefore = commentText(opts.header);
+    if (opts.footer) doc.comment = commentText(opts.footer);
+  }
+  const emptied = new Set<string>();
+  for (const e of edits) {
+    const parentPath = e.path.slice(0, -1);
+    const key = e.path[e.path.length - 1];
+    if (e.value === undefined) {
+      const parent = parentPath.length ? doc.getIn(parentPath, true) : doc.contents;
+      if (isMap(parent) && parent.delete(key) && parentPath.length) emptied.add(JSON.stringify(parentPath));
+      continue;
+    }
+    const map = ensureMap(doc, parentPath, opts);
+    const current = map.get(key, true);
+    if (isScalar(current) && current.value === e.value) continue; // unchanged: keep it exactly as written
+    const node = doc.createNode(e.value);
+    if (e.comment) node.comment = commentText(e.comment);
+    if (map.has(key)) map.set(key, node);
+    else map.add(doc.createPair(key, node));
+  }
+  // A section whose last key was just deleted goes too.
+  for (const p of emptied) {
+    const path = JSON.parse(p) as string[];
+    const node = doc.getIn(path, true);
+    if (isMap(node) && !node.items.length) doc.deleteIn(path);
+  }
+  return doc.toString({ lineWidth: 0 });
 }

@@ -21,8 +21,11 @@
 
 ```bash
 npm install -g @ernestojost/tollbar   # Node.js 20+ y git
+tollbar setup               # 4 preguntas: dónde lo usás, con qué IA, cuándo revisa, idioma
 tollbar review              # en cualquier repo
 ```
+
+`tollbar setup` escribe tu configuración personal (`~/.tollbar/config.yml`) e instala en el repo donde estás los hooks que elijas. Lo podés volver a correr cuando quieras para cambiar algo: lo que tenés ahora aparece como respuesta por defecto. `tollbar status` muestra qué vale en el repo donde estás.
 
 Para la IA necesitás alguna de estas cosas:
 - Claude Code instalado y logueado (`claude`): tollbar lo usa solo, sin configurar nada;
@@ -37,9 +40,12 @@ Si no hay ninguna, revisa solo con reglas.
 
 El agente sigue [docs/setup.md](docs/setup.md). Deja todo local y pregunta antes de tocar un repo.
 
+Sin preguntas (agentes, scripts): `tollbar setup --yes --profile work --ai claude-cli --hooks pre-push:ai,claude-stop:rules --lang es`. Con `--print` muestra lo que haría sin escribir nada; `tollbar setup --help` lista todas las opciones. Las API keys nunca van en la configuración: solo el nombre de la variable donde están.
+
 ## Uso
 
 ```bash
+tollbar status                          # configuración, IA, hooks y deploy marcado en este repo
 tollbar review                          # lo sin commitear, o si no hay, el último commit
 tollbar review --since-deploy --gate major   # todo desde el último deploy; código 2 si hay algo grave
 tollbar mark-deploy                     # después de deployar
@@ -92,6 +98,7 @@ budget_usd_month: 5          # tope por mes; al llegar, revisa solo con reglas
 ```bash
 tollbar hook install          # en el repo, o en una carpeta con varios repos
 tollbar hook install --ai     # también revisa la lógica (15-40 s por vez)
+tollbar hook uninstall        # lo saca (los otros hooks quedan como estaban)
 ```
 
 Cuando el agente termina una tarea, tollbar revisa lo que quedó sin commitear:
@@ -105,17 +112,24 @@ Cuando el agente termina una tarea, tollbar revisa lo que quedó sin commitear:
 Si el GitHub de tu empresa no se puede conectar a herramientas de afuera, tollbar igual funciona. Corre en tu PC, sobre tu clon local, y nunca habla con GitHub.
 
 ```bash
-tollbar init --global              # ~/.tollbar/config.yml: tu configuración, sin agregar nada al repo
-tollbar hook install --git --ai    # revisa antes de cada git push y lo frena si hay algo grave
-tollbar hook install --local       # Claude Code: revisa cuando el agente termina (fuera de git)
+tollbar setup                      # contestá "En la máquina del trabajo"
+tollbar status                     # mirá qué quedó instalado
 tollbar review --base origin/main  # lo que agrega tu rama, como la revisión de un PR
 ```
 
+El perfil trabajo no agrega nada al repo:
+- **Configuración:** en `~/.tollbar/config.yml`, fuera de todos los repos.
+- **Antes de cada push:** un hook en `.git/hooks/pre-push`, que es de tu clon y nunca se commitea. Si el repo manda sus hooks a otra carpeta (`core.hooksPath`, por ejemplo husky), setup pregunta antes, y nunca pisa un hook que no sea de tollbar.
+- **Cuando Claude Code termina:** el hook va en `.claude/settings.local.json`, y setup hace que git lo ignore (con `.git/info/exclude`, sin tocar `.gitignore`).
+- **Los nombres de paquetes internos no salen:** `check_registry: false`, así los imports nunca se consultan en el npm público.
+- **Las falsas alarmas** que marcás con `tollbar ignore` quedan dentro de `.git` (`learnings: local`), no en el repo.
+
+Además:
 - **IA:** con `provider: claude-cli`, tollbar usa tu Claude Code con la cuenta en la que estés logueado, también la de tu empresa.
   - Si Claude Code llega a Claude por Bedrock, Vertex, un gateway interno o un `apiKeyHelper` configurado en `~/.claude/settings.json`, tollbar le pasa esa configuración.
   - La configuración de la empresa (managed settings) siempre se aplica.
-- **Los nombres de paquetes internos no salen.** Poné `check_registry: false` en `~/.tollbar/config.yml` para que los imports nunca se consulten en el npm público.
 - **Para saltear la revisión una vez:** `git push --no-verify`.
+- **Para sacarlo:** `tollbar hook uninstall --git` y `tollbar hook uninstall --local` sacan solo los hooks de tollbar.
 
 ## En GitHub
 
@@ -145,7 +159,7 @@ tollbar ignore 2 --reason "es a propósito: el id ya viene validado"
 tollbar ignore 3 --rule --path "tools/**" --reason "scripts internos"
 ```
 
-Cada aprendizaje se agrega a `.tollbar/learnings.md`, un archivo normal del repo que podés ver, editar, revertir y commitear. Lo anotado no se vuelve a marcar.
+Cada aprendizaje se agrega a `.tollbar/learnings.md`, un archivo normal del repo que podés ver, editar, revertir y commitear. Lo anotado no se vuelve a marcar. Con `learnings: local` (el perfil trabajo), quedan en la carpeta `.git` de ese clon.
 
 En GitHub alcanza con responder "falso positivo" o "ignorar" a un comentario de tollbar:
 - tollbar commitea el aprendizaje en el branch del PR, contesta y cierra el hilo;

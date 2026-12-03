@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { matchesAny } from './diff.ts';
 import type { Finding } from './types.ts';
 import { t } from './i18n.ts';
@@ -34,7 +34,7 @@ export function parseLearnings(text: string): Learnings {
 }
 
 export function loadLearnings(root: string, file: string): Learnings {
-  const p = join(root, file);
+  const p = resolve(root, file);
   return parseLearnings(existsSync(p) ? readFileSync(p, 'utf8') : '');
 }
 
@@ -66,7 +66,7 @@ export function appendEntry(current: string, entry: string): string {
 }
 
 export function addLearning(root: string, file: string, entry: string): string {
-  const p = join(root, file);
+  const p = resolve(root, file);
   mkdirSync(dirname(p), { recursive: true });
   const next = appendEntry(existsSync(p) ? readFileSync(p, 'utf8') : '', entry);
   writeFileSync(p, next, 'utf8');

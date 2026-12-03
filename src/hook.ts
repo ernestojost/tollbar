@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { git, hasLocalChanges, repoRoot, verify } from './git.ts';
 import { appendHistory } from './history.ts';
@@ -109,23 +109,50 @@ export async function claudeStop(input: HookInput, opts: { ai: boolean; gate: Se
 
 const HOOK_MARK = 'tollbar hook claude-stop';
 
+function hookRoot(cwd: string): string {
+  try {
+    return repoRoot(cwd);
+  } catch {
+    return cwd; // a workspace folder with several repos inside: install there
+  }
+}
+
+/** Where the Claude Code Stop hook lives: .claude/settings.json (shared) or settings.local.json (personal). */
+export function claudeSettingsPath(cwd: string, local: boolean): string {
+  return join(hookRoot(cwd), '.claude', local ? 'settings.local.json' : 'settings.json');
+}
+
+function readSettings(path: string): any {
+  if (!existsSync(path)) return {};
+  try {
+    return JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    throw new Error(t(`${path} no es JSON válido; no lo toco.`, `${path} is not valid JSON; leaving it alone.`));
+  }
+}
+
+const isTollbarEntry = (h: any) => typeof h?.command === 'string' && h.command.startsWith(HOOK_MARK);
+
+/** tollbar's Stop hook in one Claude Code settings file, if it is there. */
+export function claudeHookIn(path: string): { ai: boolean } | undefined {
+  let settings: any;
+  try {
+    settings = readSettings(path);
+  } catch {
+    return undefined;
+  }
+  const stop = settings?.hooks?.Stop;
+  for (const group of Array.isArray(stop) ? stop : []) {
+    const h = Array.isArray(group?.hooks) ? group.hooks.find(isTollbarEntry) : undefined;
+    if (h) return { ai: /\s--ai\b/.test(h.command) };
+  }
+  return undefined;
+}
+
 /** Adds (or updates) the Stop hook in .claude/settings.json (or settings.local.json). */
 export function installHook(cwd: string, opts: { ai: boolean; local: boolean }): { path: string; command: string; replaced: boolean } {
-  let root = cwd;
-  try {
-    root = repoRoot(cwd);
-  } catch {
-    // a workspace folder with several repos inside: install there
-  }
-  const path = join(root, '.claude', opts.local ? 'settings.local.json' : 'settings.json');
-  let settings: any = {};
-  if (existsSync(path)) {
-    try {
-      settings = JSON.parse(readFileSync(path, 'utf8'));
-    } catch {
-      throw new Error(t(`${path} no es JSON válido; no lo toco.`, `${path} is not valid JSON; leaving it alone.`));
-    }
-  }
+  const path = claudeSettingsPath(cwd, opts.local);
+  const settings: any = readSettings(path);
   const command = `${HOOK_MARK}${opts.ai ? ' --ai' : ''}`;
   const entry = { type: 'command', command, timeout: opts.ai ? 300 : 60 };
   settings.hooks ??= {};
@@ -143,6 +170,37 @@ export function installHook(cwd: string, opts: { ai: boolean; local: boolean }):
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, JSON.stringify(settings, null, 2) + '\n', 'utf8');
   return { path, command, replaced };
+}
+
+/**
+ * Takes tollbar's Stop hook out of .claude/settings.json (or settings.local.json). Every other hook
+ * and setting stays as it was; a file left empty (tollbar created it) is deleted.
+ */
+export function uninstallHook(cwd: string, opts: { local: boolean }): { path: string; removed: number; deleted: boolean } {
+  const path = claudeSettingsPath(cwd, opts.local);
+  if (!existsSync(path)) return { path, removed: 0, deleted: false };
+  const settings: any = readSettings(path);
+  const stop = settings?.hooks?.Stop;
+  if (!Array.isArray(stop)) return { path, removed: 0, deleted: false };
+  let removed = 0;
+  const groups = stop
+    .map((group: any) => {
+      if (!Array.isArray(group?.hooks)) return group;
+      const kept = group.hooks.filter((h: any) => !isTollbarEntry(h));
+      removed += group.hooks.length - kept.length;
+      return kept.length === group.hooks.length ? group : { ...group, hooks: kept };
+    })
+    .filter((group: any) => !Array.isArray(group?.hooks) || group.hooks.length > 0);
+  if (!removed) return { path, removed: 0, deleted: false };
+  if (groups.length) settings.hooks.Stop = groups;
+  else delete settings.hooks.Stop;
+  if (!Object.keys(settings.hooks).length) delete settings.hooks;
+  if (!Object.keys(settings).length) {
+    rmSync(path);
+    return { path, removed, deleted: true };
+  }
+  writeFileSync(path, JSON.stringify(settings, null, 2) + '\n', 'utf8');
+  return { path, removed, deleted: false };
 }
 
 
@@ -218,11 +276,63 @@ export async function prePush(
   return { blocked, results };
 }
 
+/** The pre-push hook file git runs for this repo (honours core.hooksPath). */
+export function gitHookPath(root: string): string {
+  return join(resolve(root, git(root, ['rev-parse', '--git-path', 'hooks']).trim()), 'pre-push');
+}
+
+export interface PrePushState {
+  path: string;
+  /** none: no hook · tollbar: ours · foreign: someone else's (maybe calling tollbar from a line they added). */
+  state: 'none' | 'tollbar' | 'foreign';
+  ai: boolean;
+  /** A foreign hook that runs `tollbar hook pre-push` from a line someone added by hand. */
+  manual: boolean;
+}
+
+export function prePushState(root: string): PrePushState {
+  const path = gitHookPath(root);
+  if (!existsSync(path)) return { path, state: 'none', ai: false, manual: false };
+  const text = readFileSync(path, 'utf8');
+  const call = /tollbar hook pre-push([^\n]*)/.exec(text);
+  const ai = Boolean(call && /\s--ai\b/.test(call[1]));
+  if (text.includes(GIT_HOOK_MARK)) return { path, state: 'tollbar', ai, manual: false };
+  return { path, state: 'foreign', ai, manual: Boolean(call) };
+}
+
+/** What tollbar has installed in this repo: the pre-push hook and the Claude Code Stop hook (and where). */
+export interface HookState {
+  prePush: PrePushState;
+  claude: Array<{ path: string; local: boolean; ai: boolean }>;
+  /** core.hooksPath, when the repo sends its hooks somewhere other than .git/hooks. */
+  hooksPath?: string;
+}
+
+export function hookState(root: string): HookState {
+  const claude: HookState['claude'] = [];
+  for (const local of [false, true]) {
+    const path = join(root, '.claude', local ? 'settings.local.json' : 'settings.json');
+    const h = claudeHookIn(path);
+    if (h) claude.push({ path, local, ai: h.ai });
+  }
+  const hooksPath = git(root, ['config', '--get', 'core.hooksPath'], true).trim() || undefined;
+  return { prePush: prePushState(root), claude, hooksPath };
+}
+
+/** Removes the pre-push hook, only if it is tollbar's own file. */
+export function uninstallGitHook(cwd: string): { path: string; removed: boolean; foreign: boolean; manual: boolean } {
+  const root = repoRoot(cwd);
+  const s = prePushState(root);
+  if (s.state !== 'tollbar') return { path: s.path, removed: false, foreign: s.state === 'foreign', manual: s.manual };
+  rmSync(s.path);
+  return { path: s.path, removed: true, foreign: false, manual: false };
+}
+
 /** Writes .git/hooks/pre-push (honours core.hooksPath). Never overwrites a hook that isn't tollbar's. */
 export function installGitHook(cwd: string, opts: { ai: boolean }): { path: string; replaced: boolean } {
   const root = repoRoot(cwd);
-  const hooksDir = resolve(root, git(root, ['rev-parse', '--git-path', 'hooks']).trim());
-  const path = join(hooksDir, 'pre-push');
+  const path = gitHookPath(root);
+  const hooksDir = dirname(path);
   const command = `tollbar hook pre-push${opts.ai ? ' --ai' : ''}`;
   let replaced = false;
   if (existsSync(path)) {

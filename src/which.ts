@@ -29,6 +29,13 @@ export function resolveCommand(name: string, env: NodeJS.ProcessEnv = process.en
   return { cmd: name, args: [] };
 }
 
+/** Whether a command can be found on the PATH (on Windows also as .exe, .cmd, .ps1...). Nothing is run. */
+export function onPath(name: string, env: NodeJS.ProcessEnv = process.env, platform = process.platform): boolean {
+  const dirs = (env.PATH ?? env.Path ?? '').split(platform === 'win32' ? ';' : ':').filter(Boolean);
+  const exts = platform === 'win32' ? ['', ...(env.PATHEXT ?? '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean), '.ps1'] : [''];
+  return dirs.some((dir) => exts.some((ext) => existsSync(join(dir, name + ext.toLowerCase())) || existsSync(join(dir, name + ext))));
+}
+
 /** The program an npm cmd-shim runs: the last "%dp0%\..." path on the line that passes %*. */
 export function shimTarget(shimPath: string, dir: string): string | undefined {
   let text: string;

@@ -9,11 +9,16 @@ import { review, type ReviewResult } from './review.ts';
 import { SEVERITIES, type Finding, type Severity } from './types.ts';
 import { t } from './i18n.ts';
 
-const VERSION = '0.2.1';
+const VERSION = '0.3.0';
 
 const HELP = `tollbar ${VERSION}: revisión de código con tu propia IA, antes de deployar.
 
 Uso:
+  tollbar setup               Pregunta cómo lo vas a usar y lo deja andando (re-ejecutable)
+  tollbar setup --yes --profile work --ai claude-cli --hooks pre-push:ai,claude-stop:rules --lang es
+                              Lo mismo sin preguntas, para agentes y scripts (--print: solo muestra
+                              lo que haría; tollbar setup --help: todas las opciones)
+  tollbar status [--check]    Qué config, qué IA y qué hooks valen en este repo (--check prueba la IA)
   tollbar review [opciones]   Revisa cambios (por defecto: lo sin commitear, o el último commit)
   tollbar mark-deploy         Marca el commit actual como deployado
   tollbar init                Crea .tollbar.yml con la configuración por defecto
@@ -29,7 +34,10 @@ Uso:
   tollbar hook install --git [--ai]
                               Revisa antes de cada git push y lo frena si hay algo grave
                               (sirve con cualquier remoto, sin conectarle nada)
-  tollbar stats               Cuántos hallazgos se arreglaron, cuántos fueron falsas alarmas
+  tollbar hook uninstall [--git] [--local]
+                              Saca el hook de tollbar (de Claude Code, o el pre-push con --git);
+                              los hooks que no son de tollbar quedan como estaban
+  tollbar stats              Cuántos hallazgos se arreglaron, cuántos fueron falsas alarmas
   tollbar eval [--limit 10] [--no-ai]
                               ¿Habría visto tollbar los bugs que arreglaste? (usa tus commits "fix")
   tollbar drift --ssh u@host --path /dir [--ref c] [--ignore glob] [--strict]
@@ -56,11 +64,17 @@ Opciones:
   --quiet                     Sin mensajes de progreso
   -h, --help / -v, --version
 
-Códigos de salida: 0 ok · 1 error · 2 bloqueado por --gate · 3 drift con --strict`;
+Códigos de salida: 0 ok · 1 error (status: algo no anda) · 2 bloqueado por --gate (setup: sin terminal
+y sin --yes, no hizo nada) · 3 drift con --strict`;
 
 const HELP_EN = `tollbar ${VERSION}: code review with your own AI, before you deploy.
 
 Usage:
+  tollbar setup               Asks how you'll use it and gets it working (run it again any time)
+  tollbar setup --yes --profile work --ai claude-cli --hooks pre-push:ai,claude-stop:rules --lang en
+                              The same with no questions, for agents and scripts (--print: only show
+                              what it would do; tollbar setup --help: every option)
+  tollbar status [--check]    Which settings, AI and hooks apply in this repo (--check tests the AI)
   tollbar review [options]    Review changes (default: uncommitted work, or the last commit)
   tollbar mark-deploy         Mark the current commit as deployed
   tollbar init                Write .tollbar.yml with the default settings
@@ -76,7 +90,10 @@ Usage:
   tollbar hook install --git [--ai]
                               Review before every git push and stop it if something is serious
                               (works with any remote, nothing to connect)
-  tollbar stats               How many findings got fixed, how many were false alarms
+  tollbar hook uninstall [--git] [--local]
+                              Remove tollbar's hook (Claude Code's, or the pre-push one with --git);
+                              hooks that aren't tollbar's stay as they were
+  tollbar stats              How many findings got fixed, how many were false alarms
   tollbar eval [--limit 10] [--no-ai]
                               Would tollbar have caught the bugs you fixed? (uses your "fix" commits)
   tollbar drift --ssh u@host --path /dir [--ref c] [--ignore glob] [--strict]
@@ -103,7 +120,8 @@ Options:
   -h, --help / -v, --version
 
 Language: Spanish or English, from the system (force it with language: es|en in .tollbar.yml or TOLLBAR_LANG).
-Exit codes: 0 ok · 1 error · 2 blocked by --gate · 3 drift with --strict`;
+Exit codes: 0 ok · 1 error (status: something is broken) · 2 blocked by --gate (setup: no terminal
+and no --yes, nothing done) · 3 drift with --strict`;
 
 const help = () => t(HELP, HELP_EN);
 
@@ -139,7 +157,44 @@ function sev(v: string | undefined, flag: string): Severity | undefined {
   throw new Error(t(`${flag} tiene que ser uno de: ${SEVERITIES.join(', ')}`, `${flag} must be one of: ${SEVERITIES.join(', ')}`));
 }
 
+/** `tollbar setup` has its own flags (--ai takes a provider there, while elsewhere it is a switch). */
+async function setupCommand(argv: string[]): Promise<number> {
+  const { values } = parseArgs({
+    args: argv,
+    allowPositionals: false,
+    options: {
+      yes: { type: 'boolean', short: 'y' },
+      print: { type: 'boolean' },
+      ask: { type: 'boolean' },
+      check: { type: 'boolean' },
+      profile: { type: 'string' },
+      ai: { type: 'string' },
+      model: { type: 'string' },
+      'api-key-env': { type: 'string' },
+      'base-url': { type: 'string' },
+      command: { type: 'string' },
+      hooks: { type: 'string' },
+      local: { type: 'boolean' },
+      lang: { type: 'string' },
+      'allow-hooks-path': { type: 'boolean' },
+      help: { type: 'boolean', short: 'h' },
+    },
+  });
+  const { runSetup, setupHelp } = await import('./setup.ts');
+  if (values.help) {
+    console.log(setupHelp());
+    return 0;
+  }
+  return runSetup({
+    cwd: process.cwd(),
+    flags: values,
+    interactive: Boolean(process.stdin.isTTY) || Boolean(values.ask),
+    out: (line) => console.log(line),
+  });
+}
+
 async function main(argv: string[]): Promise<number> {
+  if (argv[0] === 'setup') return setupCommand(argv.slice(1));
   const { values, positionals } = parseArgs({
     args: argv,
     allowPositionals: true,
@@ -170,6 +225,8 @@ async function main(argv: string[]): Promise<number> {
       global: { type: 'boolean' },
       revoke: { type: 'boolean' },
       limit: { type: 'string' },
+      check: { type: 'boolean' },
+      json: { type: 'boolean' },
       quiet: { type: 'boolean', short: 'q' },
       help: { type: 'boolean', short: 'h' },
       version: { type: 'boolean', short: 'v' },
@@ -189,6 +246,13 @@ async function main(argv: string[]): Promise<number> {
   const cwd = process.cwd();
   const format = values.format ?? 'text';
   if (!['text', 'markdown', 'json'].includes(format)) throw new Error(t('--format tiene que ser text, markdown o json', '--format must be text, markdown or json'));
+
+  if (cmd === 'status') {
+    const { collectStatus, renderStatus } = await import('./status.ts');
+    const s = await collectStatus(cwd, { version: VERSION, check: Boolean(values.check) });
+    console.log(values.json || format === 'json' ? JSON.stringify(s, null, 2) : renderStatus(s));
+    return s.problems.length ? 1 : 0;
+  }
 
   if (cmd === 'mark-deploy') {
     const sha = markDeploy(repoRoot(cwd));
@@ -242,7 +306,32 @@ async function main(argv: string[]): Promise<number> {
 
   if (cmd === 'hook') {
     const sub = positionals[1];
-    const { claudeStop, installGitHook, installHook, prePush } = await import('./hook.ts');
+    const { claudeHookIn, claudeSettingsPath, claudeStop, installGitHook, installHook, prePush, uninstallGitHook, uninstallHook } = await import('./hook.ts');
+    if (sub === 'uninstall' && values.git) {
+      const r = uninstallGitHook(cwd);
+      if (r.removed) console.log(t(`Saqué el hook pre-push de tollbar (${r.path}). Los push ya no pasan por tollbar.`, `Removed tollbar's pre-push hook (${r.path}). Pushes no longer go through tollbar.`));
+      else if (r.foreign) {
+        console.log(t(`El hook pre-push de ${r.path} no es de tollbar: no lo toco.`, `The pre-push hook in ${r.path} isn't tollbar's: leaving it alone.`));
+        if (r.manual) console.log(t('Tiene una línea que llama a tollbar: si no la querés, sacala a mano.', 'It has a line that calls tollbar: remove it by hand if you don\'t want it.'));
+      } else console.log(t('No hay hook pre-push de tollbar en este repo.', 'There is no tollbar pre-push hook in this repo.'));
+      return 0;
+    }
+    if (sub === 'uninstall') {
+      const local = Boolean(values.local);
+      const r = uninstallHook(cwd, { local });
+      if (r.removed) {
+        console.log(
+          r.deleted
+            ? t(`Saqué el hook Stop de tollbar y ${r.path} quedó vacío, así que lo borré.`, `Removed tollbar's Stop hook; ${r.path} was left empty, so it was deleted.`)
+            : t(`Saqué el hook Stop de tollbar de ${r.path}. Los otros hooks y opciones quedan como estaban.`, `Removed tollbar's Stop hook from ${r.path}. Other hooks and settings stay as they were.`),
+        );
+        return 0;
+      }
+      console.log(t(`No hay hook de tollbar en ${r.path}.`, `There is no tollbar hook in ${r.path}.`));
+      const other = claudeSettingsPath(cwd, !local);
+      if (claudeHookIn(other)) console.log(t(`Está en ${other}: tollbar hook uninstall${local ? '' : ' --local'}`, `It is in ${other}: tollbar hook uninstall${local ? '' : ' --local'}`));
+      return 0;
+    }
     if (sub === 'install' && values.git) {
       const r = installGitHook(cwd, { ai: Boolean(values.ai) });
       console.log(
@@ -302,7 +391,12 @@ async function main(argv: string[]): Promise<number> {
       if (d.block) process.stdout.write(JSON.stringify({ decision: 'block', reason: d.reason }) + '\n');
       return 0;
     }
-    throw new Error(t('Uso: tollbar hook install [--ai] [--local]  ·  tollbar hook install --git [--ai]', 'Usage: tollbar hook install [--ai] [--local]  ·  tollbar hook install --git [--ai]'));
+    throw new Error(
+      t(
+        'Uso: tollbar hook install [--ai] [--local]  ·  tollbar hook install --git [--ai]  ·  tollbar hook uninstall [--git] [--local]',
+        'Usage: tollbar hook install [--ai] [--local]  ·  tollbar hook install --git [--ai]  ·  tollbar hook uninstall [--git] [--local]',
+      ),
+    );
   }
 
   if (cmd === 'stats') {
@@ -331,14 +425,16 @@ async function main(argv: string[]): Promise<number> {
     if (!f) throw new Error(t(`No encuentro el hallazgo "${target}" en la última revisión (${last.findings.length} hallazgos).`, `Finding "${target}" not found in the last review (${last.findings.length} findings).`));
     const { addLearning, findingEntry, ruleEntry } = await import('./learnings.ts');
     const { loadConfig } = await import('./config.ts');
-    const file = loadConfig(root).learningsFile;
+    const cfg = loadConfig(root);
+    const file = cfg.learningsFile;
     let entry: string;
     if (values.rule) {
       if (!f.rule) throw new Error(t('Ese hallazgo es de la IA, no de una regla: sacá --rule para ignorar solo ese caso.', 'That finding comes from the AI, not a rule: drop --rule to ignore just that case.'));
       entry = ruleEntry(f.rule, values.path ?? f.file, values.reason ?? '');
     } else entry = findingEntry(f, values.reason ?? '');
     addLearning(root, file, entry);
-    console.log(t(`Anotado en ${file}:\n${entry}\n\nCommitealo para que valga también en GitHub y para el resto del equipo.`, `Recorded in ${file}:\n${entry}\n\nCommit it so it also applies on GitHub and for the rest of the team.`));
+    if (cfg.learningsLocal) console.log(t(`Anotado en ${file} (solo en este clon, dentro de .git: no se commitea):\n${entry}`, `Recorded in ${file} (this clone only, inside .git: never committed):\n${entry}`));
+    else console.log(t(`Anotado en ${file}:\n${entry}\n\nCommitealo para que valga también en GitHub y para el resto del equipo.`, `Recorded in ${file}:\n${entry}\n\nCommit it so it also applies on GitHub and for the rest of the team.`));
     return 0;
   }
 
@@ -410,7 +506,14 @@ async function main(argv: string[]): Promise<number> {
   appendHistory(result, 'cli');
   if (format === 'json') console.log(renderJson(result));
   else if (format === 'markdown') console.log(renderMarkdown(result));
-  else console.log(renderText(result, Boolean(process.stdout.isTTY) && !process.env.NO_COLOR));
+  else {
+    const color = Boolean(process.stdout.isTTY) && !process.env.NO_COLOR;
+    console.log(renderText(result, color));
+    // No personal or repo settings yet (likely the first run): point at the guided setup, in a terminal only.
+    if (process.stdout.isTTY && !result.config.source) {
+      console.log(color ? `\x1b[2m${t('¿Primera vez? tollbar setup lo deja andando.', 'First time? tollbar setup gets it working.')}\x1b[0m` : t('¿Primera vez? tollbar setup lo deja andando.', 'First time? tollbar setup gets it working.'));
+    }
+  }
 
   if (values.notify) {
     const { sendTelegram, telegramText } = await import('./notify.ts');
