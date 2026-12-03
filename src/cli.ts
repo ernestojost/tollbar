@@ -9,7 +9,7 @@ import { review, type ReviewResult } from './review.ts';
 import { SEVERITIES, type Finding, type Severity } from './types.ts';
 import { t } from './i18n.ts';
 
-const VERSION = '0.3.1';
+const VERSION = '0.3.2';
 
 const HELP = `tollbar ${VERSION}: revisión de código con tu propia IA, antes de deployar.
 
