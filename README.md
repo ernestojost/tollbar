@@ -87,6 +87,7 @@ language: en
 **Privacy:**
 - Your code only goes to the AI you chose.
 - Secrets it detects are masked before sending.
+- A repo's own `.tollbar.yml` can't make tollbar run a command, use another URL or read another key variable for the AI. Those settings only apply in CI or after `tollbar trust`, and trust is dropped when the file changes.
 - Package checks send only package names to the public npm registry. `--offline` turns that off.
 
 ## With Claude Code: no "done" with bugs

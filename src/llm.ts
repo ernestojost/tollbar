@@ -7,6 +7,7 @@ import { estimateCost, knownPrice } from './budget.ts';
 import type { AiConfig } from './config.ts';
 import type { LlmDriver, LlmRequest, LlmResponse } from './types.ts';
 import { t } from './i18n.ts';
+import { resolveCommand } from './which.ts';
 
 interface RunResult {
   stdout: string;
@@ -121,7 +122,8 @@ function claudeCli(cfg: AiConfig): LlmDriver {
       if (cfg.effort) args.push('--effort', cfg.effort);
       let r: RunResult;
       try {
-        r = await run('claude', args, fullPrompt(req), cfg.timeoutSeconds * 1000, false);
+        const claude = resolveCommand('claude');
+        r = await run(claude.cmd, [...claude.args, ...args], fullPrompt(req), cfg.timeoutSeconds * 1000, false);
       } finally {
         if (authDir) rmSync(authDir, { recursive: true, force: true });
       }

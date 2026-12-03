@@ -1,10 +1,12 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { parse } from 'yaml';
 import { SEVERITIES, type Severity } from './types.ts';
 import { resolveLanguage, setLang, t } from './i18n.ts';
+import { resolveCommand } from './which.ts';
 
 export const PROVIDERS = [
   'claude-cli',
@@ -66,6 +68,8 @@ export interface Config {
   checkRegistry: boolean;
   /** Where the config was loaded from, if anywhere. */
   source?: string;
+  /** Settings from the repo's file that were not applied, explained for the person. */
+  warnings: string[];
 }
 
 export const DEFAULT_IGNORE = [
@@ -112,8 +116,9 @@ function isSeverity(v: unknown): v is Severity {
   return typeof v === 'string' && (SEVERITIES as string[]).includes(v);
 }
 
-function commandExists(cmd: string): boolean {
-  const r = spawnSync(cmd, ['--version'], { stdio: 'ignore', timeout: 15000, shell: false });
+function commandExists(name: string): boolean {
+  const { cmd, args } = resolveCommand(name);
+  const r = spawnSync(cmd, [...args, '--version'], { stdio: 'ignore', timeout: 15000, shell: false });
   return r.status === 0;
 }
 
@@ -128,13 +133,125 @@ export function userConfigPath(): string {
   return process.env.TOLLBAR_CONFIG || join(homedir(), '.tollbar', 'config.yml');
 }
 
-function readYaml(path: string, label: string): Record<string, any> | undefined {
-  if (!existsSync(path)) return undefined;
+function parseYaml(text: string, label: string): Record<string, any> {
   try {
-    return (parse(readFileSync(path, 'utf8')) as Record<string, any>) ?? {};
+    return (parse(text) as Record<string, any>) ?? {};
   } catch (err) {
     throw new Error(t(`No pude leer ${label}: ${(err as Error).message}`, `Couldn't read ${label}: ${(err as Error).message}`));
   }
+}
+
+function readYaml(path: string, label: string): Record<string, any> | undefined {
+  return existsSync(path) ? parseYaml(readFileSync(path, 'utf8'), label) : undefined;
+}
+
+// ---------------------------------------------------------------------------
+// Trust. A repo's .tollbar.yml comes with the code, so a cloned repo could use it to run a command
+// (provider "cli"), send the person's API key to another server (base_url + api_key_env) or turn the
+// npm lookup back on at work. Those settings only apply in CI or after `tollbar trust`, which pins
+// the file's exact content: if it changes, it has to be trusted again.
+
+const RISKY_AI_KEYS = ['command', 'base_url', 'api_key_env'];
+const RISKY_PROVIDERS = ['cli', 'openai-compatible'];
+
+export function trustFilePath(): string {
+  return process.env.TOLLBAR_TRUST_FILE || join(homedir(), '.tollbar', 'trusted.json');
+}
+
+function trustKey(root: string): string {
+  const abs = resolve(root);
+  return process.platform === 'win32' ? abs.toLowerCase() : abs;
+}
+
+function hashText(text: string): string {
+  return createHash('sha256').update(text).digest('hex');
+}
+
+function readTrust(): Record<string, string> {
+  try {
+    return JSON.parse(readFileSync(trustFilePath(), 'utf8')) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function writeTrust(all: Record<string, string>): void {
+  mkdirSync(dirname(trustFilePath()), { recursive: true });
+  writeFileSync(trustFilePath(), JSON.stringify(all, null, 2) + '\n', 'utf8');
+}
+
+export function isCi(): boolean {
+  return process.env.GITHUB_ACTIONS === 'true' || process.env.CI === 'true';
+}
+
+function repoConfigFile(root: string): { name: string; text: string } | undefined {
+  for (const name of CONFIG_FILES) {
+    const p = join(root, name);
+    if (existsSync(p)) return { name, text: readFileSync(p, 'utf8') };
+  }
+  return undefined;
+}
+
+/** Marks the repo's current .tollbar.yml as trusted (or forgets it with revoke). */
+export function trustRepo(root: string, revoke = false): { file?: string; changed: boolean } {
+  const all = readTrust();
+  const key = trustKey(root);
+  if (revoke) {
+    const had = key in all;
+    delete all[key];
+    writeTrust(all);
+    return { changed: had };
+  }
+  const file = repoConfigFile(root);
+  if (!file) return { changed: false };
+  all[key] = hashText(file.text);
+  writeTrust(all);
+  return { file: file.name, changed: true };
+}
+
+export function isTrusted(root: string, text: string): boolean {
+  return readTrust()[trustKey(root)] === hashText(text);
+}
+
+/** Drops what an untrusted repo file may not decide, and says why. */
+export function restrictRepoConfig(repo: Record<string, any>, user: Record<string, any> | undefined, file: string): { repo: Record<string, any>; warnings: string[] } {
+  const out: Record<string, any> = { ...repo };
+  const dropped: string[] = [];
+  if (repo.ai && typeof repo.ai === 'object') {
+    const ai: Record<string, any> = { ...repo.ai };
+    for (const key of RISKY_AI_KEYS) {
+      if (key in ai) {
+        dropped.push(`ai.${key}`);
+        delete ai[key];
+      }
+    }
+    if (RISKY_PROVIDERS.includes(ai.provider)) {
+      dropped.push(`ai.provider: ${ai.provider}`);
+      delete ai.provider;
+    }
+    out.ai = ai;
+  }
+  if (user?.check_registry === false && repo.check_registry === true) {
+    dropped.push('check_registry: true');
+    delete out.check_registry;
+  }
+  if (!dropped.length) return { repo: out, warnings: [] };
+  return {
+    repo: out,
+    warnings: [
+      t(
+        `El ${file} de este repo pide ${dropped.join(', ')}. No lo usé: eso puede ejecutar comandos o mandar tus claves a otro lado, y el repo no está marcado como confiable. Si es tuyo o confiás en él: tollbar trust`,
+        `This repo's ${file} asks for ${dropped.join(', ')}. Not applied: that can run commands or send your keys elsewhere, and this repo isn't marked as trusted. If it's yours or you trust it: tollbar trust`,
+      ),
+    ],
+  };
+}
+
+/** Files the config points at must stay inside the repo (rules are sent to the AI; learnings get written). */
+function insideRepo(root: string, p: unknown): boolean {
+  if (typeof p !== 'string' || !p || isAbsolute(p)) return false;
+  const rel = relative(resolve(root), resolve(root, p));
+  return !!rel && !rel.startsWith('..') && !isAbsolute(rel);
 }
 
 /**
@@ -156,17 +273,14 @@ export function mergeConfig(user: Record<string, any>, repo: Record<string, any>
 export function loadConfig(root: string): Config {
   const userPath = userConfigPath();
   const user = readYaml(userPath, userPath);
-  let repo: Record<string, any> | undefined;
-  let repoFile: string | undefined;
-  for (const name of CONFIG_FILES) {
-    repo = readYaml(join(root, name), name);
-    if (repo) {
-      repoFile = name;
-      break;
-    }
-  }
+  const file = repoConfigFile(root);
+  let repo = file ? parseYaml(file.text, file.name) : undefined;
+  let warnings: string[] = [];
+  if (repo && file && !isCi() && !isTrusted(root, file.text)) ({ repo, warnings } = restrictRepoConfig(repo, user, file.name));
   const raw = mergeConfig(user ?? {}, repo ?? {});
-  const source = [user ? userPath : undefined, repoFile].filter(Boolean).join(' + ') || undefined;
+  const source = [user ? userPath : undefined, file?.name].filter(Boolean).join(' + ') || undefined;
+  const rulesFiles = ((raw.rules_files as string[]) ?? DEFAULT_RULES_FILES).filter((f) => insideRepo(root, f));
+  const learningsFile = insideRepo(root, raw.learnings_file) ? raw.learnings_file : '.tollbar/learnings.md';
 
   const language = resolveLanguage(raw.language);
   setLang(language);
@@ -213,10 +327,11 @@ export function loadConfig(root: string): Config {
     maxFindings: Number(raw.max_findings ?? 7),
     ignore: [...DEFAULT_IGNORE, ...((raw.ignore as string[]) ?? [])],
     disabledRules: (raw.disabled_rules as string[]) ?? [],
-    rulesFiles: (raw.rules_files as string[]) ?? DEFAULT_RULES_FILES,
-    learningsFile: raw.learnings_file ?? '.tollbar/learnings.md',
+    rulesFiles,
+    learningsFile,
     checkRegistry: raw.check_registry ?? true,
     source,
+    warnings,
   };
 }
 

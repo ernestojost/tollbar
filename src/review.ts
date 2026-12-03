@@ -262,7 +262,7 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
     ai: null,
     aiErrors: [],
     aiFiles: [],
-    notes: range.note ? [range.note] : [],
+    notes: [...(range.note ? [range.note] : []), ...config.warnings],
     costUsd: 0,
     calls: 0,
     inputTokens: 0,

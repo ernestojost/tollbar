@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { CONFIG_FILES, configTemplate, userConfigPath, userConfigTemplate } from './config.ts';
+import { CONFIG_FILES, configTemplate, trustRepo, userConfigPath, userConfigTemplate } from './config.ts';
 import { gitDir, markDeploy, repoRoot } from './git.ts';
 import { appendHistory } from './history.ts';
 import { renderJson, renderMarkdown, renderText } from './report.ts';
@@ -9,7 +9,7 @@ import { review, type ReviewResult } from './review.ts';
 import { SEVERITIES, type Finding, type Severity } from './types.ts';
 import { t } from './i18n.ts';
 
-const VERSION = '0.2.0';
+const VERSION = '0.2.1';
 
 const HELP = `tollbar ${VERSION}: revisión de código con tu propia IA, antes de deployar.
 
@@ -18,6 +18,7 @@ Uso:
   tollbar mark-deploy         Marca el commit actual como deployado
   tollbar init                Crea .tollbar.yml con la configuración por defecto
   tollbar init --global       Crea tu configuración personal (~/.tollbar/config.yml) para todos los repos
+  tollbar trust [--revoke]    Confiar en el .tollbar.yml de este repo (puede elegir otra IA, un comando o una URL)
   tollbar ignore <n> [--reason "por qué"] [--rule [--path glob]]
                               Falsa alarma: la anota en .tollbar/learnings.md y no se vuelve a marcar
                               (n = número en la última revisión; --rule = la regla entera en ese archivo o glob)
@@ -64,6 +65,7 @@ Usage:
   tollbar mark-deploy         Mark the current commit as deployed
   tollbar init                Write .tollbar.yml with the default settings
   tollbar init --global       Write your personal settings (~/.tollbar/config.yml) for every repo
+  tollbar trust [--revoke]    Trust this repo's .tollbar.yml (it may pick another AI, a command or a URL)
   tollbar ignore <n> [--reason "why"] [--rule [--path glob]]
                               False alarm: record it in .tollbar/learnings.md so it isn't flagged again
                               (n = number in the last review; --rule = the whole rule in that file or glob)
@@ -166,6 +168,7 @@ async function main(argv: string[]): Promise<number> {
       local: { type: 'boolean' },
       git: { type: 'boolean' },
       global: { type: 'boolean' },
+      revoke: { type: 'boolean' },
       limit: { type: 'string' },
       quiet: { type: 'boolean', short: 'q' },
       help: { type: 'boolean', short: 'h' },
@@ -190,6 +193,26 @@ async function main(argv: string[]): Promise<number> {
   if (cmd === 'mark-deploy') {
     const sha = markDeploy(repoRoot(cwd));
     console.log(t(`Deploy marcado en ${sha}. La próxima vez: tollbar review --since-deploy`, `Deploy marked at ${sha}. Next time: tollbar review --since-deploy`));
+    return 0;
+  }
+
+  if (cmd === 'trust') {
+    const root = repoRoot(cwd);
+    const r = trustRepo(root, Boolean(values.revoke));
+    if (values.revoke) {
+      console.log(r.changed ? t('Listo: este repo ya no es de confianza.', 'Done: this repo is no longer trusted.') : t('Este repo no estaba marcado como confiable.', 'This repo was not marked as trusted.'));
+      return 0;
+    }
+    if (!r.file) {
+      console.error(t('Este repo no tiene .tollbar.yml: no hay nada que confiar.', 'This repo has no .tollbar.yml: nothing to trust.'));
+      return 1;
+    }
+    console.log(
+      t(
+        `Confío en el ${r.file} de este repo tal como está ahora. Si cambia, te lo vuelvo a preguntar.`,
+        `Trusting this repo's ${r.file} as it is now. If it changes, you'll be asked again.`,
+      ),
+    );
     return 0;
   }
 

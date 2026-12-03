@@ -84,6 +84,7 @@ budget_usd_month: 5          # tope por mes; al llegar, revisa solo con reglas
 
 **Privacidad:**
 - El código va solamente a la IA que elegiste, y las claves que detecta se ocultan antes de mandarlo.
+- El `.tollbar.yml` de un repo no puede hacer que tollbar ejecute un comando, use otra URL o lea otra variable de clave para la IA. Eso solo vale en CI o después de `tollbar trust`, y si el archivo cambia hay que volver a confiar.
 - Para validar paquetes se consulta npm, mandando solo el nombre del paquete. `--offline` lo desactiva.
 
 ## Con Claude Code: que el agente no diga "listo" con bugs
