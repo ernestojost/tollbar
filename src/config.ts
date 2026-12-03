@@ -160,7 +160,6 @@ function readYaml(path: string, label: string): Record<string, any> | undefined 
 // the file's exact content: if it changes, it has to be trusted again.
 
 const RISKY_AI_KEYS = ['command', 'base_url', 'api_key_env'];
-const RISKY_PROVIDERS = ['cli', 'openai-compatible'];
 
 export function trustFilePath(): string {
   return process.env.TOLLBAR_TRUST_FILE || join(homedir(), '.tollbar', 'trusted.json');
@@ -233,8 +232,16 @@ export function restrictRepoConfig(repo: Record<string, any>, user: Record<strin
         delete ai[key];
       }
     }
-    if (RISKY_PROVIDERS.includes(ai.provider)) {
-      dropped.push(`ai.provider: ${ai.provider}`);
+    // The provider decides where the code goes, so only the person picks it. A repo that names the
+    // same one changes nothing; another one is dropped together with its model and effort, which
+    // belonged to that provider.
+    if ('provider' in ai) {
+      const mine = user?.ai?.provider;
+      if (ai.provider !== mine) {
+        dropped.push(`ai.provider: ${ai.provider}`);
+        delete ai.model;
+        delete ai.effort;
+      }
       delete ai.provider;
     }
     out.ai = ai;
@@ -253,8 +260,8 @@ export function restrictRepoConfig(repo: Record<string, any>, user: Record<strin
     repo: out,
     warnings: [
       t(
-        `El ${file} de este repo pide ${dropped.join(', ')}. No lo usé: eso puede ejecutar comandos o mandar tus claves a otro lado, y el repo no está marcado como confiable. Si es tuyo o confiás en él: tollbar trust`,
-        `This repo's ${file} asks for ${dropped.join(', ')}. Not applied: that can run commands or send your keys elsewhere, and this repo isn't marked as trusted. If it's yours or you trust it: tollbar trust`,
+        `El ${file} de este repo pide ${dropped.join(', ')}. No lo usé: eso puede ejecutar comandos, mandar tu código a otra IA o tus claves a otro lado, y el repo no está marcado como confiable. Si es tuyo o confiás en él: tollbar trust`,
+        `This repo's ${file} asks for ${dropped.join(', ')}. Not applied: that can run commands, send your code to another AI or your keys elsewhere, and this repo isn't marked as trusted. If it's yours or you trust it: tollbar trust`,
       ),
     ],
   };
@@ -378,7 +385,7 @@ ai:
   provider: claude-cli
   model: sonnet
   # anthropic: claude-opus-5-5 (por defecto, revisa mejor) · claude-sonnet-5-5 (más barato) · claude-haiku-5-5 (el más barato)
-  # effort: high          # anthropic: low | medium | high | xhigh | max
+  # effort: high          # anthropic and claude-cli: low | medium | high | xhigh | max
   # api_key_env: MI_CLAVE # nombre de la variable de entorno con la clave
   # base_url: https://api.deepseek.com/v1
   # price: { input: 2, output: 10 }   # US$ por millón de tokens, para estimar costo con modelos que tollbar no conoce
@@ -399,6 +406,8 @@ disabled_rules: []       # ej. [debug-print]
 rules_files:
   - CLAUDE.md
   - AGENTS.md
+  - .cursorrules
+  - .github/copilot-instructions.md
   - .tollbar/rules.md
 
 learnings_file: .tollbar/learnings.md
@@ -420,7 +429,7 @@ ai:
   provider: claude-cli
   model: sonnet
   # anthropic: claude-opus-5-5 (default, reviews best) · claude-sonnet-5-5 (cheaper) · claude-haiku-5-5 (cheapest)
-  # effort: high          # anthropic: low | medium | high | xhigh | max
+  # effort: high          # anthropic and claude-cli: low | medium | high | xhigh | max
   # api_key_env: MY_KEY   # name of the environment variable holding the key
   # base_url: https://api.deepseek.com/v1
   # price: { input: 2, output: 10 }   # US$ per million tokens, to estimate cost for models tollbar doesn't know
@@ -441,6 +450,8 @@ disabled_rules: []       # e.g. [debug-print]
 rules_files:
   - CLAUDE.md
   - AGENTS.md
+  - .cursorrules
+  - .github/copilot-instructions.md
   - .tollbar/rules.md
 
 learnings_file: .tollbar/learnings.md

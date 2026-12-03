@@ -360,6 +360,7 @@ footer span:first-child{margin-right:auto}
     <a href="#claude"><span class="en">With Claude Code</span><span class="es">Con Claude Code</span></a>
     <a href="#ai"><span class="en">Your AI</span><span class="es">Tu IA</span></a>
     <a href="#faq"><span class="en">Questions</span><span class="es">Preguntas</span></a>
+    <a href="guide.html"><span class="en">Guide</span><span class="es">Guía</span></a>
   </nav>
   <div class="lang" role="group" aria-label="Language" data-es-aria-label="Idioma">
     <button type="button" data-lang="en" aria-pressed="true" aria-label="English">EN</button>
@@ -401,10 +402,10 @@ footer span:first-child{margin-right:auto}
   <div class="sheetbox">
     <article class="paper bands sheet" id="sheet" aria-label="Example review, illustrative" data-es-aria-label="Revisión de ejemplo, ilustrativa">
       <p class="cmd"><i>$ </i>tollbar review --gate major</p>
-      <p class="hdr"><span>tollbar · <span class="en">uncommitted changes · 4 files</span><span class="es">cambios sin commitear · 4 archivos</span>, +212 &minus;9</span><span><span class="en">example</span><span class="es">ejemplo</span></span></p>
+      <p class="hdr"><span>tollbar · uncommitted changes · 4 files, +212 &minus;9</span><span><span class="en">example</span><span class="es">ejemplo</span></span></p>
       <div class="verdict" aria-live="polite">
-        <span class="rubber big" data-if="any"><span class="en">BLOCKED</span><span class="es">BLOQUEA</span></span><span class="rubber big" data-if="n0" hidden>OK</span>
-        <p><span data-if="n3" hidden><span class="en">3 serious problems: don&rsquo;t ship this.</span><span class="es">3 problemas importantes: no deployes así.</span></span><span data-if="n2"><span class="en">2 serious problems: don&rsquo;t ship this.</span><span class="es">2 problemas importantes: no deployes así.</span></span><span data-if="n1" hidden><span class="en">1 serious problem: don&rsquo;t ship this.</span><span class="es">1 problema importante: no deployes así.</span></span><span data-if="n0" hidden><span class="en">No problems found.</span><span class="es">No encontré problemas.</span></span></p>
+        <span class="rubber big" data-if="any">BLOCKED</span><span class="rubber big" data-if="n0" hidden>OK</span>
+        <p><span data-if="n3" hidden>3 serious problems: don&rsquo;t ship this.</span><span data-if="n2">2 serious problems: don&rsquo;t ship this.</span><span data-if="n1" hidden>1 serious problem: don&rsquo;t ship this.</span><span data-if="n0" hidden>No problems found.</span></p>
       </div>
 
       <p class="file">src/checkout.ts</p>
@@ -413,11 +414,11 @@ footer span:first-child{margin-right:auto}
         <li><i>2</i>import { pay } from "stripe-easy-checkout";</li>
       </ol>
       <div class="mark m-stamp">
-        <span class="rubber"><span class="en">Critical</span><span class="es">Crítico</span></span>
+        <span class="rubber">Critical</span>
         <div>
-          <p class="ft"><span class="en">The package "stripe-easy-checkout" doesn&rsquo;t exist on npm</span><span class="es">El paquete "stripe-easy-checkout" no existe en npm</span></p>
-          <p class="fm"><span class="en">Typical AI mistake · src/checkout.ts:2 · rule phantom-import</span><span class="es">Error típico de IA · src/checkout.ts:2 · regla phantom-import</span></p>
-          <p><span class="en">The code imports a package that doesn&rsquo;t exist. It usually happens when the AI invents a name. It&rsquo;s dangerous: someone can publish a package with that name and ship malicious code (it&rsquo;s called slopsquatting).</span><span class="es">El código importa un paquete que no existe. Suele pasar cuando la IA inventa un nombre. Es peligroso: alguien puede publicar un paquete con ese nombre y meter código malicioso (se llama slopsquatting).</span></p>
+          <p class="ft">The package "stripe-easy-checkout" doesn&rsquo;t exist on npm</p>
+          <p class="fm">Typical AI mistake · src/checkout.ts:2 · rule phantom-import</p>
+          <p>The code imports a package that doesn&rsquo;t exist. It usually happens when the AI invents a name. It&rsquo;s dangerous: someone can publish a package with that name and ship malicious code (it&rsquo;s called slopsquatting).</p>
         </div>
       </div>
 
@@ -429,10 +430,10 @@ footer span:first-child{margin-right:auto}
         <li><i>15</i>  res.json(order);</li>
       </ol>
       <div class="mark m-red pen red">
-        <p class="hand t"><svg class="tick m-green" viewBox="0 0 22 18" aria-hidden="true"><path d="M2 10 L8 16 L20 2"/></svg><span class="en">Any logged-in user can open someone else&rsquo;s order.</span><span class="es">Cualquier usuario logueado puede abrir el pedido de otro.</span></p>
-        <p class="fm"><span class="en">[CRITICAL] Security · src/orders.ts:14 · AI</span><span class="es">[CRÍTICO] Seguridad · src/orders.ts:14 · IA</span></p>
-        <p class="hand"><span class="en">Nothing checks that the order belongs to the person asking. Change the number in the address and you see another customer&rsquo;s.</span><span class="es">Nada verifica que el pedido sea de quien lo pide. Cambiás el número en la dirección y ves el de otro cliente.</span></p>
-        <p class="hand"><span class="en">Fix: Check that the order belongs to the logged-in user before returning it.</span><span class="es">Arreglo: Verificá que el pedido sea del usuario logueado antes de devolverlo.</span></p>
+        <p class="hand t"><svg class="tick m-green" viewBox="0 0 22 18" aria-hidden="true"><path d="M2 10 L8 16 L20 2"/></svg>Any logged-in user can open someone else&rsquo;s order.</p>
+        <p class="fm">[CRITICAL] Security · src/orders.ts:14 · AI</p>
+        <p class="hand">Nothing checks that the order belongs to the person asking. Change the number in the address and you see another customer&rsquo;s.</p>
+        <p class="hand">Fix: Check that the order belongs to the logged-in user before returning it.</p>
       </div>
 
       <p class="file">src/refunds.ts</p>
@@ -441,21 +442,21 @@ footer span:first-child{margin-right:auto}
         <li><i>32</i>await stripe.refunds.create({ charge, amount });</li>
       </ol>
       <div class="mark m-red pen red">
-        <p class="hand t"><span class="struck"><span class="en">The refund amount is never checked.</span><span class="es">El monto del reembolso nunca se valida.</span></span></p>
-        <p class="fm" data-if="fa" hidden><span class="en">[MAJOR] Bug · src/refunds.ts:32 · AI</span><span class="es">[IMPORTANTE] Bug · src/refunds.ts:32 · IA</span></p>
+        <p class="hand t"><span class="struck">The refund amount is never checked.</span></p>
+        <p class="fm" data-if="fa" hidden>[MAJOR] Bug · src/refunds.ts:32 · AI</p>
       </div>
-      <p class="mark hand green m-green"><span class="en">It is, one line up. Not a real problem: dropped.</span><span class="es">Sí se valida, una línea antes. No es un problema real: descartado.</span></p>
+      <p class="mark hand green m-green">It is, one line up. Not a real problem: dropped.</p>
 
-      <p class="legend"><span data-if="skeptic"><span class="en">AI: claude-cli (sonnet) · 3 calls · 14k input tokens · 1 dropped · 21.3 s</span><span class="es">IA: claude-cli (sonnet) · 3 llamadas · 14k tokens de entrada · 1 descartados · 21.3 s</span></span><span data-if="noskeptic" hidden><span class="en">AI: claude-cli (sonnet) · 2 calls · 11k input tokens · 14.9 s</span><span class="es">IA: claude-cli (sonnet) · 2 llamadas · 11k tokens de entrada · 14.9 s</span></span><span data-if="noai" hidden><span class="en">no AI (rules only) · 0.4 s</span><span class="es">sin IA (solo reglas) · 0.4 s</span></span></p>
+      <p class="legend"><span data-if="skeptic">AI: claude-cli (sonnet) · 3 calls · 14k input tokens · 1 dropped · 21.3 s</span><span data-if="noskeptic" hidden>AI: claude-cli (sonnet) · 2 calls · 11k input tokens · 14.9 s</span><span data-if="noai" hidden>no AI (rules only) · 0.4 s</span></p>
     </article>
     <aside class="sticky" aria-label="Prompt for your agent" data-es-aria-label="Prompt para tu agente">
-      <p class="sticky-h"><span class="en">Prompt for your agent (copy and paste):</span><span class="es">Prompt para tu agente (copiá y pegá):</span></p>
+      <p class="sticky-h">Prompt for your agent (copy and paste):</p>
       <div id="prompt" data-if="any">
-        <p><span class="en">Review and fix these problems found by an automated review. Check each one before changing anything; if one isn&#39;t real, explain why and leave it alone:</span><span class="es">Revisá y corregí estos problemas que encontró un review automático. Verificá cada uno antes de cambiar nada; si alguno no es real, explicá por qué y no lo toques:</span></p>
+        <p>Review and fix these problems found by an automated review. Check each one before changing anything; if one isn&#39;t real, explain why and leave it alone:</p>
         <ol>
-          <li data-if="s"><span class="en">src/checkout.ts:2 — The package "stripe-easy-checkout" doesn&#39;t exist on npm. Find the right package (or, if it&#39;s your own file, use a relative path like "./stripe-easy-checkout"). Don&#39;t install "stripe-easy-checkout" without checking what it is.</span><span class="es">src/checkout.ts:2 — El paquete "stripe-easy-checkout" no existe en npm. Buscá el paquete correcto (o si es un archivo propio, usá una ruta relativa como "./stripe-easy-checkout"). No instales "stripe-easy-checkout" sin revisar qué es.</span></li>
-          <li data-if="r"><span class="en">src/orders.ts:14 — Any logged-in user can open someone else&#39;s order. Check that the order belongs to the logged-in user before returning it.</span><span class="es">src/orders.ts:14 — Cualquier usuario logueado puede abrir el pedido de otro. Verificá que el pedido sea del usuario logueado antes de devolverlo.</span></li>
-          <li data-if="fa" hidden><span class="en">src/refunds.ts:32 — The refund amount is never checked. Validate the amount against the order before creating the refund.</span><span class="es">src/refunds.ts:32 — El monto del reembolso nunca se valida. Validá el monto contra el pedido antes de crear el reembolso.</span></li>
+          <li data-if="s">src/checkout.ts:2 — The package "stripe-easy-checkout" doesn&#39;t exist on npm. Find the right package (or, if it&#39;s your own file, use a relative path like "./stripe-easy-checkout"). Don&#39;t install "stripe-easy-checkout" without checking what it is.</li>
+          <li data-if="r">src/orders.ts:14 — Any logged-in user can open someone else&#39;s order. Check that the order belongs to the logged-in user before returning it.</li>
+          <li data-if="fa" hidden>src/refunds.ts:32 — The refund amount is never checked. Validate the amount against the order before creating the refund.</li>
         </ol>
       </div>
       <p data-if="n0" hidden><span class="en">Nothing to hand back. Take a tool out again to see its marks.</span><span class="es">Nada para devolver. Volvé a sacar una herramienta para ver sus marcas.</span></p>
@@ -476,7 +477,7 @@ footer span:first-child{margin-right:auto}
       <thead><tr><th scope="col"><span class="en">The mark</span><span class="es">La marca</span></th><th scope="col"><span class="en">Who makes it</span><span class="es">Quién la hace</span></th><th scope="col"><span class="en">What it means for you</span><span class="es">Qué significa para vos</span></th></tr></thead>
       <tbody>
         <tr>
-          <td><span class="rubber"><span class="en">Major</span><span class="es">Importante</span></span></td>
+          <td><span class="rubber">Major</span></td>
           <th scope="row"><span class="n">1</span><h3><span class="en">The stamp: fixed rules</span><span class="es">El sello: reglas fijas</span></h3></th>
           <td><p><span class="en">Known mistakes, caught by pattern. Instant, always the same result, no AI, and nothing leaves your machine. With no AI set up, tollbar reviews with these alone.</span><span class="es">Errores conocidos, detectados por patrón. Al instante, siempre con el mismo resultado, sin IA, y nada sale de tu máquina. Sin ninguna IA configurada, tollbar revisa solo con esto.</span></p><p class="mono dim">tollbar review --no-ai</p></td>
         </tr>
@@ -486,9 +487,9 @@ footer span:first-child{margin-right:auto}
           <td><p><span class="en">It reads the logic of the change, the part no fixed rule can see, and explains each problem in plain words. It follows your project&rsquo;s own rules: <code>CLAUDE.md</code>, <code>AGENTS.md</code>, <code>.cursorrules</code>, <code>.github/copilot-instructions.md</code> and <code>.tollbar/rules.md</code>.</span><span class="es">Lee la lógica del cambio, la parte que ninguna regla fija puede ver, y explica cada problema en palabras simples. Respeta las reglas de tu proyecto: <code>CLAUDE.md</code>, <code>AGENTS.md</code>, <code>.cursorrules</code>, <code>.github/copilot-instructions.md</code> y <code>.tollbar/rules.md</code>.</span></p></td>
         </tr>
         <tr>
-          <td><span class="hand red"><span class="struck"><span class="en">never checked</span><span class="es">nunca se valida</span></span></span><br><span class="hand green"><span class="en">dropped</span><span class="es">descartado</span></span></td>
+          <td><span class="hand red"><span class="struck">never checked</span></span><br><span class="hand green">dropped</span></td>
           <th scope="row"><span class="n">3</span><h3><span class="en">The green pencil: a skeptic</span><span class="es">El lápiz verde: un escéptico</span></h3></th>
-          <td><p><span class="en">A second pass tries to refute each thing the red pen wrote. Whatever doesn&rsquo;t hold up is dropped before it reaches you, and the last line of the review tells you how many were.</span><span class="es">Una segunda pasada intenta refutar cada cosa que escribió la birome. Lo que no se sostiene se descarta antes de llegarte, y la última línea de la revisión te dice cuántos fueron.</span></p><p class="mono dim"><span class="en">… · 1 dropped · 21.3 s</span><span class="es">… · 1 descartados · 21.3 s</span></p></td>
+          <td><p><span class="en">A second pass tries to refute each thing the red pen wrote. Whatever doesn&rsquo;t hold up is dropped before it reaches you, and the last line of the review tells you how many were.</span><span class="es">Una segunda pasada intenta refutar cada cosa que escribió la birome. Lo que no se sostiene se descarta antes de llegarte, y la última línea de la revisión te dice cuántos fueron.</span></p><p class="mono dim">… · 1 dropped · 21.3 s</p></td>
         </tr>
       </tbody>
     </table>
@@ -504,14 +505,14 @@ footer span:first-child{margin-right:auto}
     <p class="lead"><span class="en">These are the things that slip through most when an agent writes the code and nobody else reads it. On the right, the exact words tollbar uses.</span><span class="es">Son las cosas que más se escapan cuando el código lo escribe un agente y nadie más lo lee. Al lado, las palabras exactas que usa tollbar.</span></p>
   </div>
   <ul class="catch">
-    <li><b><span class="en">A key or password left in the code</span><span class="es">Una clave o contraseña que quedó en el código</span></b><q><span class="en">Secret in the code (Stripe secret key)</span><span class="es">Hay un secreto en el código (clave secreta de Stripe)</span></q><span class="sev"><b><span class="en">CRITICAL</span><span class="es">CRÍTICO</span></b>secret</span></li>
-    <li><b><span class="en">A <code>.env</code> file pushed to the repo</span><span class="es">Un <code>.env</code> subido al repo</span></b><q><span class="en">A .env file was committed</span><span class="es">Se subió un archivo .env al repositorio</span></q><span class="sev"><b><span class="en">CRITICAL</span><span class="es">CRÍTICO</span></b>sensitive-file</span></li>
-    <li><b><span class="en">A package the AI made up</span><span class="es">Un paquete que la IA inventó</span></b><q><span class="en">The package "…" doesn&rsquo;t exist on npm</span><span class="es">El paquete "…" no existe en npm</span></q><span class="sev"><b><span class="en">CRITICAL</span><span class="es">CRÍTICO</span></b>phantom-import</span></li>
-    <li><b><span class="en">Code the AI cut short (&ldquo;… rest of the code&rdquo;)</span><span class="es">Código que la IA cortó (&ldquo;… resto del código&rdquo;)</span></b><q><span class="en">Looks like code the AI cut short</span><span class="es">Parece código cortado por la IA</span></q><span class="sev"><b><span class="en">MAJOR</span><span class="es">IMPORTANTE</span></b>ai-truncated</span></li>
-    <li><b><span class="en">A function that was never written</span><span class="es">Una función que nunca se escribió</span></b><q><span class="en">A function was left unimplemented</span><span class="es">Quedó una función sin implementar</span></q><span class="sev"><b><span class="en">MAJOR</span><span class="es">IMPORTANTE</span></b>ai-not-implemented</span></li>
-    <li><b><span class="en">Tests that always pass</span><span class="es">Tests que siempre pasan</span></b><q><span class="en">Tests that check nothing</span><span class="es">Tests que no comprueban nada</span></q><span class="sev"><b><span class="en">MAJOR</span><span class="es">IMPORTANTE</span></b>test-no-assert</span></li>
-    <li><b><span class="en">A database query a visitor can rewrite (WordPress, PHP)</span><span class="es">Una consulta a la base que un visitante puede reescribir (WordPress, PHP)</span></b><q><span class="en">SQL query built with variables (SQL injection)</span><span class="es">Consulta SQL armada con variables (inyección SQL)</span></q><span class="sev"><b><span class="en">CRITICAL</span><span class="es">CRÍTICO</span></b>wp-sql-injection</span></li>
-    <li><b><span class="en">Visitor input shown raw on the page</span><span class="es">Algo que mandó el visitante, mostrado tal cual</span></b><q><span class="en">User input is printed on the page without escaping (XSS)</span><span class="es">Se muestra en la página algo que mandó el usuario, sin limpiar (XSS)</span></q><span class="sev"><b><span class="en">CRITICAL</span><span class="es">CRÍTICO</span></b>php-xss</span></li>
+    <li><b><span class="en">A key or password left in the code</span><span class="es">Una clave o contraseña que quedó en el código</span></b><q>Secret in the code (Stripe secret key)</q><span class="sev"><b>CRITICAL</b>secret</span></li>
+    <li><b><span class="en">A <code>.env</code> file pushed to the repo</span><span class="es">Un <code>.env</code> subido al repo</span></b><q>A .env file was committed</q><span class="sev"><b>CRITICAL</b>sensitive-file</span></li>
+    <li><b><span class="en">A package the AI made up</span><span class="es">Un paquete que la IA inventó</span></b><q>The package "…" doesn&rsquo;t exist on npm</q><span class="sev"><b>CRITICAL</b>phantom-import</span></li>
+    <li><b><span class="en">Code the AI cut short (&ldquo;… rest of the code&rdquo;)</span><span class="es">Código que la IA cortó (&ldquo;… resto del código&rdquo;)</span></b><q>Looks like code the AI cut short</q><span class="sev"><b>MAJOR</b>ai-truncated</span></li>
+    <li><b><span class="en">A function that was never written</span><span class="es">Una función que nunca se escribió</span></b><q>A function was left unimplemented</q><span class="sev"><b>MAJOR</b>ai-not-implemented</span></li>
+    <li><b><span class="en">Tests that always pass</span><span class="es">Tests que siempre pasan</span></b><q>Tests that check nothing</q><span class="sev"><b>MAJOR</b>test-no-assert</span></li>
+    <li><b><span class="en">A database query a visitor can rewrite (WordPress, PHP)</span><span class="es">Una consulta a la base que un visitante puede reescribir (WordPress, PHP)</span></b><q>SQL query built with variables (SQL injection)</q><span class="sev"><b>CRITICAL</b>wp-sql-injection</span></li>
+    <li><b><span class="en">Visitor input shown raw on the page</span><span class="es">Algo que mandó el visitante, mostrado tal cual</span></b><q>User input is printed on the page without escaping (XSS)</q><span class="sev"><b>CRITICAL</b>php-xss</span></li>
   </ul>
   <p class="cap"><span class="en">A sample, not the full list. What a rule can&rsquo;t see, the logic, goes to the red pen.</span><span class="es">Es una muestra, no la lista completa. Lo que una regla no puede ver, la lógica, pasa a la birome roja.</span></p>
 </div>
@@ -523,9 +524,9 @@ footer span:first-child{margin-right:auto}
     <h2><span class="en">With Claude Code: no &ldquo;done&rdquo; with bugs.</span><span class="es">Con Claude Code: sin &ldquo;listo&rdquo; con bugs.</span></h2>
     <p class="lead"><span class="en">One command adds a hook. Each time the agent finishes a task, tollbar reviews what it left uncommitted, and the agent gets its page back before it can stop.</span><span class="es">Un comando agrega un hook. Cada vez que el agente termina una tarea, tollbar revisa lo que quedó sin commitear, y el agente recibe su hoja de vuelta antes de poder parar.</span></p>
     <div class="strip">
-      <pre><span class="c"># <span class="en">in a repo, or in a folder that holds many repos</span><span class="es">en un repo, o en una carpeta con varios repos</span></span>
+      <pre><span class="c"># in a repo, or in a folder that holds many repos</span>
 <i>$ </i>tollbar hook install
-<span class="c"># <span class="en">also review the logic (15-40 s each time)</span><span class="es">también revisa la lógica (15-40 s por vez)</span></span>
+<span class="c"># also review the logic (15-40 s each time)</span>
 <i>$ </i>tollbar hook install --ai</pre>
       <button class="copy" type="button" data-copy="tollbar hook install" aria-label="Copy the hook command" data-es-aria-label="Copiar el comando del hook"><span class="lbl"><span class="en">Copy</span><span class="es">Copiar</span></span><span class="ok"><span class="en">Copied</span><span class="es">Copiado</span></span></button>
     </div>
@@ -539,23 +540,18 @@ footer span:first-child{margin-right:auto}
   <div>
     <div class="stack">
       <article class="paper bands p1" aria-label="First attempt: what the agent gets back, illustrative" data-es-aria-label="Primer intento: lo que recibe el agente, ilustrativo">
-        <pre><span class="en">tollbar reviewed the uncommitted changes and found problems to fix before finishing:
+        <pre>tollbar reviewed the uncommitted changes and found problems to fix before finishing:
 
 Review and fix these problems found by an automated review. Check each one before changing anything; if one isn't real, explain why and leave it alone:
 1. src/checkout.ts:2 — The package "stripe-easy-checkout" doesn't exist on npm. Find the right package […]
 
-Fix the real ones. If one looks like a false alarm, do not ignore it on your own: explain why to the user in your reply, and they decide whether to record it with "tollbar ignore".</span><span class="es">tollbar revisó los cambios sin commitear y encontró problemas que hay que resolver antes de terminar:
-
-Revisá y corregí estos problemas que encontró un review automático. Verificá cada uno antes de cambiar nada; si alguno no es real, explicá por qué y no lo toques:
-1. src/checkout.ts:2 — El paquete "stripe-easy-checkout" no existe en npm. Buscá el paquete correcto […]
-
-Arreglá los que sean reales. Si alguno te parece una falsa alarma, no lo ignores por tu cuenta: explicale al usuario por qué en tu respuesta, y él decide si lo anota con "tollbar ignore".</span></pre>
+Fix the real ones. If one looks like a false alarm, do not ignore it on your own: explain why to the user in your reply, and they decide whether to record it with "tollbar ignore".</pre>
       </article>
       <article class="paper p2" aria-label="Second attempt, illustrative" data-es-aria-label="Segundo intento, ilustrativo">
         <span class="rubber big">OK</span>
-        <pre>tollbar · <span class="en">uncommitted changes · 4 files</span><span class="es">cambios sin commitear · 4 archivos</span>, +214 &minus;9
-<b><span class="en">No problems found.</span><span class="es">No encontré problemas.</span></b>
-<span class="dim"><span class="en">no AI (rules only) · 0.4 s</span><span class="es">sin IA (solo reglas) · 0.4 s</span></span></pre>
+        <pre>tollbar · uncommitted changes · 4 files, +214 &minus;9
+<b>No problems found. Rules only: the logic wasn't reviewed.</b>
+<span class="dim">no AI (rules only) · 0.4 s</span></pre>
       </article>
     </div>
     <p class="cap"><span class="en">First attempt, second attempt. Both pages are examples in tollbar&rsquo;s real wording; yours will be about your code.</span><span class="es">Primer intento, segundo intento. Las dos hojas son ejemplos con las palabras reales de tollbar; las tuyas van a hablar de tu código.</span></p>
@@ -569,7 +565,7 @@ Arreglá los que sean reales. Si alguno te parece una falsa alarma, no lo ignore
     <div>
       <svg class="barrier" viewBox="0 0 640 96" aria-hidden="true"><g stroke="#0d183f" stroke-width="2.5" stroke-linejoin="round"><rect x="8" y="14" width="26" height="80" rx="4" fill="#fbf8ee"/><circle cx="21" cy="34" r="6" fill="#132359"/><rect x="21" y="22" width="606" height="24" rx="5" fill="#fbf8ee"/><path d="M70 22l-22 24h44l22-24zM158 22l-22 24h44l22-24zM246 22l-22 24h44l22-24zM334 22l-22 24h44l22-24zM422 22l-22 24h44l22-24zM510 22l-22 24h44l22-24zM598 22l-22 24h44l15-16v-3a5 5 0 0 0-5-5z" fill="#f4d657"/></g></svg>
       <div class="strip" style="margin-top:0">
-        <pre>tollbar review --since-deploy --gate major || { echo "<span class="en">Deploy blocked</span><span class="es">Deploy frenado</span>"; exit 1; }
+        <pre>tollbar review --since-deploy --gate major || { echo "Deploy blocked"; exit 1; }
 ./deploy.sh &amp;&amp; tollbar mark-deploy</pre>
       </div>
       <p class="cap"><span class="en">Two lines at the top of your deploy script. If the first one finds something serious, the second never runs.</span><span class="es">Dos líneas al principio de tu script de deploy. Si la primera encuentra algo grave, la segunda no corre nunca.</span></p>
@@ -608,10 +604,10 @@ Arreglá los que sean reales. Si alguno te parece una falsa alarma, no lo ignore
 ai:
   provider: anthropic
   model: claude-sonnet-5-5
-budget_usd_month: 5   <span class="c"># <span class="en">monthly cap</span><span class="es">tope por mes</span></span></pre>
+budget_usd_month: 5   <span class="c"># monthly cap</span></pre>
       </div>
       <ul class="plain">
-        <li><span class="en"><b>A monthly cap.</b> tollbar estimates the cost before calling the AI and never goes over. Once reached, reviews continue with the stamp only.</span><span class="es"><b>Un tope mensual.</b> tollbar estima el costo antes de llamar a la IA y nunca se pasa. Al llegar al tope sigue solo con el sello.</span></li>
+        <li><span class="en"><b>A monthly cap.</b> Once this month's spend reaches it, reviews continue with the stamp only. When the model's price is known, tollbar estimates each review first and skips the one that would go over.</span><span class="es"><b>Un tope mensual.</b> Cuando el gasto del mes llega al tope, sigue solo con el sello. Si se conoce el precio del modelo, tollbar estima cada revisión antes y saltea la que se pasaría.</span></li>
         <li><span class="en"><b>The bill in plain sight.</b> Each review shows what it cost and what you&rsquo;ve spent this month.</span><span class="es"><b>La cuenta a la vista.</b> Cada revisión muestra cuánto costó y cuánto llevás en el mes.</span></li>
         <li><span class="en"><b>No AI at all?</b> It still works: the stamp runs alone.</span><span class="es"><b>¿Ninguna IA?</b> Funciona igual: el sello corre solo.</span></li>
       </ul>
@@ -632,7 +628,7 @@ budget_usd_month: 5   <span class="c"># <span class="en">monthly cap</span><span
           <tr><td>none</td><td><span class="en">Rules only</span><span class="es">Solo reglas</span></td></tr>
         </tbody>
       </table>
-      <p class="bill"><span class="en">AI: anthropic (claude-sonnet-5-5) · 3 calls · 14k input tokens · cost ~US$0.058 · this month US$1.34 of 5 · 1 dropped · 21.3 s</span><span class="es">IA: anthropic (claude-sonnet-5-5) · 3 llamadas · 14k tokens de entrada · costo ~US$0.058 · este mes US$1.34 de 5 · 1 descartados · 21.3 s</span><br><span class="en">(example of the last line of a review; the numbers are made up)</span><span class="es">(ejemplo de la última línea de una revisión; los números son inventados)</span></p>
+      <p class="bill">AI: anthropic (claude-sonnet-5-5) · 3 calls · 14k input tokens · cost ~US$0.058 · this month US$1.34 of 5 · 1 dropped · 21.3 s<br><span class="en">(example of the last line of a review; the numbers are made up)</span><span class="es">(ejemplo de la última línea de una revisión; los números son inventados)</span></p>
     </div>
   </div>
 </div>
@@ -654,15 +650,15 @@ budget_usd_month: 5   <span class="c"># <span class="en">monthly cap</span><span
           <b>github-actions</b><span>bot</span>
         </div>
         <div class="cmt-b">
-          <p><span class="dot"></span><b><span class="en">[MAJOR] The discount can push the total below zero</span><span class="es">[IMPORTANTE] El descuento puede dejar el total en negativo</span></b></p>
-          <p><span class="en">If the coupon is worth more than the cart, the total goes negative and that amount is sent to the payment provider.</span><span class="es">Si el cupón vale más que el carrito, el total queda menor que cero y se le manda ese monto a la pasarela de pago.</span></p>
-          <p><b><span class="en">Fix:</span><span class="es">Arreglo:</span></b> <span class="en">Clamp the total to a minimum of zero before charging.</span><span class="es">Limitá el total a un mínimo de cero antes de cobrar.</span></p>
+          <p><span class="dot"></span><b>[MAJOR] The discount can push the total below zero</b></p>
+          <p>If the coupon is worth more than the cart, the total goes negative and that amount is sent to the payment provider.</p>
+          <p><b>Fix:</b> Clamp the total to a minimum of zero before charging.</p>
           <div class="sug">
             <div class="sug-h"><span>Suggested change</span><span>Commit suggestion</span></div>
             <pre><span class="minus">- const total = subtotal - discount;</span><span class="plus">+ const total = Math.max(0, subtotal - discount);</span></pre>
           </div>
-          <p class="cmt-f"><span class="tri"></span><span class="en">Prompt for your agent</span><span class="es">Prompt para tu agente</span></p>
-          <p class="cmt-f">tollbar · <span class="en">AI</span><span class="es">IA</span></p>
+          <p class="cmt-f"><span class="tri"></span>Prompt for your agent</p>
+          <p class="cmt-f">tollbar · AI</p>
         </div>
       </div>
     </div>
@@ -695,8 +691,8 @@ budget_usd_month: 5   <span class="c"># <span class="en">monthly cap</span><span
     <h2><span class="en">A false alarm? Say so once.</span><span class="es">¿Una falsa alarma? Decilo una vez.</span></h2>
     <p class="lead"><span class="en">A reviewer that repeats the same wrong warning stops being read. When the green pencil misses one, you hold it: tell tollbar it isn&rsquo;t a problem and it won&rsquo;t flag it again.</span><span class="es">Un revisor que repite el mismo aviso equivocado deja de leerse. Cuando al lápiz verde se le escapa una, lo agarrás vos: decile a tollbar que no es un problema y no lo vuelve a marcar.</span></p>
     <div class="strip">
-      <pre>tollbar ignore 2 --reason "<span class="en">on purpose: the id is validated upstream</span><span class="es">es a propósito: el id ya viene validado</span>"
-tollbar ignore 3 --rule --path "tools/**" --reason "<span class="en">internal scripts</span><span class="es">scripts internos</span>"</pre>
+      <pre>tollbar ignore 2 --reason "on purpose: the id is validated upstream"
+tollbar ignore 3 --rule --path "tools/**" --reason "internal scripts"</pre>
     </div>
     <p class="soft" style="margin-top:26px;max-width:36em"><span class="en">On GitHub it&rsquo;s even shorter: reply &ldquo;false positive&rdquo; to a tollbar comment. It commits the note to the PR branch, answers and resolves the thread. Only replies from people with write access count.</span><span class="es">En GitHub es todavía más corto: respondé &ldquo;falso positivo&rdquo; o &ldquo;ignorar&rdquo; a un comentario de tollbar. Commitea la nota en la rama del PR, contesta y cierra el hilo. Solo cuentan las respuestas de gente con permiso de escritura.</span></p>
   </div>
@@ -704,12 +700,12 @@ tollbar ignore 3 --rule --path "tools/**" --reason "<span class="en">internal sc
     <article class="paper bands tilt-r" aria-label="Example of the learnings file" data-es-aria-label="Ejemplo del archivo de aprendizajes">
       <pre><span class="dim">.tollbar/learnings.md</span>
 
-<b><span class="en"># tollbar learnings</span><span class="es"># Aprendizajes de tollbar</span></b>
+<b># tollbar learnings</b>
 
-<span class="en">False alarms tollbar must not flag again. They're read on every review: edit or delete them by hand.</span><span class="es">Falsas alarmas que tollbar no tiene que volver a marcar. Se leen en cada revisión: podés editarlas o borrarlas a mano.</span>
+False alarms tollbar must not flag again. They're read on every review: edit or delete them by hand.
 
-- `inc/bookings.php`: "<span class="en">SQL query built with variables (SQL injection)</span><span class="es">Consulta SQL armada con variables (inyección SQL)</span>". <span class="en">on purpose: the id is validated upstream</span><span class="es">es a propósito: el id ya viene validado</span> <span class="dim">&lt;!-- fp:3f9a1c0b7d2e --&gt;</span>
-- <span class="en">ignore rule `debug-print` in `tools/**`: internal scripts</span><span class="es">ignorar regla `debug-print` en `tools/**`: scripts internos</span></pre>
+- `inc/bookings.php`: "SQL query built with variables (SQL injection)". on purpose: the id is validated upstream <span class="dim">&lt;!-- fp:3f9a1c0b7d2e --&gt;</span>
+- ignore rule `debug-print` in `tools/**`: internal scripts</pre>
     </article>
     <p class="cap"><span class="en">What it learned is a normal file in your repo. Read it, edit it, revert it, commit it.</span><span class="es">Lo que aprendió es un archivo normal de tu repo. Lo podés leer, editar, revertir y commitear.</span></p>
   </div>
@@ -734,9 +730,9 @@ tollbar ignore 3 --rule --path "tools/**" --reason "<span class="en">internal sc
     <p class="soft" style="max-width:36em"><span class="en">Most of the six it missed were fixes to how things looked or what the text said. No code review can see those, ours included. tollbar is a second look before you ship, not a guarantee.</span><span class="es">La mayoría de los seis que no agarró eran arreglos de cómo se veía algo o de qué decía un texto. Eso no lo ve ningún review de código, el nuestro tampoco. tollbar es una segunda mirada antes de que salga, no una garantía.</span></p>
     <h3 style="margin-top:1.6em"><span class="en">Get your own number</span><span class="es">Sacá tu propio número</span></h3>
     <div class="strip" style="margin-top:14px">
-      <pre><span class="c"># <span class="en">would it have caught the bugs you already fixed?</span><span class="es">¿habría visto los bugs que ya arreglaste?</span></span>
+      <pre><span class="c"># would it have caught the bugs you already fixed?</span>
 tollbar eval --limit 10
-<span class="c"># <span class="en">of what it flagged: fixed, or false alarm?</span><span class="es">de lo que marcó: ¿se arregló o era falsa alarma?</span></span>
+<span class="c"># of what it flagged: fixed, or false alarm?</span>
 tollbar stats</pre>
     </div>
     <ol class="steps">
@@ -794,7 +790,7 @@ tollbar stats</pre>
     </details>
     <details>
       <summary><span class="en">What language does it speak?</span><span class="es">¿En qué idioma habla?</span></summary>
-      <div><p><span class="en">English and Spanish. It follows your system language; force one with <code>language: en</code> (or <code>es</code>) in <code>.tollbar.yml</code>.</span><span class="es">Español e inglés. Sigue el idioma de tu sistema; para forzar uno, poné <code>language: es</code> (o <code>en</code>) en <code>.tollbar.yml</code>.</span></p></div>
+      <div><p><span class="en">English. Everything tollbar prints is in English: the findings, their explanations, the prompt for your agent and the setup questions. This site and the <a href="guide.html">full guide</a> can also be read in Spanish.</span><span class="es">En inglés. Todo lo que imprime tollbar está en inglés: los hallazgos, sus explicaciones, el prompt para tu agente y las preguntas de setup. Este sitio y la <a href="guide.html">guía completa</a> también se pueden leer en español.</span></p></div>
     </details>
   </div>
 </div>
@@ -819,8 +815,8 @@ tollbar stats</pre>
   </div>
   <article class="paper bands" aria-label="What a clean review looks like" data-es-aria-label="Cómo se ve una revisión limpia">
     <span class="rubber big">OK</span>
-    <pre>tollbar · <span class="en">uncommitted changes · 3 files</span><span class="es">cambios sin commitear · 3 archivos</span>, +41 &minus;6
-<b><span class="en">No problems found.</span><span class="es">No encontré problemas.</span></b></pre>
+    <pre>tollbar · uncommitted changes · 3 files, +41 &minus;6
+<b>No problems found.</b></pre>
   </article>
 </div>
 </section>
@@ -831,7 +827,7 @@ tollbar stats</pre>
     <span>tollbar · <span class="en">MIT license</span><span class="es">licencia MIT</span></span>
     <a href="https://github.com/ernestojost/tollbar">GitHub</a>
     <a href="https://github.com/ernestojost/tollbar#readme">README</a>
-    <a href="https://github.com/ernestojost/tollbar/blob/main/README.es.md"><span class="en">README in Spanish</span><span class="es">README en español</span></a>
+    <a href="guide.html"><span class="en">Full guide</span><span class="es">Guía completa</span></a>
   </div>
 </footer>
 <div class="vh" aria-live="polite" id="live"></div>

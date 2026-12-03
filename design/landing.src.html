@@ -1,0 +1,880 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tollbar: code review before it ships</title>
+<meta name="description" content="Your AI says it's done. tollbar reviews the code before it ships: fixed rules first, then the AI you already have, then a skeptic that crosses out false alarms. Free, MIT, no account." data-es-content="Tu IA dice que terminó. tollbar revisa el código antes de que salga: primero reglas fijas, después la IA que ya tenés, después un escéptico que tacha las falsas alarmas. Gratis, MIT, sin cuenta.">
+<meta name="theme-color" content="#1c3180">
+<link rel="preload" href="fonts/bricolage-grotesque-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231c3180'/%3E%3Crect x='5' y='9' width='5' height='18' rx='1' fill='%23f6f1e4'/%3E%3Cpath d='M8 10h20v6H8z' fill='%23f4d657'/%3E%3Cpath d='M13 10l-3 6M19 10l-3 6M25 10l-3 6' stroke='%231c3180' stroke-width='2.500'/%3E%3C/svg%3E">
+<script>document.documentElement.className='js intro';</script>
+<style>
+@font-face{font-family:"Bricolage Grotesque";src:url(fonts/bricolage-grotesque-latin.woff2) format("woff2");font-weight:400 800;font-style:normal;font-display:swap}
+@font-face{font-family:"DM Mono";src:url(fonts/dm-mono-400-latin.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"DM Mono";src:url(fonts/dm-mono-500-latin.woff2) format("woff2");font-weight:500;font-style:normal;font-display:swap}
+@font-face{font-family:"Mynerve";src:url(fonts/mynerve-latin.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap}
+:root{
+  --desk:#1c3180;--desk-deep:#132359;--on-desk:#fbf8ee;--on-desk-soft:#d3daf3;--rule:rgba(251,248,238,.26);
+  --paper:#f6f1e4;--band:#e3ecd8;--ink:#1b2030;--ink-soft:#4c5368;--hair:rgba(27,32,48,.2);
+  --red:#b51d32;--green:#27623f;--stamp:#27306b;--sticky:#f4d657;--sticky-hi:#f9e486;--sticky-ink:#2a2305;
+  --sans:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
+  --mono:"DM Mono",ui-monospace,Consolas,Menlo,monospace;
+  --hand:"Mynerve","Segoe Print","Bradley Hand",cursive;
+  --ease:cubic-bezier(.16,1,.3,1);
+}
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%;background:var(--desk);scrollbar-color:var(--sticky) var(--desk-deep);scroll-padding-top:20px}
+html[lang=en] .es,html[lang=es] .en{display:none!important}
+body{margin:0;font:400 1.0625rem/1.55 var(--sans);color:var(--on-desk);overflow-x:clip;
+  background:var(--desk) repeating-linear-gradient(0deg,rgba(255,255,255,.028) 0 1px,transparent 1px 3px);
+  font-variant-numeric:tabular-nums;caret-color:var(--sticky)}
+::selection{background:var(--sticky);color:var(--sticky-ink)}
+a{color:inherit;text-decoration-thickness:1.5px;text-underline-offset:.22em}
+a:hover{text-decoration-color:var(--sticky)}
+:focus-visible{outline:3px solid var(--sticky);outline-offset:3px;border-radius:3px}
+.paper :focus-visible,.install :focus-visible,.sticky :focus-visible,.strip :focus-visible{outline-color:var(--desk)}
+button{font:inherit;cursor:pointer}
+p{margin:0 0 1em}
+code,pre,kbd{font-family:var(--mono);font-size:.875em}
+p code,li code,td code,dd code,summary code{background:rgba(251,248,238,.13);padding:.08em .36em;border-radius:3px;overflow-wrap:anywhere}
+.paper p code,.paper td code{background:rgba(27,32,48,.08)}
+.wrap{max-width:1280px;margin-inline:auto;padding-inline:clamp(16px,4vw,48px)}
+.skip{position:absolute;left:-999px;top:8px;background:var(--sticky);color:var(--sticky-ink);padding:8px 14px;z-index:9;font-weight:700}
+.skip:focus{left:8px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+h1,h2,h3{margin:0;text-wrap:balance;font-weight:800}
+h1{font-size:clamp(2.75rem,5vw,4.6rem);line-height:.98;letter-spacing:-.032em}
+h2{font-size:clamp(2rem,3.5vw,3.1rem);line-height:1.03;letter-spacing:-.028em;margin-bottom:.5em}
+h3{font-size:1.25rem;line-height:1.2;letter-spacing:-.012em;font-weight:700;margin-bottom:.4em}
+.lead{font-size:1.1875rem;line-height:1.5;color:var(--on-desk-soft);max-width:34em}
+.agent-lead{margin:46px 0 0;color:var(--on-desk);font-size:1.0625rem}
+.lead b{color:var(--on-desk);font-weight:700}
+section{padding-block:clamp(72px,9vw,128px) 0}
+.soft{color:var(--on-desk-soft)}
+.plain{list-style:none;margin:1.4em 0 0;padding:0;max-width:36em}
+.plain li{padding:.7em 0;border-top:1px solid var(--rule);color:var(--on-desk-soft)}
+.plain li:last-child{border-bottom:1px solid var(--rule)}
+.plain b{color:var(--on-desk);font-weight:700}
+.cap{font-size:.9375rem;color:var(--on-desk-soft);margin:22px 0 0;max-width:40em}
+
+/* nav */
+.top{display:flex;align-items:center;gap:26px;padding-top:22px}
+.brand{font-weight:800;font-size:1.6rem;letter-spacing:-.03em;text-decoration:none;display:flex;align-items:center;gap:10px;margin-right:auto}
+.brand svg{display:block;width:36px;height:27px}
+.top nav{display:flex;gap:26px;font-size:1rem}
+.top nav a,.gh{text-decoration:none;padding:6px 0;border-bottom:2px solid transparent;transition:border-color .2s}
+.top nav a:hover,.gh:hover{border-color:var(--sticky)}
+.gh{font-weight:700}
+.lang{display:flex;border:2px solid var(--on-desk);border-radius:999px;overflow:hidden;font:500 .8125rem/1 var(--mono)}
+.lang button{background:none;border:0;color:var(--on-desk);padding:8px 12px;min-width:44px;min-height:32px}
+.lang button[aria-pressed=true]{background:var(--on-desk);color:var(--desk)}
+.lang button:focus-visible{outline-offset:-5px;outline-color:var(--sticky);border-radius:999px}
+.lang button[aria-pressed=true]:focus-visible{outline-color:var(--desk)}
+
+/* hero */
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.24fr);gap:60px;padding-block:44px 170px;align-items:start}
+h1{margin-top:30px}
+.ins{position:relative;display:inline-block;font:400 .86em/1 var(--hand);color:var(--sticky);letter-spacing:-.01em;transform:translateY(-.14em) rotate(-3.5deg);white-space:nowrap;margin:0 .08em 0 .02em}
+.ins svg{position:absolute;left:50%;bottom:-.42em;width:.5em;height:.4em;margin-left:-.25em;overflow:visible}
+.hero .lead{margin:34px 0 0;font-size:1.25rem;color:var(--on-desk)}
+.install{margin-top:30px;background:var(--paper);color:var(--ink);border-radius:3px;display:flex;align-items:stretch;max-width:500px;box-shadow:0 2px 3px rgba(7,13,45,.3),0 16px 26px -14px rgba(7,13,45,.7)}
+.install pre{margin:0;padding:16px 18px;font-size:.9375rem;line-height:1.5;flex:1;white-space:pre-wrap;overflow-wrap:anywhere}
+.install pre i,.strip pre i{font-style:normal;color:var(--ink-soft);user-select:none}
+.copy{border:0;border-left:1.5px dashed rgba(27,32,48,.35);background:var(--sticky);color:var(--sticky-ink);font-weight:700;padding:0 22px;min-width:96px;border-radius:0 3px 3px 0;transition:background .2s}
+.copy:hover{background:var(--sticky-hi)}
+.copy:active{transform:translateY(1px)}
+.copy .ok,.copy.done .lbl{display:none}.copy.done .ok{display:inline}
+.fine{margin:14px 0 0;font-size:.9688rem;color:var(--on-desk-soft)}
+
+/* tools */
+.tools-h{margin:40px 0 6px;font-size:.9688rem;color:var(--on-desk-soft);max-width:500px}
+.tools{list-style:none;margin:0;padding:0;max-width:500px}
+.tools li{border-top:1px dashed var(--rule)}
+.tools li:last-child{border-bottom:1px dashed var(--rule)}
+.tool{display:grid;grid-template-columns:104px minmax(0,1fr) auto;gap:16px;align-items:center;width:100%;text-align:left;background:none;border:0;color:inherit;padding:11px 2px;border-radius:4px}
+.tool svg{display:block;width:104px;height:auto;overflow:visible;filter:drop-shadow(0 7px 4px rgba(7,13,45,.55));transition:transform .45s var(--ease),opacity .3s,filter .3s}
+.tool:hover svg{transform:translateX(5px) rotate(-3deg)}
+.tool[aria-pressed=false] svg{transform:translateX(-10px) rotate(4deg);opacity:.5;filter:grayscale(.85)}
+.tool b{display:block;font-size:1.0625rem;line-height:1.2;font-weight:700}
+.tool .d{display:block;font-size:.9375rem;color:var(--on-desk-soft);line-height:1.35;margin-top:2px}
+.st{font:500 .6875rem/1 var(--mono);text-transform:uppercase;letter-spacing:.06em;padding:6px 9px;border:1.5px solid var(--on-desk);border-radius:999px;white-space:nowrap;min-width:76px;text-align:center}
+.tool[aria-pressed=true] .st{background:var(--on-desk);color:var(--desk)}
+.tool[aria-pressed=true] .off,.tool[aria-pressed=false] .on{display:none}
+
+/* paper */
+.paper{position:relative;background-color:var(--paper);color:var(--ink);border-radius:2px;padding:26px 52px 30px;
+  box-shadow:0 2px 3px rgba(7,13,45,.3),0 30px 48px -22px rgba(7,13,45,.75)}
+.paper::before,.paper::after{content:"";position:absolute;top:0;bottom:0;width:30px;
+  background:radial-gradient(circle,var(--desk-deep) 0 4.4px,rgba(19,35,89,.35) 4.5px 5px,transparent 5.4px) 50% 3px/30px 26px repeat-y}
+.paper::before{left:0;border-right:1px dashed var(--hair)}
+.paper::after{right:0;border-left:1px dashed var(--hair)}
+.bands{background-image:repeating-linear-gradient(to bottom,transparent 0 52px,var(--band) 52px 104px)}
+.paper pre,.mono{font:400 .875rem/26px var(--mono);margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.perf{border:0;border-top:1.5px dashed var(--hair);margin:26px -22px}
+.dim{color:var(--ink-soft)}
+.rubber{display:inline-block;font:800 .9375rem/1.25 var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--stamp);border:2.5px solid currentColor;border-radius:5px;padding:2px 10px 1px;transform:rotate(-3deg);white-space:nowrap;filter:url(#ink)}
+.rubber.big{font-size:1.8rem;border-width:4px;padding:2px 14px 0;border-radius:7px;outline:1.5px solid currentColor;outline-offset:3px}
+.hand{font-family:var(--hand);font-size:1.25rem;line-height:1.3}
+.red{color:var(--red)}.green{color:var(--green)}
+
+/* the marked sheet */
+.sheetbox{position:relative}
+.sheet{transform:rotate(1deg);transform-origin:20% 0;padding-bottom:280px}
+.sheet .cmd{font:500 .875rem/26px var(--mono);margin:0}
+.sheet .cmd i{font-style:normal;color:var(--ink-soft)}
+.sheet .hdr{display:flex;justify-content:space-between;gap:12px;font:400 .8125rem/26px var(--mono);color:var(--ink-soft);margin:0 0 26px}
+.verdict{display:flex;align-items:center;gap:22px;margin:0 0 30px 6px;flex-wrap:wrap;min-height:52px}
+.verdict p{margin:0;font-size:1.3125rem;font-weight:700;line-height:1.2;letter-spacing:-.01em}
+.file{font:500 .875rem/26px var(--mono);margin:26px 0 0}
+.code{margin:0;padding:0;list-style:none;font:400 .875rem/26px var(--mono)}
+.code li{display:grid;grid-template-columns:34px minmax(0,1fr);position:relative;white-space:pre-wrap;overflow-wrap:anywhere}
+.code li>i{font-style:normal;color:var(--ink-soft);user-select:none}
+.ring{position:absolute;left:22px;top:-7px;height:calc(100% + 14px);width:calc(100% - 14px);overflow:visible;pointer-events:none}
+.ring path{fill:none;stroke:var(--red);stroke-width:2.4;stroke-linecap:round}
+.mark{margin:8px 0 6px 34px;max-width:35em}
+.mark p{margin:0}
+.m-stamp{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:start;font-size:.9688rem;line-height:1.42;margin-top:12px}
+.m-stamp .rubber{margin-top:3px}
+.ft{font-weight:700;font-size:1.0313rem;line-height:1.3}
+.fm{font:400 .75rem/1.5 var(--mono);color:var(--ink-soft);margin:3px 0 5px!important}
+.pen .t{font-size:1.4375rem;line-height:1.2}
+.pen .hand+.hand{margin-top:2px}
+.tick{display:inline-block;width:22px;height:18px;vertical-align:-1px;margin-right:6px}
+.tick path{fill:none;stroke:var(--green);stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.struck{text-decoration:line-through 2.5px var(--green);text-decoration-skip-ink:none}
+.no-green .struck{text-decoration-color:transparent}
+.legend{font:400 .8125rem/26px var(--mono);color:var(--ink-soft);margin:26px 0 0}
+.no-stamp .m-stamp,.no-red .m-red,.no-red .m-green,.no-green .m-green{display:none}
+
+.sticky{position:absolute;right:-22px;bottom:-170px;width:min(390px,84%);background:var(--sticky);color:var(--sticky-ink);padding:18px 20px 18px;transform:rotate(-2.2deg);
+  box-shadow:0 2px 2px rgba(7,13,45,.25),0 18px 24px -12px rgba(7,13,45,.7)}
+.sticky .sticky-h{margin:0 0 8px;font:700 1.0313rem/1.25 var(--sans)}
+.sticky p,.sticky ol{font:400 .75rem/1.5 var(--mono);margin:0}
+.sticky ol{padding-left:2.2em;margin-top:4px}
+.sticky li{margin-top:3px;overflow-wrap:anywhere}
+.btn-dark{margin-top:14px;background:var(--sticky-ink);color:var(--sticky);border:0;border-radius:4px;padding:8px 16px;font-weight:700;font-size:.9375rem;transition:background .2s}
+.btn-dark:hover{background:#000}
+.btn-dark .ok,.btn-dark.done .lbl{display:none}.btn-dark.done .ok{display:inline}
+
+/* generic two-column */
+.duo{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(40px,6vw,88px);align-items:start}
+.duo.wide-r{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}
+.duo.wide-l{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
+.head{max-width:46em;margin-bottom:44px}
+
+/* strips of code */
+.strip{position:relative;background:var(--paper);color:var(--ink);border-radius:2px;padding:14px 18px 14px 44px;margin-top:26px;box-shadow:0 2px 3px rgba(7,13,45,.3),0 16px 26px -14px rgba(7,13,45,.7);display:flex;gap:14px;align-items:flex-start}
+.strip::before{content:"";position:absolute;left:0;top:0;bottom:0;width:30px;border-right:1px dashed var(--hair);
+  background:radial-gradient(circle,var(--desk-deep) 0 4.4px,transparent 5.2px) 50% 1px/30px 26px repeat-y}
+.strip pre{flex:1;margin:0;font:400 .8438rem/26px var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;min-width:0}
+.strip .c{color:var(--ink-soft)}
+.strip .copy{align-self:stretch;margin:-14px -18px -14px 0;min-width:84px;padding:0 16px;font-size:.9375rem}
+
+/* key to the marks */
+.key{width:100%;border-collapse:collapse}
+.key caption{text-align:left;font:500 .8125rem/26px var(--mono);color:var(--ink-soft);padding-bottom:10px}
+.key th,.key td{text-align:left;vertical-align:top;padding:24px 28px 24px 0;border-top:1.5px dashed var(--hair)}
+.key thead th{font:500 .8125rem/1.3 var(--mono);color:var(--ink-soft);padding:0 28px 10px 0;border:0}
+.key tbody th{font-weight:400;width:27%}
+.key td:first-child{width:21%}
+.key td:first-child .rubber{font-size:1.125rem;margin-top:4px}
+.key td:first-child .hand{font-size:1.5rem}
+.key h3{font-size:1.3125rem}
+.key .n{font:500 .8125rem var(--mono);color:var(--ink-soft);display:block;margin-bottom:4px}
+.key td p{margin:0 0 .5em;max-width:34em}
+.key td p:last-child{margin:0}
+.sample{font:400 .8125rem/26px var(--mono);position:relative;display:inline-block}
+.sample .ring{left:-12px;width:calc(100% + 24px)}
+.after-key{margin:26px 0 0;font-size:1.0625rem;max-width:44em}
+
+/* rules list */
+.catch{list-style:none;margin:0;padding:0;columns:2;column-gap:clamp(40px,6vw,88px)}
+.catch li{break-inside:avoid;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 18px;padding:15px 0;border-top:1px solid var(--rule);align-items:baseline}
+.catch b{font-weight:700;font-size:1.0625rem}
+.catch q{grid-column:1;font-size:.9375rem;color:var(--on-desk-soft);quotes:"“" "”"}
+.catch .sev{grid-row:1/3;grid-column:2;text-align:right;font:500 .75rem/1.6 var(--mono);color:var(--on-desk-soft)}
+.catch .sev b{display:block;font:inherit;color:var(--on-desk);letter-spacing:.05em}
+
+/* stacked pages */
+.stack{position:relative;padding-bottom:60px}
+.stack .p1{transform:rotate(-1.3deg);padding-bottom:64px}
+.stack .p2{transform:rotate(1.1deg);margin:-30px -8px 0 16%;padding-top:22px}
+.stack .p2 .rubber{margin:0 0 14px}
+
+.tilt-r{transform:rotate(.8deg)}.tilt-l{transform:rotate(-1deg)}
+/* barrier */
+.barrier{display:block;width:100%;height:auto;margin-bottom:-6px;overflow:visible}
+.also{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(32px,5vw,72px);margin-top:64px;padding-top:34px;border-top:1px solid var(--rule)}
+.also p{color:var(--on-desk-soft);max-width:34em}
+
+/* providers */
+.prov{width:100%;border-collapse:collapse;font-size:.9375rem}
+.prov caption{text-align:left;font:500 .8125rem/26px var(--mono);color:var(--ink-soft);padding-bottom:8px}
+.prov th{font:500 .75rem/1.3 var(--mono);color:var(--ink-soft);text-align:left;padding:0 14px 8px 0}
+.prov td{padding:9px 14px 9px 0;border-top:1px dashed var(--hair);vertical-align:baseline;line-height:1.4}
+.prov td:first-child{font:500 .8125rem var(--mono);white-space:nowrap}
+.prov td:last-child{padding-right:0}
+.bill{font:400 .8125rem/1.6 var(--mono);margin:22px 0 0;padding-top:14px;border-top:1.5px dashed var(--hair);color:var(--ink-soft);overflow-wrap:anywhere}
+
+/* PR mock */
+.pr{background:var(--paper);color:var(--ink);border-radius:3px;font-size:.9063rem;box-shadow:0 2px 3px rgba(7,13,45,.3),0 30px 48px -22px rgba(7,13,45,.75);transform:rotate(-.7deg);overflow:hidden}
+.pr-file{font:500 .8125rem var(--mono);padding:11px 16px;border-bottom:1px solid var(--hair);color:var(--ink-soft)}
+.diff{font:400 .8125rem/1.8 var(--mono);border-bottom:1px solid var(--hair)}
+.diff div{display:grid;grid-template-columns:44px minmax(0,1fr)}
+.diff i{font-style:normal;text-align:right;padding-right:10px;color:var(--ink-soft);user-select:none}
+.diff span{white-space:pre-wrap;overflow-wrap:anywhere;padding-right:12px}
+.plus{background:#d9e8cf}.minus{background:#f2d5cf}
+.cmt{margin:16px;border:1px solid rgba(27,32,48,.3);border-radius:6px;background:#fbf8ee}
+.cmt-h{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--hair);font-size:.8125rem;color:var(--ink-soft)}
+.cmt-h svg{width:22px;height:22px;flex:none}
+.cmt-h b{color:var(--ink)}
+.cmt-h span{border:1px solid rgba(27,32,48,.35);border-radius:99px;padding:0 7px;font-size:.75rem}
+.cmt-b{padding:14px}
+.cmt-b p{margin:0 0 10px}
+.dot{display:inline-block;width:.72em;height:.72em;border-radius:50%;background:#e8590c;margin-right:.4em}
+.sug{border:1px solid rgba(27,32,48,.3);border-radius:6px;overflow:hidden;margin:12px 0}
+.sug-h{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 10px;border-bottom:1px solid var(--hair);font-size:.8125rem;color:var(--ink-soft);flex-wrap:wrap}
+.sug-h span:last-child{border:1px solid rgba(27,32,48,.35);border-radius:5px;padding:2px 9px;color:var(--ink);font-weight:700;background:var(--paper)}
+.sug pre{margin:0;font-size:.8125rem;line-height:1.8}
+.sug pre span{display:block;padding:0 10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.cmt-f{font-size:.8125rem;color:var(--ink-soft);margin:0!important}
+.cmt-f+.cmt-f{margin-top:6px!important}
+.tri{display:inline-block;border:5px solid transparent;border-left:7px solid currentColor;border-right:0;margin-right:7px}
+
+/* compare */
+.cmp{width:100%;border-collapse:collapse;border-top:2px solid var(--on-desk)}
+.cmp th,.cmp td{text-align:left;padding:18px 24px 18px 0;border-bottom:1px solid var(--rule);vertical-align:baseline}
+.cmp thead th{font:500 .8125rem/1.3 var(--mono);color:var(--on-desk-soft)}
+.cmp tbody th,.cmp thead td{font-weight:400;color:var(--on-desk-soft);width:20%}
+.cmp td{width:40%;color:var(--on-desk-soft)}
+.cmp td:last-child{font-weight:700;color:var(--on-desk);padding-right:0}
+
+/* measure */
+.tally{display:block;width:100%;height:auto;margin:18px 0 8px;overflow:visible}
+.tally path{fill:none;stroke:var(--ink);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+.tally-l{display:flex;gap:10px;font:500 .8125rem/1.4 var(--mono);color:var(--ink-soft);margin:0}
+.tally-l span:first-child{width:25%}
+.steps{margin:.8em 0 0;padding-left:1.3em;color:var(--on-desk-soft);max-width:34em}
+.steps li{margin-bottom:.35em}
+
+/* faq */
+.faq{border-top:2px solid var(--on-desk);max-width:860px}
+.faq details{border-bottom:1px solid var(--rule)}
+.faq summary{font-size:1.3125rem;font-weight:700;letter-spacing:-.012em;line-height:1.25;padding:20px 44px 20px 0;cursor:pointer;list-style:none;position:relative}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"";position:absolute;right:8px;top:50%;width:11px;height:11px;border-right:2.5px solid var(--sticky);border-bottom:2.5px solid var(--sticky);transform:translateY(-70%) rotate(45deg);transition:transform .3s var(--ease)}
+.faq details[open] summary::after{transform:translateY(-25%) rotate(-135deg)}
+.faq details>div{padding:0 0 22px;color:var(--on-desk-soft);max-width:42em}
+.faq details p:last-child{margin-bottom:0}
+
+/* end */
+.end{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(40px,6vw,88px);align-items:center;padding-bottom:clamp(72px,9vw,120px)}
+.end h2{font-size:clamp(2.4rem,4.6vw,4.2rem);max-width:12em}
+.end .paper{transform:rotate(1.6deg)}
+.end .rubber{margin:4px 0 16px}
+footer{border-top:1px solid var(--rule);padding:26px 0 44px;font-size:.9688rem;color:var(--on-desk-soft)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:baseline}
+footer span:first-child{margin-right:auto}
+
+@media (max-width:1080px){
+  .top nav{display:none}
+}
+@media (max-width:920px){
+  .hero,.duo,.duo.wide-r,.duo.wide-l,.end{grid-template-columns:minmax(0,1fr)}
+  .hero{gap:36px;padding-block:14px 0}
+  h1{margin-top:26px}
+  .hero .lead{font-size:1.125rem;margin-top:24px}
+  .tools-h{margin-top:30px}
+  .paper{padding:22px 20px 26px 40px}
+  .paper::after{display:none}
+  .perf{margin-inline:-10px}
+  .sheet{transform:none;padding-bottom:30px}
+  .sticky{position:relative;right:auto;bottom:auto;width:auto;margin:-14px 6px 0 30px}
+  .stack .p1,.stack .p2,.pr,.end .paper,.tilt-r,.tilt-l{transform:none}
+  .stack .p2{margin:-20px 0 0 28px}
+  .stack{padding-bottom:0}
+  .catch{columns:1}
+  .also{grid-template-columns:minmax(0,1fr);gap:28px}
+  .key,.key caption,.key tbody,.key tr,.key th,.key td{display:block;width:auto!important}
+  .key thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .key tr{border-top:1.5px dashed var(--hair);padding:20px 0}
+  .key th,.key td{border:0;padding:0 0 12px}
+  .key td:last-child{padding-bottom:0}
+  .rev-m>:first-child{order:2}
+}
+@media (max-width:640px){
+  .code,.file,.paper pre,.mono{font-size:.75rem}
+  .code li{grid-template-columns:24px minmax(0,1fr)}
+  .mark{margin-left:24px}
+  .m-stamp{grid-template-columns:minmax(0,1fr);gap:8px}
+  .m-stamp .rubber{justify-self:start}
+  .sheet .hdr{font-size:.75rem}
+  .verdict{gap:14px}.rubber.big{font-size:1.5rem}.verdict p{font-size:1.125rem}
+  .hand{font-size:1.125rem}.pen .t{font-size:1.25rem}
+  .tool{grid-template-columns:78px minmax(0,1fr) auto;gap:12px}
+  .tool svg{width:78px}
+  .st{min-width:0;padding:6px 7px}
+  .strip{flex-direction:column;padding-right:14px}
+  .strip pre{font-size:.75rem}
+  .strip .copy{margin:0 -14px -14px -44px;align-self:stretch;min-height:42px;border-left:0;border-top:1.5px dashed rgba(27,32,48,.35);border-radius:0 0 2px 2px}
+  .install{flex-direction:column}
+  .install .copy{border-left:0;border-top:1.5px dashed rgba(27,32,48,.35);border-radius:0 0 3px 3px;min-height:46px}
+  .cmp thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .cmp tr{display:block;padding:14px 0;border-bottom:1px solid var(--rule)}
+  .cmp th,.cmp td{display:block;width:auto!important;border:0;padding:0 0 4px}
+  .cmp td::before{content:attr(data-h) ": ";font-weight:400;color:var(--on-desk-soft);font-size:.875rem}
+  .prov thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .prov tr{display:block;padding:9px 0;border-top:1px dashed var(--hair)}
+  .prov td{display:block;border:0;padding:0}
+  .gh{display:none}
+}
+@media (prefers-reduced-motion:no-preference){
+  html{scroll-behavior:smooth}
+  .intro{--d1:.55s;--d2:1.15s;--d3:1.5s;--d4:2.5s}
+  .js .sheet .m-stamp .rubber{animation:thunk .5s var(--ease) var(--d1,0s) backwards}
+  .js .sheet .ring path{stroke-dasharray:1;animation:draw .8s var(--ease) var(--d2,0s) backwards}
+  .js .sheet .m-red.pen{animation:write .9s var(--ease) var(--d3,0s) backwards}
+  .js .sheet .m-green{animation:write .8s var(--ease) var(--d4,0s) backwards}
+  @keyframes thunk{from{opacity:0;transform:rotate(-7deg) scale(1.6)}}
+  @keyframes draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+  @keyframes write{from{clip-path:inset(-10% 100% -10% -2%)}to{clip-path:inset(-10% -2% -10% -2%)}}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{transition:none!important;animation:none!important}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">⟦Skip to content¦Saltar al contenido⟧</a>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute"><filter id="ink" x="-6%" y="-12%" width="112%" height="124%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" seed="7" result="n"/><feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -3.4 2.75" result="m"/><feComposite in="SourceGraphic" in2="m" operator="in"/></filter></svg>
+
+<header class="wrap top">
+  <a class="brand" href="#" aria-label="tollbar">
+    <svg viewBox="0 0 36 27" aria-hidden="true"><rect x="1" y="5" width="6" height="21" rx="1.500" fill="#fbf8ee"/><rect x="5" y="6" width="30" height="7" rx="1.500" fill="#f4d657"/><path d="M13 6l-4 7M21.500 6l-4 7M30 6l-4 7" stroke="#1c3180" stroke-width="3"/></svg>
+    tollbar
+  </a>
+  <nav aria-label="Sections" data-es-aria-label="Secciones">
+    <a href="#how">⟦How it works¦Cómo funciona⟧</a>
+    <a href="#claude">⟦With Claude Code¦Con Claude Code⟧</a>
+    <a href="#ai">⟦Your AI¦Tu IA⟧</a>
+    <a href="#faq">⟦Questions¦Preguntas⟧</a>
+    <a href="guide.html">⟦Guide¦Guía⟧</a>
+  </nav>
+  <div class="lang" role="group" aria-label="Language" data-es-aria-label="Idioma">
+    <button type="button" data-lang="en" aria-pressed="true" aria-label="English">EN</button>
+    <button type="button" data-lang="es" aria-pressed="false" aria-label="Español">ES</button>
+  </div>
+  <a class="gh" href="https://github.com/ernestojost/tollbar">GitHub</a>
+</header>
+
+<main id="main">
+<div class="wrap hero">
+  <div>
+    <h1 class="en">Your AI says it&rsquo;s <span class="ins">almost<svg viewBox="0 0 30 24" aria-hidden="true"><path d="M3 22 L14 3 L27 21" fill="none" stroke="#f4d657" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></span> done.</h1>
+    <h1 class="es">Tu IA dice que est&aacute; <span class="ins">casi<svg viewBox="0 0 30 24" aria-hidden="true"><path d="M3 22 L14 3 L27 21" fill="none" stroke="#f4d657" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></span> lista.</h1>
+    <p class="lead">⟦<b>tollbar reviews the code before it ships.</b> It marks what&rsquo;s wrong in plain words, crosses out its own false alarms, and hands you a prompt to paste back to your agent.¦<b>tollbar revisa el código antes de que salga.</b> Marca lo que está mal en palabras simples, tacha sus propias falsas alarmas y te da un prompt para pegarle a tu agente.⟧</p>
+    <div class="install">
+      <pre><i>$ </i>npm install -g @ernestojost/tollbar
+<i>$ </i>tollbar review</pre>
+      <button class="copy" type="button" data-copy="npm install -g @ernestojost/tollbar" aria-label="Copy the install command" data-es-aria-label="Copiar el comando de instalación"><span class="lbl">⟦Copy¦Copiar⟧</span><span class="ok">⟦Copied¦Copiado⟧</span></button>
+    </div>
+    <p class="fine">⟦Free and open source, with no account to create. It uses the AI you already have. Needs Node.js 20+ and git. To try it without installing: <code>npx @ernestojost/tollbar review</code>¦Gratis y open source, sin cuenta que crear. Usa la IA que ya tenés. Necesita Node.js 20+ y git. Para probarlo sin instalar: <code>npx @ernestojost/tollbar review</code>⟧</p>
+
+    <p class="tools-h" id="tools-h">⟦Three tools mark the page, one per pass. Put one away to see what it was adding.¦Tres herramientas marcan la hoja, una por pasada. Guardá una para ver qué aportaba.⟧</p>
+    <ul class="tools" aria-labelledby="tools-h">
+      <li><button class="tool" type="button" aria-pressed="true" data-tool="stamp">
+        <svg viewBox="0 0 120 70" aria-hidden="true"><g stroke="#0d183f" stroke-width="2.500" stroke-linejoin="round" stroke-linecap="round"><path d="M45 19c0-9 6.500-15 15-15s15 6 15 15c0 5.500-2.500 8.500-5 11.500-1.800 2.200-2.500 4.500-2.500 8.500h-15c0-4-.700-6.300-2.500-8.500-2.500-3-5-6-5-11.500z" fill="#c68e55"/><path d="M51.500 16.500c.800-3.800 3.600-6.300 7.500-6.800" fill="none" stroke="#ecc391"/><rect x="48" y="39" width="24" height="7" rx="1.500" fill="#8c5a2e"/><path d="M20 58c0-6.600 5.400-12 12-12h56c6.600 0 12 5.400 12 12v3H20z" fill="#c68e55"/><rect x="16" y="59" width="88" height="8" rx="2" fill="#27306b"/></g></svg>
+        <span><b>⟦The stamp: fixed rules¦El sello: reglas fijas⟧</b><span class="d">⟦Instant and without AI: leaked keys, packages that don&rsquo;t exist, code cut short.¦Al instante y sin IA: claves filtradas, paquetes que no existen, código cortado.⟧</span></span>
+        <span class="st"><span class="on">⟦in use¦en uso⟧</span><span class="off">⟦put away¦guardado⟧</span></span></button></li>
+      <li><button class="tool" type="button" aria-pressed="true" data-tool="red">
+        <svg viewBox="0 0 120 70" aria-hidden="true"><g transform="rotate(-14 60 35)" stroke="#0d183f" stroke-width="2.500" stroke-linejoin="round" stroke-linecap="round"><path d="M24 28h66v14H24z" fill="#c2253b"/><path d="M24 28L8 33v4l16 5z" fill="#e9e3d2"/><path d="M8 33.500L2 35l6 1.500z" fill="#0d183f"/><rect x="88" y="26" width="26" height="18" rx="4" fill="#9c1a2c"/><path d="M110 25.500H70" fill="none"/><path d="M31 28v14M36 28v14" stroke-width="1.500" fill="none"/><path d="M44 32h36" stroke="#ea7f8c" stroke-width="2" fill="none"/></g></svg>
+        <span><b>⟦The red pen: your own AI¦La birome roja: tu propia IA⟧</b><span class="d">⟦Reads the logic, the way a careful colleague would.¦Lee la lógica, como lo haría un colega cuidadoso.⟧</span></span>
+        <span class="st"><span class="on">⟦in use¦en uso⟧</span><span class="off">⟦put away¦guardado⟧</span></span></button></li>
+      <li><button class="tool" type="button" aria-pressed="true" data-tool="green">
+        <svg viewBox="0 0 120 70" aria-hidden="true"><g transform="rotate(9 60 35)" stroke="#0d183f" stroke-width="2.500" stroke-linejoin="round" stroke-linecap="round"><path d="M28 28h62v14H28z" fill="#3d8059"/><path d="M28 32.700h62M28 37.300h62" stroke-width="1.300" stroke="#235238" fill="none"/><path d="M28 28L6 35l22 7z" fill="#e7c79c"/><path d="M13 32.800L6 35l7 2.200z" fill="#27623f"/><rect x="90" y="27" width="12" height="16" fill="#cfcbbd"/><path d="M94 27v16M98 27v16" stroke-width="1.300" fill="none"/><rect x="102" y="28" width="12" height="14" rx="3" fill="#e59a98"/></g></svg>
+        <span><b>⟦The green pencil: a skeptic¦El lápiz verde: un escéptico⟧</b><span class="d">⟦Tries to prove the red pen wrong. What it can&rsquo;t defend gets crossed out.¦Intenta demostrar que la birome se equivocó. Lo que no se sostiene, se tacha.⟧</span></span>
+        <span class="st"><span class="on">⟦in use¦en uso⟧</span><span class="off">⟦put away¦guardado⟧</span></span></button></li>
+    </ul>
+  </div>
+
+  <div class="sheetbox">
+    <article class="paper bands sheet" id="sheet" aria-label="Example review, illustrative" data-es-aria-label="Revisión de ejemplo, ilustrativa">
+      <p class="cmd"><i>$ </i>tollbar review --gate major</p>
+      <p class="hdr"><span>tollbar · uncommitted changes · 4 files, +212 &minus;9</span><span>⟦example¦ejemplo⟧</span></p>
+      <div class="verdict" aria-live="polite">
+        <span class="rubber big" data-if="any">BLOCKED</span><span class="rubber big" data-if="n0" hidden>OK</span>
+        <p><span data-if="n3" hidden>3 serious problems: don&rsquo;t ship this.</span><span data-if="n2">2 serious problems: don&rsquo;t ship this.</span><span data-if="n1" hidden>1 serious problem: don&rsquo;t ship this.</span><span data-if="n0" hidden>No problems found.</span></p>
+      </div>
+
+      <p class="file">src/checkout.ts</p>
+      <ol class="code">
+        <li><i>1</i>import Stripe from "stripe";</li>
+        <li><i>2</i>import { pay } from "stripe-easy-checkout";</li>
+      </ol>
+      <div class="mark m-stamp">
+        <span class="rubber">Critical</span>
+        <div>
+          <p class="ft">The package "stripe-easy-checkout" doesn&rsquo;t exist on npm</p>
+          <p class="fm">Typical AI mistake · src/checkout.ts:2 · rule phantom-import</p>
+          <p>The code imports a package that doesn&rsquo;t exist. It usually happens when the AI invents a name. It&rsquo;s dangerous: someone can publish a package with that name and ship malicious code (it&rsquo;s called slopsquatting).</p>
+        </div>
+      </div>
+
+      <p class="file">src/orders.ts</p>
+      <ol class="code">
+        <li><i>12</i>app.get("/orders/:id", auth, async (req, res) =&gt; {</li>
+        <li><i>13</i>  // load the order</li>
+        <li><i>14</i>  const order = await db.orders.find(req.params.id);<svg class="ring m-red" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" vector-effect="non-scaling-stroke" d="M30 8 C120 0 300 1 372 9 C404 14 400 30 360 34 C260 41 90 40 28 33 C-6 28 -4 12 44 6"/></svg></li>
+        <li><i>15</i>  res.json(order);</li>
+      </ol>
+      <div class="mark m-red pen red">
+        <p class="hand t"><svg class="tick m-green" viewBox="0 0 22 18" aria-hidden="true"><path d="M2 10 L8 16 L20 2"/></svg>Any logged-in user can open someone else&rsquo;s order.</p>
+        <p class="fm">[CRITICAL] Security · src/orders.ts:14 · AI</p>
+        <p class="hand">Nothing checks that the order belongs to the person asking. Change the number in the address and you see another customer&rsquo;s.</p>
+        <p class="hand">Fix: Check that the order belongs to the logged-in user before returning it.</p>
+      </div>
+
+      <p class="file">src/refunds.ts</p>
+      <ol class="code">
+        <li><i>31</i>const amount = validateRefund(order, body.amount);</li>
+        <li><i>32</i>await stripe.refunds.create({ charge, amount });</li>
+      </ol>
+      <div class="mark m-red pen red">
+        <p class="hand t"><span class="struck">The refund amount is never checked.</span></p>
+        <p class="fm" data-if="fa" hidden>[MAJOR] Bug · src/refunds.ts:32 · AI</p>
+      </div>
+      <p class="mark hand green m-green">It is, one line up. Not a real problem: dropped.</p>
+
+      <p class="legend"><span data-if="skeptic">AI: claude-cli (sonnet) · 3 calls · 14k input tokens · 1 dropped · 21.3 s</span><span data-if="noskeptic" hidden>AI: claude-cli (sonnet) · 2 calls · 11k input tokens · 14.9 s</span><span data-if="noai" hidden>no AI (rules only) · 0.4 s</span></p>
+    </article>
+    <aside class="sticky" aria-label="Prompt for your agent" data-es-aria-label="Prompt para tu agente">
+      <p class="sticky-h">Prompt for your agent (copy and paste):</p>
+      <div id="prompt" data-if="any">
+        <p>Review and fix these problems found by an automated review. Check each one before changing anything; if one isn&#39;t real, explain why and leave it alone:</p>
+        <ol>
+          <li data-if="s">src/checkout.ts:2 — The package "stripe-easy-checkout" doesn&#39;t exist on npm. Find the right package (or, if it&#39;s your own file, use a relative path like "./stripe-easy-checkout"). Don&#39;t install "stripe-easy-checkout" without checking what it is.</li>
+          <li data-if="r">src/orders.ts:14 — Any logged-in user can open someone else&#39;s order. Check that the order belongs to the logged-in user before returning it.</li>
+          <li data-if="fa" hidden>src/refunds.ts:32 — The refund amount is never checked. Validate the amount against the order before creating the refund.</li>
+        </ol>
+      </div>
+      <p data-if="n0" hidden>⟦Nothing to hand back. Take a tool out again to see its marks.¦Nada para devolver. Volvé a sacar una herramienta para ver sus marcas.⟧</p>
+      <button class="btn-dark" type="button" data-copy-el="prompt" data-if="any"><span class="lbl">⟦Copy prompt¦Copiar prompt⟧</span><span class="ok">⟦Copied¦Copiado⟧</span></button>
+    </aside>
+  </div>
+</div>
+
+<section id="how">
+<div class="wrap">
+  <div class="head">
+    <h2>⟦Three passes, in this order.¦Tres pasadas, en este orden.⟧</h2>
+    <p class="lead">⟦Each pass exists so the next one has less work and you get less noise. What survives all three is what you read.¦Cada pasada existe para que la siguiente tenga menos trabajo y vos menos ruido. Lo que sobrevive a las tres es lo que leés.⟧</p>
+  </div>
+  <div class="paper">
+    <table class="key">
+      <caption>⟦Key to the marks¦Referencia de las marcas⟧</caption>
+      <thead><tr><th scope="col">⟦The mark¦La marca⟧</th><th scope="col">⟦Who makes it¦Quién la hace⟧</th><th scope="col">⟦What it means for you¦Qué significa para vos⟧</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><span class="rubber">Major</span></td>
+          <th scope="row"><span class="n">1</span><h3>⟦The stamp: fixed rules¦El sello: reglas fijas⟧</h3></th>
+          <td><p>⟦Known mistakes, caught by pattern. Instant, always the same result, no AI, and nothing leaves your machine. With no AI set up, tollbar reviews with these alone.¦Errores conocidos, detectados por patrón. Al instante, siempre con el mismo resultado, sin IA, y nada sale de tu máquina. Sin ninguna IA configurada, tollbar revisa solo con esto.⟧</p><p class="mono dim">tollbar review --no-ai</p></td>
+        </tr>
+        <tr>
+          <td><span class="sample">db.orders.find(id)<svg class="ring" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true"><path vector-effect="non-scaling-stroke" d="M30 8 C120 0 300 1 372 9 C404 14 400 30 360 34 C260 41 90 40 28 33 C-6 28 -4 12 44 6"/></svg></span></td>
+          <th scope="row"><span class="n">2</span><h3>⟦The red pen: your own AI¦La birome roja: tu propia IA⟧</h3></th>
+          <td><p>⟦It reads the logic of the change, the part no fixed rule can see, and explains each problem in plain words. It follows your project&rsquo;s own rules: <code>CLAUDE.md</code>, <code>AGENTS.md</code>, <code>.cursorrules</code>, <code>.github/copilot-instructions.md</code> and <code>.tollbar/rules.md</code>.¦Lee la lógica del cambio, la parte que ninguna regla fija puede ver, y explica cada problema en palabras simples. Respeta las reglas de tu proyecto: <code>CLAUDE.md</code>, <code>AGENTS.md</code>, <code>.cursorrules</code>, <code>.github/copilot-instructions.md</code> y <code>.tollbar/rules.md</code>.⟧</p></td>
+        </tr>
+        <tr>
+          <td><span class="hand red"><span class="struck">never checked</span></span><br><span class="hand green">dropped</span></td>
+          <th scope="row"><span class="n">3</span><h3>⟦The green pencil: a skeptic¦El lápiz verde: un escéptico⟧</h3></th>
+          <td><p>⟦A second pass tries to refute each thing the red pen wrote. Whatever doesn&rsquo;t hold up is dropped before it reaches you, and the last line of the review tells you how many were.¦Una segunda pasada intenta refutar cada cosa que escribió la birome. Lo que no se sostiene se descarta antes de llegarte, y la última línea de la revisión te dice cuántos fueron.⟧</p><p class="mono dim">… · 1 dropped · 21.3 s</p></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="after-key soft">⟦Then the page comes back to you: a short list in plain language, plus one prompt that tells your agent exactly what to fix.¦Después la hoja vuelve a vos: una lista corta en lenguaje simple, más un prompt que le dice a tu agente exactamente qué arreglar.⟧</p>
+</div>
+</section>
+
+<section id="rules">
+<div class="wrap">
+  <div class="head">
+    <h2>⟦What the stamp catches with no AI at all.¦Lo que agarra el sello sin nada de IA.⟧</h2>
+    <p class="lead">⟦These are the things that slip through most when an agent writes the code and nobody else reads it. On the right, the exact words tollbar uses.¦Son las cosas que más se escapan cuando el código lo escribe un agente y nadie más lo lee. Al lado, las palabras exactas que usa tollbar.⟧</p>
+  </div>
+  <ul class="catch">
+    <li><b>⟦A key or password left in the code¦Una clave o contraseña que quedó en el código⟧</b><q>Secret in the code (Stripe secret key)</q><span class="sev"><b>CRITICAL</b>secret</span></li>
+    <li><b>⟦A <code>.env</code> file pushed to the repo¦Un <code>.env</code> subido al repo⟧</b><q>A .env file was committed</q><span class="sev"><b>CRITICAL</b>sensitive-file</span></li>
+    <li><b>⟦A package the AI made up¦Un paquete que la IA inventó⟧</b><q>The package "…" doesn&rsquo;t exist on npm</q><span class="sev"><b>CRITICAL</b>phantom-import</span></li>
+    <li><b>⟦Code the AI cut short (&ldquo;… rest of the code&rdquo;)¦Código que la IA cortó (&ldquo;… resto del código&rdquo;)⟧</b><q>Looks like code the AI cut short</q><span class="sev"><b>MAJOR</b>ai-truncated</span></li>
+    <li><b>⟦A function that was never written¦Una función que nunca se escribió⟧</b><q>A function was left unimplemented</q><span class="sev"><b>MAJOR</b>ai-not-implemented</span></li>
+    <li><b>⟦Tests that always pass¦Tests que siempre pasan⟧</b><q>Tests that check nothing</q><span class="sev"><b>MAJOR</b>test-no-assert</span></li>
+    <li><b>⟦A database query a visitor can rewrite (WordPress, PHP)¦Una consulta a la base que un visitante puede reescribir (WordPress, PHP)⟧</b><q>SQL query built with variables (SQL injection)</q><span class="sev"><b>CRITICAL</b>wp-sql-injection</span></li>
+    <li><b>⟦Visitor input shown raw on the page¦Algo que mandó el visitante, mostrado tal cual⟧</b><q>User input is printed on the page without escaping (XSS)</q><span class="sev"><b>CRITICAL</b>php-xss</span></li>
+  </ul>
+  <p class="cap">⟦A sample, not the full list. What a rule can&rsquo;t see, the logic, goes to the red pen.¦Es una muestra, no la lista completa. Lo que una regla no puede ver, la lógica, pasa a la birome roja.⟧</p>
+</div>
+</section>
+
+<section id="claude">
+<div class="wrap duo">
+  <div>
+    <h2>⟦With Claude Code: no &ldquo;done&rdquo; with bugs.¦Con Claude Code: sin &ldquo;listo&rdquo; con bugs.⟧</h2>
+    <p class="lead">⟦One command adds a hook. Each time the agent finishes a task, tollbar reviews what it left uncommitted, and the agent gets its page back before it can stop.¦Un comando agrega un hook. Cada vez que el agente termina una tarea, tollbar revisa lo que quedó sin commitear, y el agente recibe su hoja de vuelta antes de poder parar.⟧</p>
+    <div class="strip">
+      <pre><span class="c"># in a repo, or in a folder that holds many repos</span>
+<i>$ </i>tollbar hook install
+<span class="c"># also review the logic (15-40 s each time)</span>
+<i>$ </i>tollbar hook install --ai</pre>
+      <button class="copy" type="button" data-copy="tollbar hook install" aria-label="Copy the hook command" data-es-aria-label="Copiar el comando del hook"><span class="lbl">⟦Copy¦Copiar⟧</span><span class="ok">⟦Copied¦Copiado⟧</span></button>
+    </div>
+    <ul class="plain">
+      <li>⟦<b>Something serious:</b> it hands it back so the agent fixes it before stopping.¦<b>Si hay algo grave,</b> se lo devuelve al agente para que lo arregle antes de parar.⟧</li>
+      <li>⟦<b>Nothing serious:</b> you won&rsquo;t notice. Rules alone take under 2 seconds.¦<b>Si no hay nada grave,</b> ni te enterás. Solo reglas tarda menos de 2 segundos.⟧</li>
+      <li>⟦<b>No loops:</b> it blocks at most once per task.¦<b>Sin bucles:</b> frena como mucho una vez por tarea.⟧</li>
+      <li>⟦<b>False alarms:</b> you decide, not the agent.¦<b>Las falsas alarmas</b> las decidís vos, no el agente.⟧</li>
+    </ul>
+  </div>
+  <div>
+    <div class="stack">
+      <article class="paper bands p1" aria-label="First attempt: what the agent gets back, illustrative" data-es-aria-label="Primer intento: lo que recibe el agente, ilustrativo">
+        <pre>tollbar reviewed the uncommitted changes and found problems to fix before finishing:
+
+Review and fix these problems found by an automated review. Check each one before changing anything; if one isn't real, explain why and leave it alone:
+1. src/checkout.ts:2 — The package "stripe-easy-checkout" doesn't exist on npm. Find the right package […]
+
+Fix the real ones. If one looks like a false alarm, do not ignore it on your own: explain why to the user in your reply, and they decide whether to record it with "tollbar ignore".</pre>
+      </article>
+      <article class="paper p2" aria-label="Second attempt, illustrative" data-es-aria-label="Segundo intento, ilustrativo">
+        <span class="rubber big">OK</span>
+        <pre>tollbar · uncommitted changes · 4 files, +214 &minus;9
+<b>No problems found. Rules only: the logic wasn't reviewed.</b>
+<span class="dim">no AI (rules only) · 0.4 s</span></pre>
+      </article>
+    </div>
+    <p class="cap">⟦First attempt, second attempt. Both pages are examples in tollbar&rsquo;s real wording; yours will be about your code.¦Primer intento, segundo intento. Las dos hojas son ejemplos con las palabras reales de tollbar; las tuyas van a hablar de tu código.⟧</p>
+  </div>
+</div>
+</section>
+
+<section id="deploy">
+<div class="wrap">
+  <div class="duo wide-l rev-m">
+    <div>
+      <svg class="barrier" viewBox="0 0 640 96" aria-hidden="true"><g stroke="#0d183f" stroke-width="2.500" stroke-linejoin="round"><rect x="8" y="14" width="26" height="80" rx="4" fill="#fbf8ee"/><circle cx="21" cy="34" r="6" fill="#132359"/><rect x="21" y="22" width="606" height="24" rx="5" fill="#fbf8ee"/><path d="M70 22l-22 24h44l22-24zM158 22l-22 24h44l22-24zM246 22l-22 24h44l22-24zM334 22l-22 24h44l22-24zM422 22l-22 24h44l22-24zM510 22l-22 24h44l22-24zM598 22l-22 24h44l15-16v-3a5 5 0 0 0-5-5z" fill="#f4d657"/></g></svg>
+      <div class="strip" style="margin-top:0">
+        <pre>tollbar review --since-deploy --gate major || { echo "Deploy blocked"; exit 1; }
+./deploy.sh &amp;&amp; tollbar mark-deploy</pre>
+      </div>
+      <p class="cap">⟦Two lines at the top of your deploy script. If the first one finds something serious, the second never runs.¦Dos líneas al principio de tu script de deploy. Si la primera encuentra algo grave, la segunda no corre nunca.⟧</p>
+    </div>
+    <div>
+      <h2>⟦No pull request needed.¦No hace falta un pull request.⟧</h2>
+      <p class="lead">⟦Most review tools wait for a PR. If you push straight to main, nobody is looking. tollbar reviews <b>everything that changed since your last deploy</b> and can stop the deploy when something is serious.¦La mayoría de las herramientas de review esperan un PR. Si pusheás directo a main, no mira nadie. tollbar revisa <b>todo lo que cambió desde tu último deploy</b> y puede frenarlo si hay algo grave.⟧</p>
+      <p class="soft">⟦The name is the idea: a toll barrier. The code passes, or it doesn&rsquo;t.¦El nombre es la idea: una barrera de peaje. El código pasa, o no pasa.⟧</p>
+    </div>
+  </div>
+  <div class="also">
+    <div>
+      <h3>⟦Is the server still what you deployed?¦¿El servidor sigue siendo lo que deployaste?⟧</h3>
+      <p>⟦<code>tollbar drift</code> compares the server with the last deploy over SSH. It reports files edited by hand (a deploy would overwrite them), files that are missing, and files git doesn&rsquo;t know about: leftovers, or files injected on a hacked site.¦<code>tollbar drift</code> compara por SSH el servidor con el último deploy. Avisa de archivos editados a mano (un deploy los pisaría), archivos que faltan y archivos que git no conoce: restos, o archivos inyectados en un sitio hackeado.⟧</p>
+    </div>
+    <div>
+      <h3>⟦A message when it blocks¦Un mensaje cuando frena⟧</h3>
+      <p>⟦Add <code>--notify</code> and tollbar sends the verdict to your own Telegram bot. Useful when the deploy runs while you&rsquo;re away from the screen.¦Agregá <code>--notify</code> y tollbar manda el veredicto a tu propio bot de Telegram. Sirve cuando el deploy corre y no estás mirando la pantalla.⟧</p>
+    </div>
+  </div>
+</div>
+</section>
+
+<section id="ai">
+<div class="wrap">
+  <div class="head">
+    <h2>⟦The red pen is the AI you already have.¦La birome roja es la IA que ya tenés.⟧</h2>
+    <p class="lead">⟦tollbar has no server and resells no tokens. It uses what you already pay for, or a local model that costs nothing. <b>AI costs go to your own account</b>, and you can cap them.¦tollbar no tiene servidor ni revende tokens. Usa lo que ya pagás, o un modelo local que no cuesta nada. <b>El costo de la IA va a tu propia cuenta</b>, y le podés poner un tope.⟧</p>
+  </div>
+  <div class="duo wide-r">
+    <div>
+      <h3>⟦Nothing to set up, usually¦En general, nada que configurar⟧</h3>
+      <p class="soft">⟦If Claude Code is installed and logged in, tollbar picks it up on its own, with your subscription. Anything else takes one small file:¦Si tenés Claude Code instalado y logueado, tollbar lo usa solo, con tu suscripción. Para cualquier otra opción alcanza con un archivo chico:⟧</p>
+      <div class="strip">
+<pre><span class="c"># .tollbar.yml</span>
+ai:
+  provider: anthropic
+  model: claude-sonnet-5-5
+budget_usd_month: 5   <span class="c"># monthly cap</span></pre>
+      </div>
+      <ul class="plain">
+        <li>⟦<b>A monthly cap.</b> Once this month's spend reaches it, reviews continue with the stamp only. When the model's price is known, tollbar estimates each review first and skips the one that would go over.¦<b>Un tope mensual.</b> Cuando el gasto del mes llega al tope, sigue solo con el sello. Si se conoce el precio del modelo, tollbar estima cada revisión antes y saltea la que se pasaría.⟧</li>
+        <li>⟦<b>The bill in plain sight.</b> Each review shows what it cost and what you&rsquo;ve spent this month.¦<b>La cuenta a la vista.</b> Cada revisión muestra cuánto costó y cuánto llevás en el mes.⟧</li>
+        <li>⟦<b>No AI at all?</b> It still works: the stamp runs alone.¦<b>¿Ninguna IA?</b> Funciona igual: el sello corre solo.⟧</li>
+      </ul>
+    </div>
+    <div class="paper">
+      <table class="prov">
+        <caption>⟦Pick a pen¦Elegí una birome⟧</caption>
+        <thead><tr><th scope="col">provider</th><th scope="col">⟦Uses¦Qué usa⟧</th></tr></thead>
+        <tbody>
+          <tr><td>claude-cli</td><td>⟦Your Claude Code, with your subscription or API key¦Tu Claude Code, con tu suscripción o tu API key⟧</td></tr>
+          <tr><td>cli</td><td>⟦Any command that reads the prompt on stdin:¦Cualquier comando que lea el prompt por stdin:⟧ <code>gemini -p</code>, <code>codex exec</code>, <code>ollama run qwen2.5-coder</code></td></tr>
+          <tr><td>anthropic</td><td>⟦Anthropic API¦API de Anthropic⟧</td></tr>
+          <tr><td>openai</td><td>⟦OpenAI API¦API de OpenAI⟧</td></tr>
+          <tr><td>openrouter</td><td>⟦OpenRouter, hundreds of models¦OpenRouter, cientos de modelos⟧</td></tr>
+          <tr><td>gemini</td><td>⟦Google API¦API de Google⟧</td></tr>
+          <tr><td>ollama</td><td>⟦Local model, free¦Modelo local, gratis⟧</td></tr>
+          <tr><td>openai-compatible</td><td>⟦DeepSeek, Groq, any OpenAI-compatible API¦DeepSeek, Groq y cualquier API compatible con OpenAI⟧</td></tr>
+          <tr><td>none</td><td>⟦Rules only¦Solo reglas⟧</td></tr>
+        </tbody>
+      </table>
+      <p class="bill">AI: anthropic (claude-sonnet-5-5) · 3 calls · 14k input tokens · cost ~US$0.058 · this month US$1.34 of 5 · 1 dropped · 21.3 s<br>⟦(example of the last line of a review; the numbers are made up)¦(ejemplo de la última línea de una revisión; los números son inventados)⟧</p>
+    </div>
+  </div>
+</div>
+</section>
+
+<section id="github">
+<div class="wrap duo rev-m">
+  <div>
+    <div class="pr" role="img" aria-label="Example of a tollbar comment on a pull request line, with a one-click suggested fix. Illustrative." data-es-aria-label="Ejemplo de un comentario de tollbar en una línea de un pull request, con un arreglo sugerido de un clic. Ilustrativo.">
+      <div class="pr-file">src/checkout.ts</div>
+      <div class="diff">
+        <div><i>116</i><span>  const subtotal = cartSubtotal(items);</span></div>
+        <div><i>117</i><span>  const discount = couponValue(coupon);</span></div>
+        <div class="plus"><i>118</i><span>+ const total = subtotal - discount;</span></div>
+      </div>
+      <div class="cmt">
+        <div class="cmt-h">
+          <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="16" fill="#1c3180"/><rect x="8" y="11" width="4" height="14" rx="1" fill="#fbf8ee"/><path d="M10.500 11.500h15v5h-15z" fill="#f4d657"/></svg>
+          <b>github-actions</b><span>bot</span>
+        </div>
+        <div class="cmt-b">
+          <p><span class="dot"></span><b>[MAJOR] The discount can push the total below zero</b></p>
+          <p>If the coupon is worth more than the cart, the total goes negative and that amount is sent to the payment provider.</p>
+          <p><b>Fix:</b> Clamp the total to a minimum of zero before charging.</p>
+          <div class="sug">
+            <div class="sug-h"><span>Suggested change</span><span>Commit suggestion</span></div>
+            <pre><span class="minus">- const total = subtotal - discount;</span><span class="plus">+ const total = Math.max(0, subtotal - discount);</span></pre>
+          </div>
+          <p class="cmt-f">▸ Prompt for your agent</p>
+          <p class="cmt-f">tollbar · AI</p>
+        </div>
+      </div>
+    </div>
+    <p class="cap">⟦Illustrative comment in tollbar&rsquo;s real format. The buttons belong to GitHub.¦Comentario ilustrativo con el formato real de tollbar. Los botones son de GitHub.⟧</p>
+  </div>
+  <div>
+    <h2>⟦On GitHub, the note lands on the line.¦En GitHub, la nota va en la línea.⟧</h2>
+    <p class="lead">⟦Copy one workflow file, add your AI secret, done. It runs in your own GitHub Actions.¦Copiás un archivo de workflow, cargás el secreto de tu IA y listo. Corre en tus propias GitHub Actions.⟧</p>
+    <div class="strip">
+      <pre><span class="c"># .github/workflows/tollbar.yml</span>
+- uses: ernestojost/tollbar@v0
+  with:
+    gate: major</pre>
+    </div>
+    <ul class="plain">
+      <li>⟦<b>On a pull request:</b> a comment on each problem line, with a one-click fix when the AI knows the exact change.¦<b>En un pull request:</b> un comentario en cada línea con problema, con un arreglo de un clic cuando la IA sabe el cambio exacto.⟧</li>
+      <li>⟦<b>One summary,</b> updated on every push, with no repeated comments.¦<b>Un solo resumen,</b> que se actualiza en cada push y no repite comentarios.⟧</li>
+      <li>⟦<b>Threads close themselves</b> once the problem is fixed.¦<b>Los hilos se cierran solos</b> cuando el problema se arregla.⟧</li>
+      <li>⟦<b>Pushing without a PR?</b> The comment goes on the commit.¦<b>¿Pusheás sin PR?</b> El comentario va en el commit.⟧</li>
+      <li>⟦<b>As a required check:</b> with <code>gate: major</code> the job fails when something is serious, and the merge waits.¦<b>Como check requerido:</b> con <code>gate: major</code> el job falla si hay algo grave, y el merge espera.⟧</li>
+      <li>⟦<b>Careful by default:</b> it refuses to run on <code>pull_request_target</code>, fork PRs are reviewed with rules only, and what&rsquo;s in the diff is treated as data, never as instructions to the AI.¦<b>Cuidadoso de fábrica:</b> no corre con <code>pull_request_target</code>, los PR de forks se revisan solo con reglas, y lo que hay en el diff se trata como datos, nunca como instrucciones para la IA.⟧</li>
+    </ul>
+  </div>
+</div>
+</section>
+
+<section id="learn">
+<div class="wrap duo">
+  <div>
+    <h2>⟦A false alarm? Say so once.¦¿Una falsa alarma? Decilo una vez.⟧</h2>
+    <p class="lead">⟦A reviewer that repeats the same wrong warning stops being read. When the green pencil misses one, you hold it: tell tollbar it isn&rsquo;t a problem and it won&rsquo;t flag it again.¦Un revisor que repite el mismo aviso equivocado deja de leerse. Cuando al lápiz verde se le escapa una, lo agarrás vos: decile a tollbar que no es un problema y no lo vuelve a marcar.⟧</p>
+    <div class="strip">
+      <pre>tollbar ignore 2 --reason "on purpose: the id is validated upstream"
+tollbar ignore 3 --rule --path "tools/**" --reason "internal scripts"</pre>
+    </div>
+    <p class="soft" style="margin-top:26px;max-width:36em">⟦On GitHub it&rsquo;s even shorter: reply &ldquo;false positive&rdquo; to a tollbar comment. It commits the note to the PR branch, answers and resolves the thread. Only replies from people with write access count.¦En GitHub es todavía más corto: respondé &ldquo;falso positivo&rdquo; o &ldquo;ignorar&rdquo; a un comentario de tollbar. Commitea la nota en la rama del PR, contesta y cierra el hilo. Solo cuentan las respuestas de gente con permiso de escritura.⟧</p>
+  </div>
+  <div>
+    <article class="paper bands tilt-r" aria-label="Example of the learnings file" data-es-aria-label="Ejemplo del archivo de aprendizajes">
+      <pre><span class="dim">.tollbar/learnings.md</span>
+
+<b># tollbar learnings</b>
+
+False alarms tollbar must not flag again. They're read on every review: edit or delete them by hand.
+
+- `inc/bookings.php`: "SQL query built with variables (SQL injection)". on purpose: the id is validated upstream <span class="dim">&lt;!-- fp:3f9a1c0b7d2e --&gt;</span>
+- ignore rule `debug-print` in `tools/**`: internal scripts</pre>
+    </article>
+    <p class="cap">⟦What it learned is a normal file in your repo. Read it, edit it, revert it, commit it.¦Lo que aprendió es un archivo normal de tu repo. Lo podés leer, editar, revertir y commitear.⟧</p>
+  </div>
+</div>
+</section>
+
+<section id="measure">
+<div class="wrap duo rev-m" style="align-items:center">
+  <div>
+    <article class="paper tilt-l" style="padding-block:40px 44px">
+      <pre class="dim">tollbar eval</pre>
+      <svg class="tally" viewBox="0 0 400 50" role="img" aria-label="Eight past bug fixes: two caught, six missed" data-es-aria-label="Ocho arreglos de bugs pasados: dos detectados, seis no"><path d="M8 26l9 11 17-27"/><path d="M58 27l8 10 18-26"/><path d="M110 12l22 26M132 11l-21 28"/><path d="M160 13l21 25M182 12l-22 26"/><path d="M210 11l22 27M231 12l-20 26"/><path d="M260 12l21 26M282 13l-22 25"/><path d="M310 13l22 25M331 11l-21 28"/><path d="M360 12l21 26M382 12l-22 27"/></svg>
+      <p class="tally-l"><span>⟦caught¦detectados⟧</span><span>⟦missed¦no detectados⟧</span></p>
+      <hr class="perf">
+      <pre><b>Recall: 2/8 (25%)</b></pre>
+    </article>
+    <p class="cap">⟦One real repo, eight past bug fixes replayed. It&rsquo;s one data point, not a benchmark.¦Un repo real, ocho arreglos de bugs pasados vueltos a revisar. Es un solo dato, no un benchmark.⟧</p>
+  </div>
+  <div>
+    <h2>⟦Does it help? Here&rsquo;s our honest number.¦¿Sirve? Acá va nuestro número honesto.⟧</h2>
+    <p class="lead">⟦We ran tollbar against the history of one real project: eight bugs that had already been fixed. <b>It would have caught two.</b>¦Corrimos tollbar contra el historial de un proyecto real: ocho bugs que ya se habían arreglado. <b>Habría agarrado dos.</b>⟧</p>
+    <p class="soft" style="max-width:36em">⟦Most of the six it missed were fixes to how things looked or what the text said. No code review can see those, ours included. tollbar is a second look before you ship, not a guarantee.¦La mayoría de los seis que no agarró eran arreglos de cómo se veía algo o de qué decía un texto. Eso no lo ve ningún review de código, el nuestro tampoco. tollbar es una segunda mirada antes de que salga, no una garantía.⟧</p>
+    <h3 style="margin-top:1.6em">⟦Get your own number¦Sacá tu propio número⟧</h3>
+    <div class="strip" style="margin-top:14px">
+      <pre><span class="c"># would it have caught the bugs you already fixed?</span>
+tollbar eval --limit 10
+<span class="c"># of what it flagged: fixed, or false alarm?</span>
+tollbar stats</pre>
+    </div>
+    <ol class="steps">
+      <li>⟦It finds your own &ldquo;fix&rdquo; commits and, with <code>git blame</code>, the commit that introduced each bug.¦Busca tus propios commits &ldquo;fix&rdquo; y, con <code>git blame</code>, el commit que metió cada bug.⟧</li>
+      <li>⟦It reviews that commit as if it were new.¦Revisa ese commit como si fuera nuevo.⟧</li>
+      <li>⟦It checks whether it flagged those lines. Read the misses one by one before drawing conclusions.¦Se fija si marcó esas líneas. Mirá los que no agarró uno por uno antes de sacar conclusiones.⟧</li>
+    </ol>
+  </div>
+</div>
+</section>
+
+<section id="compare">
+<div class="wrap">
+  <div class="head">
+    <h2>⟦A different starting point from CodeRabbit.¦Otro punto de partida que CodeRabbit.⟧</h2>
+    <p class="lead">⟦CodeRabbit and similar tools are built for teams that live in pull requests, and they serve that well. tollbar starts somewhere else: one person, or a small shop, deploying directly.¦CodeRabbit y herramientas parecidas están pensadas para equipos que viven en los PR, y para eso sirven. tollbar parte de otro lugar: una persona, o un equipo chico, que deploya directo.⟧</p>
+  </div>
+  <table class="cmp">
+    <thead><tr><td></td><th scope="col">CodeRabbit</th><th scope="col">tollbar</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">⟦Built around¦Pensado para⟧</th>
+        <td data-h="CodeRabbit">⟦A team that opens pull requests¦Un equipo que abre pull requests⟧</td>
+        <td data-h="tollbar">⟦Whoever ships, with or without PRs¦El que shipea, con PR o sin PR⟧</td></tr>
+      <tr><th scope="row">⟦Price¦Precio⟧</th>
+        <td data-h="CodeRabbit">⟦Per seat: US$24 to US$90 per developer per month on its published plans¦Por asiento: US$ 24 a US$ 90 por dev por mes en sus planes publicados⟧</td>
+        <td data-h="tollbar">⟦Free, MIT. You only pay for your own AI¦Gratis, MIT. Solo pagás tu propia IA⟧</td></tr>
+      <tr><th scope="row">⟦Where it runs¦Dónde corre⟧</th>
+        <td data-h="CodeRabbit">⟦In their cloud; self-hosting is listed under the Enterprise plan¦En su nube; el self-hosting figura en el plan Enterprise⟧</td>
+        <td data-h="tollbar">⟦On your machine or in your GitHub Actions¦En tu máquina o en tus GitHub Actions⟧</td></tr>
+    </tbody>
+  </table>
+  <p class="cap">⟦CodeRabbit figures are from its public pricing page, checked in December 2026. Prices change: look there for today&rsquo;s.¦Los datos de CodeRabbit salen de su página pública de precios, revisada en diciembre de 2026. Los precios cambian: mirá ahí los de hoy.⟧</p>
+</div>
+</section>
+
+<section id="faq">
+<div class="wrap">
+  <h2>⟦Questions.¦Preguntas.⟧</h2>
+  <div class="faq">
+    <details open>
+      <summary>⟦Is it free?¦¿Es gratis?⟧</summary>
+      <div><p>⟦Yes. tollbar is open source under the MIT license. There is no paid plan and no account to create.¦Sí. tollbar es open source con licencia MIT. No hay plan pago ni cuenta que crear.⟧</p></div>
+    </details>
+    <details>
+      <summary>⟦So what does the AI cost me?¦¿Y cuánto me cuesta la IA?⟧</summary>
+      <div><p>⟦Whatever your chosen AI charges, on your own account. With your Claude Code subscription, it goes through that. With a local Ollama model, nothing. Each review shows what it cost and your month so far, and <code>budget_usd_month</code> sets a cap tollbar will not exceed. <code>--no-ai</code> runs the rules alone.¦Lo que cobre la IA que elijas, en tu propia cuenta. Si usás tu suscripción de Claude Code, va por ahí. Con un modelo local en Ollama, nada. Cada revisión muestra cuánto costó y cuánto llevás en el mes, y con <code>budget_usd_month</code> ponés un tope que tollbar no pasa. Con <code>--no-ai</code> corre solo las reglas.⟧</p></div>
+    </details>
+    <details>
+      <summary>⟦Where does my code go?¦¿A dónde va mi código?⟧</summary>
+      <div><p>⟦Only to the AI you chose. Secrets it detects are masked before anything is sent. The package check sends only package names to the public npm registry, and <code>--offline</code> turns that off. With a local model or rules only, your code does not leave your machine.¦Solo a la IA que vos elegiste. Los secretos que detecta se enmascaran antes de mandar nada. El chequeo de paquetes le manda al registro público de npm únicamente los nombres de los paquetes, y <code>--offline</code> lo apaga. Con un modelo local o con solo reglas, el código no sale de tu máquina.⟧</p></div>
+    </details>
+    <details>
+      <summary>⟦I can&rsquo;t read a diff. Is this for me?¦No sé leer un diff. ¿Esto es para mí?⟧</summary>
+      <div><p>⟦Yes, that&rsquo;s who it was written for. Each finding says what can go wrong in plain words, and the prompt at the end is made to be pasted into your agent as is. You decide what&rsquo;s a false alarm; you don&rsquo;t have to fix anything by hand.¦Sí, está escrito para eso. Cada hallazgo dice qué puede salir mal en palabras simples, y el prompt del final está hecho para pegarlo tal cual en tu agente. Vos decidís qué es una falsa alarma; no tenés que arreglar nada a mano.⟧</p></div>
+    </details>
+    <details>
+      <summary>⟦What language does it speak?¦¿En qué idioma habla?⟧</summary>
+      <div><p>⟦English. Everything tollbar prints is in English: the findings, their explanations, the prompt for your agent and the setup questions. This site and the <a href="guide.html">full guide</a> can also be read in Spanish.¦En inglés. Todo lo que imprime tollbar está en inglés: los hallazgos, sus explicaciones, el prompt para tu agente y las preguntas de setup. Este sitio y la <a href="guide.html">guía completa</a> también se pueden leer en español.⟧</p></div>
+    </details>
+  </div>
+</div>
+</section>
+
+<section id="install">
+<div class="wrap end">
+  <div>
+    <h2>⟦Try it on the repo you have open.¦Probalo en el repo que tenés abierto.⟧</h2>
+    <div class="install">
+      <pre><i>$ </i>npm install -g @ernestojost/tollbar
+<i>$ </i>tollbar review</pre>
+      <button class="copy" type="button" data-copy="npm install -g @ernestojost/tollbar" aria-label="Copy the install command" data-es-aria-label="Copiar el comando de instalación"><span class="lbl">⟦Copy¦Copiar⟧</span><span class="ok">⟦Copied¦Copiado⟧</span></button>
+    </div>
+    <p class="fine">⟦Needs Node.js 20+ and git. Source, issues and full docs on <a href="https://github.com/ernestojost/tollbar">GitHub</a>.¦Necesita Node.js 20+ y git. Código, issues y documentación completa en <a href="https://github.com/ernestojost/tollbar">GitHub</a>.⟧</p>
+    <p class="lead agent-lead">⟦Or let your coding agent set it up. Paste this into Claude Code:¦O dejá que lo instale tu agente. Pegale esto a Claude Code:⟧</p>
+    <div class="strip">
+      <pre>⟦Install and set up tollbar on this machine following https://ernestojost.github.io/tollbar/setup.md and turn it on in this repo.¦Instalá y configurá tollbar en esta PC siguiendo https://ernestojost.github.io/tollbar/setup.md y activalo en este repo.⟧</pre>
+      <button class="copy" type="button" data-copy="Install and set up tollbar on this machine following https://ernestojost.github.io/tollbar/setup.md and turn it on in this repo." data-es-copy="Instalá y configurá tollbar en esta PC siguiendo https://ernestojost.github.io/tollbar/setup.md y activalo en este repo." aria-label="Copy the prompt for your agent" data-es-aria-label="Copiar el prompt para tu agente"><span class="lbl">⟦Copy¦Copiar⟧</span><span class="ok">⟦Copied¦Copiado⟧</span></button>
+    </div>
+    <p class="fine">⟦It works on a work machine too: everything stays local, nothing connects to your company&rsquo;s GitHub, and it uses the Claude you already have. The agent asks before touching a repo. <a href="setup.md">Read the steps it follows</a>.¦También sirve en la PC del trabajo: todo queda local, no se conecta nada al GitHub de tu empresa y usa el Claude que ya tenés. El agente pregunta antes de tocar un repo. <a href="setup.md">Mirá los pasos que sigue</a>.⟧</p>
+  </div>
+  <article class="paper bands" aria-label="What a clean review looks like" data-es-aria-label="Cómo se ve una revisión limpia">
+    <span class="rubber big">OK</span>
+    <pre>tollbar · uncommitted changes · 3 files, +41 &minus;6
+<b>No problems found.</b></pre>
+  </article>
+</div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>tollbar · ⟦MIT license¦licencia MIT⟧</span>
+    <a href="https://github.com/ernestojost/tollbar">GitHub</a>
+    <a href="https://github.com/ernestojost/tollbar#readme">README</a>
+    <a href="guide.html">⟦Full guide¦Guía completa⟧</a>
+  </div>
+</footer>
+<div class="vh" aria-live="polite" id="live"></div>
+
+<script>
+(function(){
+  var d=document,h=d.documentElement,live=d.getElementById('live');
+  function all(s,r){return Array.prototype.slice.call((r||d).querySelectorAll(s))}
+
+  /* language: English on every load, nothing stored */
+  var T={en:d.title,es:'tollbar: revisión de código antes de que salga'},
+      ATTRS=['aria-label','content','alt','title'],tr=[];
+  ATTRS.forEach(function(a){all('[data-es-'+a+']').forEach(function(el){tr.push([el,a,el.getAttribute(a),el.getAttribute('data-es-'+a)])})});
+  function setLang(l){
+    h.lang=l;d.title=T[l];
+    tr.forEach(function(t){t[0].setAttribute(t[1],l==='es'?t[3]:t[2])});
+    all('[data-lang]').forEach(function(b){b.setAttribute('aria-pressed',String(b.getAttribute('data-lang')===l))});
+  }
+  all('[data-lang]').forEach(function(b){b.addEventListener('click',function(){setLang(b.getAttribute('data-lang'))})});
+
+  /* the three tools: each one shows or hides its layer of marks */
+  var sheet=d.getElementById('sheet'),on={stamp:true,red:true,green:true};
+  function render(){
+    var s=on.stamp,r=on.red,g=on.green,n=(s?1:0)+(r?1:0)+(r&&!g?1:0),
+        st={s:s,r:r,fa:r&&!g,any:n>0,n0:n===0,n1:n===1,n2:n===2,n3:n===3,skeptic:r&&g,noskeptic:r&&!g,noai:!r};
+    sheet.classList.toggle('no-stamp',!s);sheet.classList.toggle('no-red',!r);sheet.classList.toggle('no-green',!g);
+    all('[data-if]').forEach(function(el){el.hidden=!st[el.getAttribute('data-if')]});
+  }
+  all('[data-tool]').forEach(function(b){b.addEventListener('click',function(){
+    var k=b.getAttribute('data-tool');on[k]=!on[k];b.setAttribute('aria-pressed',String(on[k]));render();
+  })});
+  setTimeout(function(){h.classList.remove('intro')},4200);
+
+  /* copy buttons */
+  function fallback(t){var a=d.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.position='fixed';a.style.opacity='0';d.body.appendChild(a);a.select();var ok=false;try{ok=d.execCommand('copy')}catch(e){}d.body.removeChild(a);return ok}
+  function done(b){b.classList.add('done');live.textContent=h.lang==='es'?'Copiado':'Copied';setTimeout(function(){b.classList.remove('done');live.textContent=''},1800)}
+  function promptText(el){
+    var out=[el.querySelector('p').innerText.trim()],i=0;
+    all('li',el).forEach(function(li){if(!li.hidden)out.push((++i)+'. '+li.innerText.trim())});
+    return out.join('\n');
+  }
+  all('[data-copy],[data-copy-el]').forEach(function(b){b.addEventListener('click',function(){
+    var t=(h.lang==='es'&&b.getAttribute('data-es-copy'))||b.getAttribute('data-copy')||promptText(d.getElementById(b.getAttribute('data-copy-el')));
+    if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(t).then(function(){done(b)},function(){if(fallback(t))done(b)});
+    else if(fallback(t))done(b);
+  })});
+})();
+</script>
+</body>
+</html>

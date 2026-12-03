@@ -27,7 +27,7 @@ claude --version
 ```
 
 - `node -v` must be 20 or higher. If Node is missing or older, stop and tell the person. Don't install Node on a company machine without asking.
-- If `claude` is missing, tollbar still works, but with rules only (no AI). Tell the person.
+- If `claude` is missing, tollbar uses `ANTHROPIC_API_KEY` when it is set; otherwise it works with rules only (no AI). Tell the person which one applies.
 
 ## 2. Install
 

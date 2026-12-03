@@ -6,7 +6,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { annotation, runGithub, sameProblem } from '../src/github.ts';
+import { annotation, runGithub, sameProblem, threadRule } from '../src/github.ts';
 import type { Finding } from '../src/types.ts';
 
 // ---- fake GitHub with state ----
@@ -293,4 +293,10 @@ test('annotation escaping', () => {
     title: 'Título: con, comas', explanation: 'línea 1\nlínea 2', fix: '100% seguro',
   });
   assert.equal(a, '::error file=a%2Cb.js,line=3,title=tollbar%3A Título%3A con%2C comas::línea 1%0Alínea 2%0AArreglo: 100%25 seguro');
+});
+
+test('rule threads are recognized in both languages (older comments are Spanish)', () => {
+  assert.equal(threadRule('<sub>tollbar · rule `wp-sql-concat`</sub>'), 'wp-sql-concat');
+  assert.equal(threadRule('<sub>tollbar · regla `js-inner-html`</sub>'), 'js-inner-html');
+  assert.equal(threadRule('<sub>tollbar · AI</sub>'), undefined);
 });

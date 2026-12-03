@@ -1,7 +1,8 @@
 import { isCode } from './context.ts';
 import { git, repoRoot } from './git.ts';
 import { review } from './review.ts';
-import type { Finding } from './types.ts';
+import type { Finding, Severity } from './types.ts';
+import { sevLabel } from './report.ts';
 import { t } from './i18n.ts';
 
 /**
@@ -176,7 +177,7 @@ export function renderEval(r: EvalResult, ai: boolean): string {
     if (c.status === 'skipped') out.push(t(`    omitido: ${c.why}`, `    skipped: ${c.why}`));
     else {
       out.push(t(`    lo introdujo ${c.intro} en ${c.file}:${c.lines!.slice(0, 6).join(',')}${c.lines!.length > 6 ? '…' : ''}`, `    introduced by ${c.intro} in ${c.file}:${c.lines!.slice(0, 6).join(',')}${c.lines!.length > 6 ? '…' : ''}`));
-      if (c.finding) out.push(t(`    tollbar lo marcó: [${c.finding.severity}] ${c.finding.title} (${c.finding.source === 'rule' ? 'regla' : 'IA'}, línea ${c.finding.line})`, `    tollbar flagged it: [${c.finding.severity}] ${c.finding.title} (${c.finding.source === 'rule' ? 'rule' : 'AI'}, line ${c.finding.line})`));
+      if (c.finding) out.push(t(`    tollbar lo marcó: [${sevLabel(c.finding.severity as Severity)}] ${c.finding.title} (${c.finding.source === 'rule' ? 'regla' : 'IA'}, línea ${c.finding.line})`, `    tollbar flagged it: [${sevLabel(c.finding.severity as Severity)}] ${c.finding.title} (${c.finding.source === 'rule' ? 'rule' : 'AI'}, line ${c.finding.line})`));
       else out.push(t('    tollbar no marcó nada en esas líneas', '    tollbar flagged nothing on those lines'));
     }
   }

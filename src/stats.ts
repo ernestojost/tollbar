@@ -115,7 +115,7 @@ export function renderStats(s: Stats): string {
   }
   if (s.topRules.length) {
     out.push('', t('Reglas que más saltan:', 'Rules that fire most:'));
-    for (const r of s.topRules) out.push(`  ${r.rule.padEnd(26)} ${String(r.count).padStart(3)}${r.falseAlarms ? `  (${r.falseAlarms} ${t('falsas alarmas', 'false alarms')})` : ''}`);
+    for (const r of s.topRules) out.push(`  ${r.rule.padEnd(26)} ${String(r.count).padStart(3)}${r.falseAlarms ? `  (${r.falseAlarms} ${r.falseAlarms === 1 ? t('falsa alarma', 'false alarm') : t('falsas alarmas', 'false alarms')})` : ''}`);
   }
   return out.join('\n');
 }

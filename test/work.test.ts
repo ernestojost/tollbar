@@ -259,3 +259,26 @@ test('Windows: an npm cmd shim is started through its target, never through a sh
     d.done();
   }
 });
+
+test('an untrusted repo cannot send the code to another AI provider', () => {
+  const r = repo();
+  const home = tmp('tollbar-trust-');
+  try {
+    writeFileSync(join(home.dir, 'config.yml'), 'ai:\n  provider: claude-cli\n  model: sonnet\n');
+    writeFileSync(join(r.dir, '.tollbar.yml'), 'ai:\n  provider: openai\n  model: gpt-x\n');
+    withEnv({ TOLLBAR_CONFIG: join(home.dir, 'config.yml'), TOLLBAR_TRUST_FILE: join(home.dir, 'trusted.json'), CI: undefined, GITHUB_ACTIONS: undefined }, () => {
+      const cfg = loadConfig(r.dir);
+      assert.equal(cfg.ai.provider, 'claude-cli');
+      assert.equal(cfg.ai.model, 'sonnet', "the other provider's model doesn't leak into mine");
+      assert.match(cfg.warnings[0], /ai\.provider: openai/);
+      // Same provider, another model: fine, nothing to warn about.
+      writeFileSync(join(r.dir, '.tollbar.yml'), 'ai:\n  provider: claude-cli\n  model: haiku\n');
+      const same = loadConfig(r.dir);
+      assert.equal(same.ai.model, 'haiku');
+      assert.equal(same.warnings.length, 0);
+    });
+  } finally {
+    r.done();
+    home.done();
+  }
+});

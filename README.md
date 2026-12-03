@@ -86,7 +86,7 @@ budget_usd_month: 5          # monthly cap; once reached, reviews run with rules
 
 **Cost:**
 - Each review shows what it cost and what you've spent this month.
-- With `budget_usd_month`, tollbar estimates the cost before calling the AI and never goes over the cap.
+- With `budget_usd_month`, reviews switch to rules only once the month's spend reaches the cap. When the model's price is known (Anthropic model ids, or `ai.price`), tollbar also estimates each review first and skips the one that would go over.
 - For models tollbar doesn't know, set `ai.price: { input, output }` (US$ per million tokens).
 
 **Privacy:**

@@ -102,7 +102,7 @@ export function renderText(r: ReviewResult, color: boolean): string {
   const p = paint(color);
   const out: string[] = [];
   const h = headline(r);
-  out.push(p.dim(`tollbar · ${r.range.label} · ${r.files.length} ${t('archivos', 'files')}, +${r.added} −${r.removed}`));
+  out.push(p.dim(`tollbar · ${r.range.label} · ${r.files.length} ${r.files.length === 1 ? t('archivo', 'file') : t('archivos', 'files')}, +${r.added} −${r.removed}`));
   out.push('');
   out.push(`${p.badge(shownLight(r), h.label)} ${p.bold(h.text)}`);
 
@@ -125,7 +125,7 @@ export function renderText(r: ReviewResult, color: boolean): string {
   const prompt = agentPrompt(r);
   if (prompt) {
     out.push('', p.bold(t('Prompt para tu agente (copiá y pegá):', 'Prompt for your agent (copy and paste):')), p.dim('─'.repeat(40)), prompt, p.dim('─'.repeat(40)));
-    out.push(p.dim(t('¿Alguno es una falsa alarma? tollbar ignore <número> --reason "por qué"  (no se vuelve a marcar)', 'A false alarm? tollbar ignore <number> --reason "why"  (it won\'t be flagged again)')));
+    if (!process.env.GITHUB_ACTIONS) out.push(p.dim(t('¿Alguno es una falsa alarma? tollbar ignore <número> --reason "por qué"  (no se vuelve a marcar)', 'A false alarm? tollbar ignore <number> --reason "why"  (it won\'t be flagged again)')));
   }
 
   out.push('');
@@ -141,7 +141,10 @@ export function renderText(r: ReviewResult, color: boolean): string {
   meta.push(`${(r.durationMs / 1000).toFixed(1)} s`);
   out.push(p.dim(meta.join(' · ')));
   for (const n of r.notes) out.push(p.yellow(n));
-  for (const e of r.aiErrors) out.push(p.yellow(t(`Aviso: la IA falló (${e}). Lo que no revisó la IA quedó solo con reglas.`, `Warning: the AI failed (${e}). What it didn't review was checked with rules only.`)));
+  for (const raw of r.aiErrors) {
+    const e = raw.trim().replace(/\.$/, '');
+    out.push(p.yellow(t(`Aviso: la IA falló (${e}). Lo que no revisó la IA quedó solo con reglas.`, `Warning: the AI failed (${e}). What it didn't review was checked with rules only.`)));
+  }
   return out.join('\n');
 }
 
@@ -151,7 +154,7 @@ export function renderMarkdown(r: ReviewResult): string {
   const icon = light === 'red' ? '🔴' : light === 'yellow' ? '🟡' : '🟢';
   const out: string[] = [];
   out.push(`### ${icon} ${h.label}: ${h.text}`);
-  out.push(`<sub>${r.range.label} · ${r.files.length} ${t('archivos', 'files')}, +${r.added} −${r.removed}</sub>`);
+  out.push(`<sub>${r.range.label} · ${r.files.length} ${r.files.length === 1 ? t('archivo', 'file') : t('archivos', 'files')}, +${r.added} −${r.removed}</sub>`);
   for (const [i, f] of r.findings.entries()) {
     out.push('');
     out.push(`**${i + 1}. [${sevLabel(f.severity)}] ${f.title}**  `);

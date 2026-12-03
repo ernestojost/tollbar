@@ -6,6 +6,9 @@
 .tollbar/usage.json
 PLAN.md
 debug*.txt
-design/
+design/*
+!design/build.mjs
+!design/landing.src.html
+!design/guide.src.html
 dist/
 node_modules/

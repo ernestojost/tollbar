@@ -633,7 +633,7 @@ export function renderPlan(pl: Plan): string {
   const w1 = Math.min(50, Math.max(0, ...rows.slice(2).filter((r) => r[2]).map((r) => r[1].length)));
   const out = [t('Voy a hacer esto:', "Here's what I'll do:")];
   for (const [verb, what, note] of rows) out.push(`  ${verb.padEnd(w0)}  ${note ? what.padEnd(w1) : what}${note ? `  ${note}` : ''}`.trimEnd());
-  if (!pl.actions.length && pl.root && a.profile !== 'ci') out.push(`  ${''.padEnd(w0)}  ${t('hooks de este repo: ya están como pediste', "this repo's hooks: already as you asked")}`);
+  if (!pl.actions.length && !pl.notes.length && pl.root && a.profile !== 'ci') out.push(`  ${''.padEnd(w0)}  ${t('hooks de este repo: ya están como pediste', "this repo's hooks: already as you asked")}`);
   if (a.deploy) out.push('', ...deployLines());
   if (pl.notes.length) out.push('', ...pl.notes.map((n) => `${t('Ojo', 'Note')}: ${n}`));
   return out.join('\n');

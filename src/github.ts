@@ -164,13 +164,18 @@ async function listThreads(ctx: Ctx, pr: number): Promise<Thread[]> {
       const first = t.comments?.nodes?.[0];
       const fp = FP_RE.exec(first?.body ?? '')?.[1] ?? null;
       if (!fp) continue; // only threads tollbar started
-      const rule = /regla `([\w-]+)`/.exec(first?.body ?? '')?.[1];
+      const rule = threadRule(first?.body ?? '');
       out.push({ id: t.id, isResolved: t.isResolved, path: t.path, line: t.line, commentId: first.databaseId, fp, rule });
     }
     if (!rt?.pageInfo?.hasNextPage) break;
     after = rt.pageInfo.endCursor;
   }
   return out;
+}
+
+/** The rule a tollbar thread is about, from its footer; threads written in either language (older comments are Spanish). */
+export function threadRule(body: string): string | undefined {
+  return /(?:regla|rule) `([\w-]+)`/.exec(body)?.[1];
 }
 
 const near = (a: number | null, b: number, d = 2) => a !== null && Math.abs(a - b) <= d;
@@ -316,7 +321,7 @@ export async function runGithub(opts: GithubOptions): Promise<GithubOutcome> {
     headSha = ctx.payload.after;
     const before: string = ctx.payload.before ?? '';
     baseSha = /^0+$/.test(before) || !before ? `${headSha}~1` : before;
-    label = `push a ${String(ctx.payload.ref ?? '').replace('refs/heads/', '')}`;
+    label = tx(`push a ${String(ctx.payload.ref ?? '').replace('refs/heads/', '')}`, `push to ${String(ctx.payload.ref ?? '').replace('refs/heads/', '')}`);
   } else {
     headSha = process.env.GITHUB_SHA ?? 'HEAD';
     baseSha = `${headSha}~1`;
