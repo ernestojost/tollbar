@@ -8,9 +8,7 @@
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23121317'/%3E%3Crect x='5' y='9' width='5' height='17' rx='1' fill='%23ecebe6'/%3E%3Cpath d='M8 11 27 5v5L8 16z' fill='%23d7301f'/%3E%3Cpath d='M14 9.100 18 7.850v5L14 14.100zM22 6.600 26 5.300v5L22 11.600z' fill='%23fff'/%3E%3C/svg%3E">
 <script>
-(function(){var l;try{l=localStorage.getItem('tollbar-lang')}catch(e){}
-if(l!=='es'&&l!=='en')l=/^es/i.test(navigator.language||'')?'es':'en';
-document.documentElement.lang=l})();
+document.documentElement.lang='en';
 </script>
 <style>
 :root{
@@ -708,7 +706,7 @@ tollbar ignore 3 --rule --path "tools/**" --reason "<span class="es">scripts int
   function set(l,save){
     h.lang=l;d.title=T[l][0];meta.content=T[l][1];
     for(var i=0;i<btns.length;i++)btns[i].setAttribute('aria-pressed',String(btns[i].getAttribute('data-lang')===l));
-    if(save)try{localStorage.setItem(KEY,l)}catch(e){}
+    
   }
   set(h.lang==='es'?'es':'en',false);
   for(var i=0;i<btns.length;i++)btns[i].addEventListener('click',function(){set(this.getAttribute('data-lang'),true)});
