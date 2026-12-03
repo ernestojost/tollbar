@@ -1,5 +1,7 @@
 import { spawn } from 'node:child_process';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { join } from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
 import { estimateCost, knownPrice } from './budget.ts';
 import type { AiConfig } from './config.ts';
@@ -14,7 +16,9 @@ interface RunResult {
 
 function run(cmd: string, args: string[], input: string, timeoutMs: number, shell: boolean): Promise<RunResult> {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { cwd: tmpdir(), shell, windowsHide: true, timeout: timeoutMs, env: process.env });
+    // TOLLBAR_INNER tells a tollbar hook inside the child that it is tollbar's own call (never review it).
+    const env = { ...process.env, TOLLBAR_INNER: '1' };
+    const child = spawn(cmd, args, { cwd: tmpdir(), shell, windowsHide: true, timeout: timeoutMs, env });
     let stdout = '';
     let stderr = '';
     child.stdout.setEncoding('utf8').on('data', (d: string) => (stdout += d));
@@ -62,6 +66,34 @@ function jsonInstruction(schema: Record<string, unknown>): string {
 // ---------------------------------------------------------------------------
 // Claude Code headless: whatever account the person is logged into (subscription or API key)
 
+/**
+ * Settings that decide which account and endpoint Claude Code talks to. Company setups often put them
+ * in ~/.claude/settings.json (Bedrock, Vertex, an internal gateway, an API key helper). tollbar runs
+ * claude with `--setting-sources ""` so the person's hooks, plugins and MCP servers stay out of the
+ * review; these keys are handed back with `--settings` so the call still goes where it should.
+ * Managed (company-wide) settings always apply on their own.
+ */
+const AUTH_SETTING_KEYS = ['env', 'apiKeyHelper', 'awsAuthRefresh', 'awsCredentialExport', 'forceLoginMethod', 'forceLoginOrgUUID'];
+
+export function claudeAuthSettings(configDir = process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude')): Record<string, unknown> | undefined {
+  const path = join(configDir, 'settings.json');
+  if (!existsSync(path)) return undefined;
+  let all: Record<string, unknown>;
+  try {
+    all = JSON.parse(readFileSync(path, 'utf8'));
+  } catch {
+    return undefined;
+  }
+  const picked: Record<string, unknown> = {};
+  for (const key of AUTH_SETTING_KEYS) {
+    const v = all?.[key];
+    if (v === undefined || v === null) continue;
+    if (key === 'env' && (typeof v !== 'object' || !Object.keys(v as object).length)) continue;
+    picked[key] = v;
+  }
+  return Object.keys(picked).length ? picked : undefined;
+}
+
 function claudeCli(cfg: AiConfig): LlmDriver {
   return {
     name: `claude-cli (${cfg.model ?? 'default'})`,
@@ -77,9 +109,22 @@ function claudeCli(cfg: AiConfig): LlmDriver {
         '--system-prompt', req.system,
         '--json-schema', JSON.stringify(req.schema),
       ];
+      // Through a private temp file, never on the command line: other users can read process arguments.
+      const auth = claudeAuthSettings();
+      const authDir = auth ? mkdtempSync(join(tmpdir(), 'tollbar-')) : undefined;
+      if (auth && authDir) {
+        const file = join(authDir, 'settings.json');
+        writeFileSync(file, JSON.stringify(auth), { encoding: 'utf8', mode: 0o600 });
+        args.push('--settings', file);
+      }
       if (cfg.model) args.push('--model', cfg.model);
       if (cfg.effort) args.push('--effort', cfg.effort);
-      const r = await run('claude', args, fullPrompt(req), cfg.timeoutSeconds * 1000, false);
+      let r: RunResult;
+      try {
+        r = await run('claude', args, fullPrompt(req), cfg.timeoutSeconds * 1000, false);
+      } finally {
+        if (authDir) rmSync(authDir, { recursive: true, force: true });
+      }
       let j: any;
       try {
         j = JSON.parse(r.stdout);

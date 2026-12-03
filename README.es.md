@@ -93,6 +93,23 @@ Cuando el agente termina una tarea, tollbar revisa lo que quedó sin commitear:
 - bloquea una sola vez por tarea;
 - las falsas alarmas las decidís vos, no el agente.
 
+## En el trabajo: solo local, con el Claude de tu empresa
+
+Si el GitHub de tu empresa no se puede conectar a herramientas de afuera, tollbar igual funciona. Corre en tu PC, sobre tu clon local, y nunca habla con GitHub.
+
+```bash
+tollbar init --global              # ~/.tollbar/config.yml: tu configuración, sin agregar nada al repo
+tollbar hook install --git --ai    # revisa antes de cada git push y lo frena si hay algo grave
+tollbar hook install --local       # Claude Code: revisa cuando el agente termina (fuera de git)
+tollbar review --base origin/main  # lo que agrega tu rama, como la revisión de un PR
+```
+
+- **IA:** con `provider: claude-cli`, tollbar usa tu Claude Code con la cuenta en la que estés logueado, también la de tu empresa.
+  - Si Claude Code llega a Claude por Bedrock, Vertex, un gateway interno o un `apiKeyHelper` configurado en `~/.claude/settings.json`, tollbar le pasa esa configuración.
+  - La configuración de la empresa (managed settings) siempre se aplica.
+- **Los nombres de paquetes internos no salen.** Poné `check_registry: false` en `~/.tollbar/config.yml` para que los imports nunca se consulten en el npm público.
+- **Para saltear la revisión una vez:** `git push --no-verify`.
+
 ## En GitHub
 
 Copiá [examples/github-workflow.yml](examples/github-workflow.yml) a `.github/workflows/tollbar.yml` y cargá el secreto de tu IA.

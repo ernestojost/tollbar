@@ -1,6 +1,6 @@
 {
   "name": "@ernestojost/tollbar",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Code review with your own AI, for people who ship without PRs. Rules first, AI on top.",
   "type": "module",
   "bin": {

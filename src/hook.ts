@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { git, hasLocalChanges, repoRoot } from './git.ts';
+import { dirname, join, resolve } from 'node:path';
+import { git, hasLocalChanges, repoRoot, verify } from './git.ts';
 import { appendHistory } from './history.ts';
-import { agentPrompt } from './report.ts';
+import { agentPrompt, renderText } from './report.ts';
 import { review, type ReviewResult } from './review.ts';
 import type { Severity } from './types.ts';
 import { t } from './i18n.ts';
@@ -143,4 +143,107 @@ export function installHook(cwd: string, opts: { ai: boolean; local: boolean }):
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, JSON.stringify(settings, null, 2) + '\n', 'utf8');
   return { path, command, replaced };
+}
+
+
+// ---------------------------------------------------------------------------
+// git pre-push hook: review what is about to leave the machine, without any connection to the remote.
+// Works with any remote (company GitHub, GitLab, Bitbucket, a bare repo): git hands the hook the refs.
+
+const GIT_HOOK_MARK = '# tollbar pre-push hook';
+const ZERO_SHA = /^0+$/;
+
+export interface PushRef {
+  localRef: string;
+  localSha: string;
+  remoteRef: string;
+  remoteSha: string;
+}
+
+/** git writes one line per ref to the hook's stdin: <local ref> <local sha> <remote ref> <remote sha>. */
+export function parsePushRefs(stdin: string): PushRef[] {
+  return stdin
+    .split(/\r?\n/)
+    .map((l) => l.trim().split(/\s+/))
+    .filter((p) => p.length === 4)
+    .map(([localRef, localSha, remoteRef, remoteSha]) => ({ localRef, localSha, remoteRef, remoteSha }));
+}
+
+/** What the pushed commits should be compared against: the remote's tip, or the branch they fork from. */
+export function pushBase(root: string, ref: PushRef, remote = 'origin'): string | undefined {
+  if (!ZERO_SHA.test(ref.remoteSha) && verify(root, ref.remoteSha)) return ref.remoteSha;
+  const candidates: string[] = [];
+  // `git push origin HEAD:main` hands the hook "HEAD" as the local ref, so only a real branch has an upstream.
+  if (ref.localRef.startsWith('refs/heads/')) candidates.push(`${ref.localRef.slice('refs/heads/'.length)}@{upstream}`);
+  candidates.push(`${remote}/${ref.remoteRef.replace(/^refs\/heads\//, '')}`, `${remote}/HEAD`, 'origin/HEAD', 'origin/main', 'origin/master');
+  for (const candidate of candidates) {
+    if (verify(root, candidate)) return candidate;
+  }
+  return undefined;
+}
+
+export async function prePush(
+  stdin: string,
+  opts: { cwd: string; ai: boolean; gate: Severity; remote?: string },
+): Promise<{ blocked: boolean; results: ReviewResult[] }> {
+  const root = repoRoot(opts.cwd);
+  // Branch pushes only (tags and deletions carry no new code to review).
+  const refs = parsePushRefs(stdin).filter((r) => r.remoteRef.startsWith('refs/heads/') && !ZERO_SHA.test(r.localSha));
+  const results: ReviewResult[] = [];
+  const color = Boolean(process.stderr.isTTY) && !process.env.NO_COLOR;
+  for (const ref of refs) {
+    const branch = ref.remoteRef.replace(/^refs\/heads\//, '');
+    const base = pushBase(root, ref, opts.remote);
+    const label = t(`push de ${branch}`, `push of ${branch}`);
+    const result = await review({
+      cwd: root,
+      ...(base ? { base, head: ref.localSha, label } : { commit: ref.localSha }),
+      ai: opts.ai,
+      gate: opts.gate,
+      onProgress: (m) => process.stderr.write(`${m}\n`),
+    });
+    appendHistory(result, 'pre-push');
+    process.stderr.write(renderText(result, color) + '\n');
+    results.push(result);
+  }
+  const blocked = results.some((r) => r.blocked);
+  if (blocked) {
+    process.stderr.write(
+      t(
+        '\nPush frenado por tollbar. Arreglalo y volvé a hacer push; si es una falsa alarma: tollbar ignore <n>. Para pushear igual esta vez: git push --no-verify\n',
+        '\nPush stopped by tollbar. Fix it and push again; if it is a false alarm: tollbar ignore <n>. To push anyway this once: git push --no-verify\n',
+      ),
+    );
+  }
+  return { blocked, results };
+}
+
+/** Writes .git/hooks/pre-push (honours core.hooksPath). Never overwrites a hook that isn't tollbar's. */
+export function installGitHook(cwd: string, opts: { ai: boolean }): { path: string; replaced: boolean } {
+  const root = repoRoot(cwd);
+  const hooksDir = resolve(root, git(root, ['rev-parse', '--git-path', 'hooks']).trim());
+  const path = join(hooksDir, 'pre-push');
+  const command = `tollbar hook pre-push${opts.ai ? ' --ai' : ''}`;
+  let replaced = false;
+  if (existsSync(path)) {
+    if (!readFileSync(path, 'utf8').includes(GIT_HOOK_MARK)) {
+      throw new Error(
+        t(
+          `Ya hay un hook pre-push en ${path} que no es de tollbar; no lo piso. Para sumar tollbar, agregale esta línea:\n  ${command} || exit 1`,
+          `There is already a pre-push hook in ${path} that isn't tollbar's; leaving it alone. To add tollbar, append this line:\n  ${command} || exit 1`,
+        ),
+      );
+    }
+    replaced = true;
+  }
+  const script = [
+    '#!/bin/sh',
+    `${GIT_HOOK_MARK} (tollbar hook install --git). To skip it once: git push --no-verify`,
+    'command -v tollbar >/dev/null 2>&1 || { echo "tollbar not found: pushing without review" >&2; exit 0; }',
+    `exec ${command} "$@"`,
+    '',
+  ].join('\n');
+  mkdirSync(hooksDir, { recursive: true });
+  writeFileSync(path, script, { encoding: 'utf8', mode: 0o755 });
+  return { path, replaced };
 }

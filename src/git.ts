@@ -28,7 +28,7 @@ export function repoRoot(cwd: string): string {
   return out;
 }
 
-function verify(root: string, ref: string): string {
+export function verify(root: string, ref: string): string {
   return git(root, ['rev-parse', '--verify', '-q', `${ref}^{commit}`], true).trim();
 }
 

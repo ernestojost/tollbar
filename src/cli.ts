@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { CONFIG_FILES, configTemplate } from './config.ts';
+import { CONFIG_FILES, configTemplate, userConfigPath, userConfigTemplate } from './config.ts';
 import { gitDir, markDeploy, repoRoot } from './git.ts';
 import { appendHistory } from './history.ts';
 import { renderJson, renderMarkdown, renderText } from './report.ts';
@@ -9,7 +9,7 @@ import { review, type ReviewResult } from './review.ts';
 import { SEVERITIES, type Finding, type Severity } from './types.ts';
 import { t } from './i18n.ts';
 
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 
 const HELP = `tollbar ${VERSION}: revisión de código con tu propia IA, antes de deployar.
 
@@ -17,6 +17,7 @@ Uso:
   tollbar review [opciones]   Revisa cambios (por defecto: lo sin commitear, o el último commit)
   tollbar mark-deploy         Marca el commit actual como deployado
   tollbar init                Crea .tollbar.yml con la configuración por defecto
+  tollbar init --global       Crea tu configuración personal (~/.tollbar/config.yml) para todos los repos
   tollbar ignore <n> [--reason "por qué"] [--rule [--path glob]]
                               Falsa alarma: la anota en .tollbar/learnings.md y no se vuelve a marcar
                               (n = número en la última revisión; --rule = la regla entera en ese archivo o glob)
@@ -24,6 +25,9 @@ Uso:
   tollbar hook install [--ai] [--local]
                               Engancha tollbar a Claude Code: revisa al terminar cada tarea y le
                               devuelve al agente lo que haya que arreglar
+  tollbar hook install --git [--ai]
+                              Revisa antes de cada git push y lo frena si hay algo grave
+                              (sirve con cualquier remoto, sin conectarle nada)
   tollbar stats               Cuántos hallazgos se arreglaron, cuántos fueron falsas alarmas
   tollbar eval [--limit 10] [--no-ai]
                               ¿Habría visto tollbar los bugs que arreglaste? (usa tus commits "fix")
@@ -59,6 +63,7 @@ Usage:
   tollbar review [options]    Review changes (default: uncommitted work, or the last commit)
   tollbar mark-deploy         Mark the current commit as deployed
   tollbar init                Write .tollbar.yml with the default settings
+  tollbar init --global       Write your personal settings (~/.tollbar/config.yml) for every repo
   tollbar ignore <n> [--reason "why"] [--rule [--path glob]]
                               False alarm: record it in .tollbar/learnings.md so it isn't flagged again
                               (n = number in the last review; --rule = the whole rule in that file or glob)
@@ -66,6 +71,9 @@ Usage:
   tollbar hook install [--ai] [--local]
                               Hook tollbar into Claude Code: review when each task ends and hand
                               back to the agent whatever needs fixing
+  tollbar hook install --git [--ai]
+                              Review before every git push and stop it if something is serious
+                              (works with any remote, nothing to connect)
   tollbar stats               How many findings got fixed, how many were false alarms
   tollbar eval [--limit 10] [--no-ai]
                               Would tollbar have caught the bugs you fixed? (uses your "fix" commits)
@@ -156,6 +164,8 @@ async function main(argv: string[]): Promise<number> {
       rule: { type: 'boolean' },
       ai: { type: 'boolean' },
       local: { type: 'boolean' },
+      git: { type: 'boolean' },
+      global: { type: 'boolean' },
       limit: { type: 'string' },
       quiet: { type: 'boolean', short: 'q' },
       help: { type: 'boolean', short: 'h' },
@@ -183,6 +193,18 @@ async function main(argv: string[]): Promise<number> {
     return 0;
   }
 
+  if (cmd === 'init' && values.global) {
+    const path = userConfigPath();
+    if (existsSync(path)) {
+      console.error(t(`Ya existe ${path}; no lo toco.`, `${path} already exists; leaving it alone.`));
+      return 1;
+    }
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, userConfigTemplate(), 'utf8');
+    console.log(t(`Creado ${path}: vale para todos tus repos (lo que diga el .tollbar.yml de un repo tiene prioridad).`, `Created ${path}: it applies to all your repos (a repo's own .tollbar.yml wins).`));
+    return 0;
+  }
+
   if (cmd === 'init') {
     const root = repoRoot(cwd);
     const existing = CONFIG_FILES.find((f) => existsSync(join(root, f)));
@@ -197,7 +219,30 @@ async function main(argv: string[]): Promise<number> {
 
   if (cmd === 'hook') {
     const sub = positionals[1];
-    const { claudeStop, installHook } = await import('./hook.ts');
+    const { claudeStop, installGitHook, installHook, prePush } = await import('./hook.ts');
+    if (sub === 'install' && values.git) {
+      const r = installGitHook(cwd, { ai: Boolean(values.ai) });
+      console.log(
+        t(
+          `${r.replaced ? 'Actualizado' : 'Agregado'} el hook pre-push en ${r.path}.\n\n` +
+            `Desde ahora, cada git push de este repo pasa por tollbar: si encuentra algo grave en lo que vas a subir, frena el push.` +
+            ` Para saltearlo una vez: git push --no-verify.` +
+            (values.ai ? '' : '\nCon --ai también revisa la lógica con tu IA (tarda más: 15-40 s por push).'),
+          `${r.replaced ? 'Updated' : 'Added'} the pre-push hook in ${r.path}.\n\n` +
+            `From now on, every git push from this repo goes through tollbar: if what you are about to push has something serious, the push stops.` +
+            ` To skip it once: git push --no-verify.` +
+            (values.ai ? '' : '\nWith --ai it also reviews the logic with your AI (slower: 15-40 s per push).'),
+        ),
+      );
+      return 0;
+    }
+    if (sub === 'pre-push') {
+      let raw = '';
+      for await (const chunk of process.stdin) raw += chunk;
+      const { blocked, results } = await prePush(raw, { cwd, ai: Boolean(values.ai), gate: sev(values.gate, '--gate') ?? 'major', remote: positionals[2] });
+      if (results.length) saveLastReview(results[results.length - 1]);
+      return blocked ? 1 : 0;
+    }
     if (sub === 'install') {
       const r = installHook(cwd, { ai: Boolean(values.ai), local: Boolean(values.local) });
       console.log(
@@ -215,6 +260,7 @@ async function main(argv: string[]): Promise<number> {
       return 0;
     }
     if (sub === 'claude-stop') {
+      if (process.env.TOLLBAR_INNER) return 0; // tollbar's own call to claude: never review it
       let raw = '';
       for await (const chunk of process.stdin) raw += chunk;
       let input = {};
@@ -233,7 +279,7 @@ async function main(argv: string[]): Promise<number> {
       if (d.block) process.stdout.write(JSON.stringify({ decision: 'block', reason: d.reason }) + '\n');
       return 0;
     }
-    throw new Error(t('Uso: tollbar hook install [--ai] [--local]  ·  tollbar hook claude-stop (lo llama Claude Code)', 'Usage: tollbar hook install [--ai] [--local]  ·  tollbar hook claude-stop (called by Claude Code)'));
+    throw new Error(t('Uso: tollbar hook install [--ai] [--local]  ·  tollbar hook install --git [--ai]', 'Usage: tollbar hook install [--ai] [--local]  ·  tollbar hook install --git [--ai]'));
   }
 
   if (cmd === 'stats') {

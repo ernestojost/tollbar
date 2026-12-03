@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { parse } from 'yaml';
@@ -122,21 +123,50 @@ function detectProvider(): ProviderName {
   return 'none';
 }
 
+/** Personal settings for every repo on this machine (e.g. work defaults), so nothing has to live in the repo. */
+export function userConfigPath(): string {
+  return process.env.TOLLBAR_CONFIG || join(homedir(), '.tollbar', 'config.yml');
+}
+
+function readYaml(path: string, label: string): Record<string, any> | undefined {
+  if (!existsSync(path)) return undefined;
+  try {
+    return (parse(readFileSync(path, 'utf8')) as Record<string, any>) ?? {};
+  } catch (err) {
+    throw new Error(t(`No pude leer ${label}: ${(err as Error).message}`, `Couldn't read ${label}: ${(err as Error).message}`));
+  }
+}
+
+/**
+ * The repo's file wins over the personal one. `ai` merges key by key, unless the repo picks another
+ * provider (then the personal model, key or URL would not apply). `ignore` and `disabled_rules` add up.
+ */
+export function mergeConfig(user: Record<string, any>, repo: Record<string, any>): Record<string, any> {
+  const out: Record<string, any> = { ...user, ...repo };
+  if (user.ai || repo.ai) {
+    const sameProvider = !repo.ai?.provider || !user.ai?.provider || repo.ai.provider === user.ai.provider;
+    out.ai = sameProvider ? { ...(user.ai ?? {}), ...(repo.ai ?? {}) } : { ...repo.ai };
+  }
+  for (const key of ['ignore', 'disabled_rules']) {
+    if (Array.isArray(user[key]) || Array.isArray(repo[key])) out[key] = [...new Set([...(user[key] ?? []), ...(repo[key] ?? [])])];
+  }
+  return out;
+}
+
 export function loadConfig(root: string): Config {
-  let raw: Record<string, any> = {};
-  let source: string | undefined;
+  const userPath = userConfigPath();
+  const user = readYaml(userPath, userPath);
+  let repo: Record<string, any> | undefined;
+  let repoFile: string | undefined;
   for (const name of CONFIG_FILES) {
-    const p = join(root, name);
-    if (existsSync(p)) {
-      try {
-        raw = (parse(readFileSync(p, 'utf8')) as Record<string, any>) ?? {};
-      } catch (err) {
-        throw new Error(t(`No pude leer ${name}: ${(err as Error).message}`, `Couldn't read ${name}: ${(err as Error).message}`));
-      }
-      source = name;
+    repo = readYaml(join(root, name), name);
+    if (repo) {
+      repoFile = name;
       break;
     }
   }
+  const raw = mergeConfig(user ?? {}, repo ?? {});
+  const source = [user ? userPath : undefined, repoFile].filter(Boolean).join(' + ') || undefined;
 
   const language = resolveLanguage(raw.language);
   setLang(language);
@@ -278,4 +308,30 @@ check_registry: true     # look up imported packages on npm to catch invented na
 
 export function configTemplate(): string {
   return t(CONFIG_TEMPLATE, CONFIG_TEMPLATE_EN);
+}
+
+const USER_CONFIG_TEMPLATE = `# tollbar: tu configuración personal, para todos los repos de esta PC.
+# Si un repo tiene su propio .tollbar.yml, lo de ese archivo tiene prioridad.
+ai:
+  provider: claude-cli   # tu Claude Code, con la cuenta en la que estés logueado (también la de tu empresa)
+  model: sonnet
+# check_registry: false  # no consultar npm por los paquetes importados (en el trabajo: así no salen nombres de paquetes internos)
+# language: es           # es | en (por defecto: el idioma del sistema)
+# gate: major
+# budget_usd_month: 5
+`;
+
+const USER_CONFIG_TEMPLATE_EN = `# tollbar: your personal settings, for every repo on this machine.
+# If a repo has its own .tollbar.yml, that file wins.
+ai:
+  provider: claude-cli   # your Claude Code, with whatever account you're logged into (your company's too)
+  model: sonnet
+# check_registry: false  # don't look up imported packages on npm (at work: internal package names never leave)
+# language: en           # es | en (default: the system language)
+# gate: major
+# budget_usd_month: 5
+`;
+
+export function userConfigTemplate(): string {
+  return t(USER_CONFIG_TEMPLATE, USER_CONFIG_TEMPLATE_EN);
 }
