@@ -1,0 +1,452 @@
+import { appendFileSync, existsSync, readFileSync, statSync } from 'node:fs';
+import { estimateCost, knownPrice, recordSpend, spentThisMonth } from './budget.ts';
+import { join } from 'node:path';
+import { loadConfig, type Config } from './config.ts';
+import { changedSymbols, estimateTokens, renderDiff, renderFileContext, renderUsages } from './context.ts';
+import { matchesAny, parseDiff, untrackedAsDiff } from './diff.ts';
+import { commitMessages, getDiff, readFileAt, repoRoot, resolveRange, untrackedFiles, type RangeOptions } from './git.ts';
+import { makeDriver } from './llm.ts';
+import { FINDINGS_SCHEMA, reviewSystem, VERDICTS_SCHEMA, verifySystem } from './prompts.ts';
+import { runRules } from './rules/index.ts';
+import { fingerprint } from './rules/common.ts';
+import { redactSecrets } from './rules/secrets.ts';
+import { isSuppressed, loadLearnings } from './learnings.ts';
+import {
+  CATEGORIES,
+  SEVERITY_RANK,
+  type Category,
+  type FileDiff,
+  type Finding,
+  type LlmDriver,
+  type Range,
+  type Severity,
+} from './types.ts';
+
+export interface ReviewOptions extends RangeOptions {
+  cwd: string;
+  ai?: boolean;
+  gate?: Severity | 'none';
+  model?: string;
+  maxFindings?: number;
+  minSeverity?: Severity;
+  checkRegistry?: boolean;
+  /** Only send these files to the AI (rules still run on everything). Used for incremental PR reviews. */
+  aiFiles?: Set<string>;
+  onProgress?: (msg: string) => void;
+}
+
+export interface Dropped {
+  finding: Finding;
+  reason: string;
+}
+
+export interface ReviewResult {
+  root: string;
+  range: Range;
+  config: Config;
+  files: FileDiff[];
+  skipped: string[];
+  added: number;
+  removed: number;
+  findings: Finding[];
+  hidden: Finding[];
+  /** Findings hidden by .tollbar/learnings.md. */
+  suppressed: Finding[];
+  hiddenCount: number;
+  dropped: Dropped[];
+  ai: string | null;
+  aiErrors: string[];
+  /** Files the AI looked at (empty when the AI did not run). */
+  aiFiles: string[];
+  /** Informational messages (budget, skipped AI). */
+  notes: string[];
+  /** Spend recorded for this month on this machine, after this review (only when a budget is set or there was a cost). */
+  monthSpentUsd?: number;
+  costUsd: number;
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+  durationMs: number;
+  /** red: something major or worse; yellow: only minor; green: nothing. */
+  light: 'red' | 'yellow' | 'green';
+  gate: Severity | 'none';
+  blocked: boolean;
+}
+
+const BATCH_TOKENS = 60_000;
+const MAX_BATCHES = 6;
+const MAX_VERIFY = 15;
+const MAX_UNTRACKED_BYTES = 512 * 1024;
+
+function readRepoText(root: string, names: string[], maxChars: number): string {
+  const parts: string[] = [];
+  for (const name of names) {
+    const p = join(root, name);
+    if (!existsSync(p)) continue;
+    try {
+      const t = readFileSync(p, 'utf8').trim();
+      if (t) parts.push(`## ${name}\n${t.slice(0, maxChars)}`);
+    } catch {}
+  }
+  return parts.join('\n\n');
+}
+
+const norm = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
+
+interface Batch {
+  files: FileDiff[];
+  body: string;
+}
+
+function buildBatches(root: string, files: FileDiff[], read: (p: string) => string | null, progress: (m: string) => void): { batches: Batch[]; left: string[] } {
+  const batches: Batch[] = [];
+  const left: string[] = [];
+  let cur: Batch = { files: [], body: '' };
+  for (const f of files) {
+    const content = read(f.path);
+    const diff = renderDiff(f);
+    let block = `<diff archivo="${f.path}" estado="${f.status}">\n${diff}\n</diff>`;
+    const ctxText = renderFileContext(f, content);
+    const usages = renderUsages(root, f, changedSymbols(f, content));
+    const withCtx =
+      block +
+      (ctxText ? `\n<archivo ruta="${f.path}" version="nueva">\n${ctxText}\n</archivo>` : '') +
+      (usages ? `\n<usos>\n${usages}\n</usos>` : '');
+    if (estimateTokens(withCtx) <= BATCH_TOKENS) block = withCtx;
+    else if (estimateTokens(block) > BATCH_TOKENS) {
+      block = block.slice(0, BATCH_TOKENS * 3) + '\n[diff recortado: demasiado largo]\n</diff>';
+    }
+    if (cur.files.length && estimateTokens(cur.body + block) > BATCH_TOKENS) {
+      batches.push(cur);
+      cur = { files: [], body: '' };
+    }
+    if (batches.length >= MAX_BATCHES) {
+      left.push(f.path);
+      continue;
+    }
+    cur.files.push(f);
+    cur.body += (cur.body ? '\n\n' : '') + block;
+  }
+  if (cur.files.length && batches.length < MAX_BATCHES) batches.push(cur);
+  if (left.length) progress(`El cambio es muy grande: ${left.length} archivos quedan sin revisión de IA (solo reglas).`);
+  return { batches, left };
+}
+
+/** Keeps a suggestion only if it is real code that differs from the current line. */
+function cleanSuggestion(raw: unknown, current: string | undefined): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const s = raw.replace(/^```\w*\n?/, '').replace(/\n?```\s*$/, '').replace(/\s+$/, '');
+  if (!s.trim() || s.includes('[SECRETO-OCULTO]')) return undefined;
+  if (current !== undefined && s.trim() === current.trim()) return undefined;
+  return s;
+}
+
+/** Checks that an AI finding points at a real changed line and quotes real code. */
+function validate(raw: any, batch: Batch, read: (p: string) => string | null): { finding?: Finding; reason?: string } {
+  const file = batch.files.find((f) => f.path === raw?.file) ?? batch.files.find((f) => String(raw?.file ?? '').endsWith(f.path));
+  if (!file) return { reason: `archivo "${raw?.file}" no está en el cambio` };
+  const severity: Severity = ['critical', 'major', 'minor', 'info'].includes(raw.severity) ? raw.severity : 'minor';
+  const category: Category = (CATEGORIES as string[]).includes(raw.category) ? raw.category : 'bug';
+  const evidence = (
+    String(raw.evidence ?? '')
+      .split('\n')
+      .map((l) => l.replace(/^[+\- ]?\s*\d*\s*│\s?/, ''))
+      .find((l) => l.trim()) ?? ''
+  ).trim();
+  let line = Number.isInteger(raw.line) ? raw.line : Number.parseInt(raw.line, 10);
+  const addedNums = new Set(file.added.map((l) => l.n));
+  const nearAdded = (n: number) => [0, 1, -1, 2, -2, 3, -3].some((d) => addedNums.has(n + d));
+
+  const content = read(file.path);
+  const lines = content ? content.split('\n') : [];
+  const ev = norm(evidence).slice(0, 80);
+  const evidenceNear = (n: number) => {
+    if (!ev) return true;
+    for (let i = Math.max(0, n - 4); i <= Math.min(lines.length - 1, n + 2); i++) {
+      if (norm(lines[i]).includes(ev) || ev.includes(norm(lines[i])) && norm(lines[i]).length > 10) return true;
+    }
+    return false;
+  };
+
+  if (!Number.isFinite(line) || !nearAdded(line) || (lines.length && !evidenceNear(line))) {
+    const hit = ev ? file.added.find((l) => norm(l.text).includes(ev)) : undefined;
+    if (hit) line = hit.n;
+    else if (!Number.isFinite(line) || !nearAdded(line)) return { reason: 'apunta a una línea que el cambio no toca' };
+    else return { reason: 'la cita no coincide con el código' };
+  }
+
+  return {
+    finding: {
+      id: fingerprint(file.path, `ai:${category}`, evidence || String(line)),
+      source: 'ai',
+      file: file.path,
+      line,
+      severity,
+      category,
+      title: String(raw.title ?? '').trim() || 'Posible problema',
+      explanation: String(raw.explanation ?? '').trim(),
+      fix: String(raw.fix ?? '').trim() || undefined,
+      suggestion: cleanSuggestion(raw.suggestion, lines[line - 1]),
+      evidence: evidence ? redactSecrets(evidence).slice(0, 200) : undefined,
+      confidence: typeof raw.confidence === 'number' ? raw.confidence : undefined,
+    },
+  };
+}
+
+function codeWindow(read: (p: string) => string | null, f: Finding, radius = 12): string {
+  const content = read(f.file);
+  if (!content) return '';
+  const lines = content.split('\n');
+  const from = Math.max(0, f.line - 1 - radius);
+  const to = Math.min(lines.length - 1, f.line - 1 + radius);
+  const out: string[] = [];
+  for (let i = from; i <= to; i++) out.push(`${String(i + 1).padStart(5)}│ ${redactSecrets(lines[i])}`);
+  return out.join('\n');
+}
+
+export async function review(opts: ReviewOptions): Promise<ReviewResult> {
+  const started = Date.now();
+  const progress = opts.onProgress ?? (() => {});
+  const root = repoRoot(opts.cwd);
+  const config = loadConfig(root);
+  if (opts.model) config.ai.model = opts.model;
+  if (opts.gate) config.gate = opts.gate;
+  if (opts.maxFindings) config.maxFindings = opts.maxFindings;
+  if (opts.minSeverity) config.minSeverity = opts.minSeverity;
+  if (opts.checkRegistry === false) config.checkRegistry = false;
+
+  const range = resolveRange(root, opts);
+  const all = parseDiff(getDiff(root, range));
+  if (range.includeUntracked) {
+    for (const p of untrackedFiles(root)) {
+      try {
+        if (statSync(join(root, p)).size > MAX_UNTRACKED_BYTES) continue;
+        const c = readFileSync(join(root, p), 'utf8');
+        if (!c.includes('\u0000')) all.push(untrackedAsDiff(p, c));
+      } catch {}
+    }
+  }
+
+  const skipped: string[] = [];
+  const files = all.filter((f) => {
+    if (f.binary || f.status === 'deleted' || matchesAny(f.path, config.ignore)) {
+      skipped.push(f.path);
+      return false;
+    }
+    return f.added.length > 0;
+  });
+
+  const cache = new Map<string, string | null>();
+  const read = (p: string) => {
+    if (!cache.has(p)) cache.set(p, readFileAt(root, range, p));
+    return cache.get(p) ?? null;
+  };
+
+  progress(`Revisando ${files.length} archivos (${range.label})…`);
+  const ruleFindings = await runRules(files, { root, readFile: read, checkRegistry: config.checkRegistry, audit: opts.all }, config.disabledRules);
+
+  const result: ReviewResult = {
+    root,
+    range,
+    config,
+    files,
+    skipped,
+    added: files.reduce((s, f) => s + f.added.length, 0),
+    removed: files.reduce((s, f) => s + f.removedCount, 0),
+    findings: [],
+    hidden: [],
+    suppressed: [],
+    hiddenCount: 0,
+    dropped: [],
+    ai: null,
+    aiErrors: [],
+    aiFiles: [],
+    notes: range.note ? [range.note] : [],
+    costUsd: 0,
+    calls: 0,
+    inputTokens: 0,
+    outputTokens: 0,
+    durationMs: 0,
+    light: 'green',
+    gate: config.gate,
+    blocked: false,
+  };
+
+  let driver: LlmDriver | null = null;
+  const aiTargets = opts.aiFiles ? files.filter((f) => opts.aiFiles!.has(f.path)) : files;
+  if (opts.ai !== false && aiTargets.length) {
+    try {
+      driver = makeDriver(config.ai);
+    } catch (err) {
+      result.aiErrors.push((err as Error).message);
+    }
+  }
+
+  const budget = config.budgetUsdMonth;
+  if (driver && budget !== undefined) {
+    const spent = spentThisMonth();
+    result.monthSpentUsd = spent;
+    if (spent >= budget) {
+      result.notes.push(`Tope mensual de US$${budget} alcanzado (llevás US$${spent.toFixed(2)}): esta revisión va solo con reglas.`);
+      driver = null;
+    }
+  }
+
+  let aiFindings: Finding[] = [];
+  if (driver) {
+    const llm = driver;
+    result.ai = llm.name;
+    const call = async (system: string, prefix: string, prompt: string, schema: Record<string, unknown>) => {
+      const r = await llm.complete({ system, prefix: prefix || undefined, prompt, schema });
+      if (process.env.TOLLBAR_DEBUG) {
+        appendFileSync(
+          process.env.TOLLBAR_DEBUG,
+          `\n===== SYSTEM =====\n${system}\n===== PREFIX =====\n${prefix}\n===== PROMPT =====\n${prompt}\n===== RESPONSE =====\n${JSON.stringify(r.data, null, 2)}\n`,
+          'utf8',
+        );
+      }
+      result.calls++;
+      result.costUsd += r.costUsd ?? 0;
+      result.inputTokens += r.inputTokens ?? 0;
+      result.outputTokens += r.outputTokens ?? 0;
+      return r.data as any;
+    };
+
+    const rulesText = readRepoText(root, config.rulesFiles, 8000);
+    const learnings = readRepoText(root, [config.learningsFile], 6000);
+    const description = commitMessages(root, range).slice(0, 3000);
+    // Same for every call of this repo: sent first so providers can cache it.
+    const prefix = [
+      rulesText && `<reglas_del_proyecto>\n${redactSecrets(rulesText)}\n</reglas_del_proyecto>`,
+      learnings && `<aprendizajes>\n${learnings}\n</aprendizajes>`,
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+    let { batches } = buildBatches(root, aiTargets, read, progress);
+    result.aiFiles = aiTargets.map((f) => f.path);
+
+    const price = knownPrice(config.ai.model, config.ai.price);
+    if (budget !== undefined && price) {
+      const tokens = batches.reduce((s, b) => s + estimateTokens(prefix + b.body) + 2500, 0);
+      const estimate = estimateCost(price, { input: tokens * (config.ai.verify ? 1.3 : 1), output: 4000 * batches.length });
+      const left = budget - (result.monthSpentUsd ?? 0);
+      if (estimate > left) {
+        result.notes.push(
+          `Esta revisión costaría ~US$${estimate.toFixed(2)} y te quedan US$${left.toFixed(2)} del tope mensual: va solo con reglas.`,
+        );
+        batches = [];
+        result.ai = null;
+      }
+    }
+
+    for (const [i, batch] of batches.entries()) {
+      progress(`IA revisando${batches.length > 1 ? ` (parte ${i + 1}/${batches.length})` : ''} con ${llm.name}…`);
+      const hints = ruleFindings
+        .filter((f) => batch.files.some((b) => b.path === f.file))
+        .map((f) => `- ${f.file}:${f.line} [${f.severity}] ${f.title}`)
+        .join('\n');
+      const prompt = [
+        description && `<descripcion>\n${redactSecrets(description)}\n</descripcion>`,
+        hints && `<hallazgos_de_reglas_automaticas>\n${hints}\n</hallazgos_de_reglas_automaticas>`,
+        `Revisá este cambio (${range.label}).`,
+        batch.body,
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+      try {
+        const data = await call(reviewSystem(config.language), prefix, prompt, FINDINGS_SCHEMA as unknown as Record<string, unknown>);
+        const raw: any[] = Array.isArray(data?.findings) ? data.findings : [];
+        for (const r of raw) {
+          const v = validate(r, batch, read);
+          if (v.finding) aiFindings.push(v.finding);
+          else
+            result.dropped.push({
+              finding: { ...r, id: '', source: 'ai', title: String(r?.title ?? ''), explanation: '' } as Finding,
+              reason: v.reason ?? 'inválido',
+            });
+        }
+      } catch (err) {
+        result.aiErrors.push((err as Error).message);
+      }
+    }
+
+    if (config.ai.verify && aiFindings.length) {
+      progress(`Verificando ${aiFindings.length} hallazgos de la IA…`);
+      const toVerify = aiFindings.slice(0, MAX_VERIFY);
+      const prompt = toVerify
+        .map(
+          (f, i) =>
+            `<hallazgo id="h${i}">\n${f.file}:${f.line} [${f.severity}/${f.category}] ${f.title}\n${f.explanation}\nCita: ${f.evidence ?? ''}\n</hallazgo>\n<codigo archivo="${f.file}">\n${codeWindow(read, f)}\n</codigo>`,
+        )
+        .join('\n\n');
+      try {
+        const data = await call(verifySystem(config.language), '', prompt, VERDICTS_SCHEMA as unknown as Record<string, unknown>);
+        const verdicts = new Map<string, { keep: boolean; reason: string }>();
+        for (const v of Array.isArray(data?.verdicts) ? data.verdicts : []) verdicts.set(String(v.id), v);
+        aiFindings = aiFindings.filter((f, i) => {
+          const v = i < toVerify.length ? verdicts.get(`h${i}`) : undefined;
+          if (v && v.keep === false) {
+            result.dropped.push({ finding: f, reason: `verificación: ${v.reason}` });
+            return false;
+          }
+          return true;
+        });
+      } catch (err) {
+        result.aiErrors.push(`verificación: ${(err as Error).message}`);
+      }
+    }
+  }
+
+  // merge + dedupe: a rule finding beats an AI finding on the same spot
+  const merged: Finding[] = [];
+  const seen = new Set<string>();
+  for (const f of [...ruleFindings, ...aiFindings]) {
+    if (seen.has(f.id)) continue;
+    if (
+      f.source === 'ai' &&
+      merged.some((m) => m.source === 'rule' && m.file === f.file && Math.abs(m.line - f.line) <= 1 && (m.category === f.category || m.severity === f.severity))
+    ) {
+      result.dropped.push({ finding: f, reason: 'ya lo reporta una regla' });
+      continue;
+    }
+    seen.add(f.id);
+    merged.push(f);
+  }
+
+  // learnings: findings someone already marked as false alarms
+  const learned = loadLearnings(root, config.learningsFile);
+  for (let i = merged.length - 1; i >= 0; i--) {
+    if (isSuppressed(merged[i], learned)) {
+      result.suppressed.push(merged[i]);
+      merged.splice(i, 1);
+    }
+  }
+  if (result.suppressed.length) {
+    result.notes.push(
+      `${result.suppressed.length} ${result.suppressed.length === 1 ? 'hallazgo no se muestra porque está' : 'hallazgos no se muestran porque están'} en ${config.learningsFile}.`,
+    );
+  }
+
+  merged.sort(
+    (a, b) =>
+      SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity] ||
+      (a.source === 'rule' ? -1 : 1) - (b.source === 'rule' ? -1 : 1) ||
+      (b.confidence ?? 0) - (a.confidence ?? 0),
+  );
+
+  const topRank = merged.length ? SEVERITY_RANK[merged[0].severity] : -1;
+  result.light = topRank >= SEVERITY_RANK.major ? 'red' : topRank >= SEVERITY_RANK.minor ? 'yellow' : 'green';
+  result.blocked = config.gate !== 'none' && topRank >= SEVERITY_RANK[config.gate];
+
+  // Anything major or worse is always shown (it is what blocks a deploy); the cap only trims minor noise.
+  const visible = merged.filter((f) => SEVERITY_RANK[f.severity] >= SEVERITY_RANK[config.minSeverity]);
+  const serious = visible.filter((f) => SEVERITY_RANK[f.severity] >= SEVERITY_RANK.major);
+  const rest = visible.filter((f) => SEVERITY_RANK[f.severity] < SEVERITY_RANK.major);
+  const room = Math.max(0, config.maxFindings - serious.length);
+  result.findings = [...serious, ...rest.slice(0, room)];
+  result.hidden = rest.slice(room);
+  result.hiddenCount = result.hidden.length;
+  if (result.costUsd > 0) result.monthSpentUsd = recordSpend(result.costUsd);
+  result.durationMs = Date.now() - started;
+  return result;
+}

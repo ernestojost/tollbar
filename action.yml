@@ -1,0 +1,54 @@
+name: tollbar
+description: Code review with your own AI before you ship. Rules first, AI on top, comments on the PR.
+author: tollbar
+branding:
+  icon: shield
+  color: orange
+
+inputs:
+  gate:
+    description: Fail the job if there is a finding of this severity or worse (critical, major, minor, none). Empty = use .tollbar.yml.
+    default: ''
+  model:
+    description: Model for the AI (overrides .tollbar.yml).
+    default: ''
+  args:
+    description: Extra arguments for "tollbar github" (e.g. "--no-ai --max-findings 10").
+    default: ''
+  github-token:
+    description: Token used to post comments. Needs pull-requests write (and contents write to comment on commits).
+    default: ${{ github.token }}
+  install-claude:
+    description: Install Claude Code so provider "claude-cli" can use CLAUDE_CODE_OAUTH_TOKEN (your own subscription).
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 24
+
+    - name: Install tollbar
+      shell: bash
+      run: npm ci --omit=dev --no-audit --no-fund --prefix "$GITHUB_ACTION_PATH"
+
+    - name: Install Claude Code
+      if: inputs.install-claude == 'true'
+      shell: bash
+      run: npm install -g @anthropic-ai/claude-code --no-audit --no-fund
+
+    - name: Review
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        TOLLBAR_GATE: ${{ inputs.gate }}
+        TOLLBAR_MODEL: ${{ inputs.model }}
+        TOLLBAR_ARGS: ${{ inputs.args }}
+      run: |
+        set -o pipefail
+        opts=()
+        if [ -n "$TOLLBAR_GATE" ]; then opts+=(--gate "$TOLLBAR_GATE"); fi
+        if [ -n "$TOLLBAR_MODEL" ]; then opts+=(--model "$TOLLBAR_MODEL"); fi
+        # shellcheck disable=SC2086
+        node "$GITHUB_ACTION_PATH/bin/tollbar.mjs" github "${opts[@]}" $TOLLBAR_ARGS

@@ -1,0 +1,310 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { parseArgs } from 'node:util';
+import { CONFIG_FILES, CONFIG_TEMPLATE } from './config.ts';
+import { gitDir, markDeploy, repoRoot } from './git.ts';
+import { appendHistory } from './history.ts';
+import { renderJson, renderMarkdown, renderText } from './report.ts';
+import { review, type ReviewResult } from './review.ts';
+import { SEVERITIES, type Finding, type Severity } from './types.ts';
+
+const VERSION = '0.1.0';
+
+const HELP = `tollbar ${VERSION}: revisión de código con tu propia IA, antes de deployar.
+
+Uso:
+  tollbar review [opciones]   Revisa cambios (por defecto: lo sin commitear, o el último commit)
+  tollbar mark-deploy         Marca el commit actual como deployado
+  tollbar init                Crea .tollbar.yml con la configuración por defecto
+  tollbar ignore <n> [--reason "por qué"] [--rule [--path glob]]
+                              Falsa alarma: la anota en .tollbar/learnings.md y no se vuelve a marcar
+                              (n = número en la última revisión; --rule = la regla entera en ese archivo o glob)
+  tollbar github              Dentro de GitHub Actions: revisa el PR o el push y publica los comentarios
+  tollbar hook install [--ai] [--local]
+                              Engancha tollbar a Claude Code: revisa al terminar cada tarea y le
+                              devuelve al agente lo que haya que arreglar
+  tollbar stats               Cuántos hallazgos se arreglaron, cuántos fueron falsas alarmas
+  tollbar eval [--limit 10] [--no-ai]
+                              ¿Habría visto tollbar los bugs que arreglaste? (usa tus commits "fix")
+  tollbar drift --ssh u@host --path /dir [--ref c] [--ignore glob] [--strict]
+                              Compara el servidor contra el último deploy: archivos editados a mano,
+                              faltantes o que no están en git (--strict sale con código 3 si hay
+                              archivos editados a mano, que un deploy pisaría)
+
+Qué revisar:
+  --since-deploy              Todo lo que cambió desde el último "tollbar mark-deploy"
+  --base <rama>               Cambios de esta rama contra <rama> (ej. main)
+  --commit <sha>              Un commit puntual
+  --uncommitted               Solo lo que todavía no commiteaste
+  --all                       Todo el proyecto, como si fuera nuevo (auditoría de un proyecto heredado)
+
+Opciones:
+  --gate <nivel>              Sale con código 2 si hay algo de ese nivel o peor (critical|major|minor)
+  --no-ai                     Solo reglas, sin IA
+  --model <modelo>            Modelo para la IA (ej. haiku, sonnet, opus)
+  --format <text|markdown|json>
+  --max-findings <n>          Cuántos hallazgos mostrar (por defecto 7)
+  --min-severity <nivel>      Ocultar lo que esté debajo de este nivel
+  --offline                   No consultar npm para validar paquetes
+  --notify                    Mandar el resultado por Telegram (TOLLBAR_TELEGRAM_TOKEN y TOLLBAR_TELEGRAM_CHAT)
+  --quiet                     Sin mensajes de progreso
+  -h, --help / -v, --version
+
+Códigos de salida: 0 ok · 1 error · 2 bloqueado por --gate · 3 drift con --strict`;
+
+interface LastReview {
+  findings: Finding[];
+  hidden: Finding[];
+}
+
+function lastReviewPath(root: string): string {
+  return join(gitDir(root), 'tollbar', 'last-review.json');
+}
+
+/** Keeps the last review so "tollbar ignore 3" can refer to a finding by its number. */
+function saveLastReview(r: ReviewResult): void {
+  try {
+    const p = lastReviewPath(r.root);
+    mkdirSync(dirname(p), { recursive: true });
+    writeFileSync(p, JSON.stringify({ findings: r.findings, hidden: r.hidden } satisfies LastReview), 'utf8');
+  } catch {}
+}
+
+function readLastReview(root: string): LastReview {
+  try {
+    return JSON.parse(readFileSync(lastReviewPath(root), 'utf8')) as LastReview;
+  } catch {
+    throw new Error('No hay una revisión anterior en este repo: corré "tollbar review" primero.');
+  }
+}
+
+function sev(v: string | undefined, flag: string): Severity | undefined {
+  if (v === undefined) return undefined;
+  if ((SEVERITIES as string[]).includes(v)) return v as Severity;
+  throw new Error(`${flag} tiene que ser uno de: ${SEVERITIES.join(', ')}`);
+}
+
+async function main(argv: string[]): Promise<number> {
+  const { values, positionals } = parseArgs({
+    args: argv,
+    allowPositionals: true,
+    options: {
+      'since-deploy': { type: 'boolean' },
+      base: { type: 'string' },
+      commit: { type: 'string' },
+      uncommitted: { type: 'boolean' },
+      gate: { type: 'string' },
+      'no-ai': { type: 'boolean' },
+      model: { type: 'string' },
+      format: { type: 'string', default: 'text' },
+      'max-findings': { type: 'string' },
+      'min-severity': { type: 'string' },
+      offline: { type: 'boolean' },
+      notify: { type: 'boolean' },
+      ssh: { type: 'string' },
+      path: { type: 'string' },
+      ref: { type: 'string' },
+      strict: { type: 'boolean' },
+      ignore: { type: 'string', multiple: true },
+      all: { type: 'boolean' },
+      reason: { type: 'string' },
+      rule: { type: 'boolean' },
+      ai: { type: 'boolean' },
+      local: { type: 'boolean' },
+      limit: { type: 'string' },
+      quiet: { type: 'boolean', short: 'q' },
+      help: { type: 'boolean', short: 'h' },
+      version: { type: 'boolean', short: 'v' },
+    },
+  });
+
+  if (values.version) {
+    console.log(VERSION);
+    return 0;
+  }
+  const cmd = positionals[0] ?? (values.help ? 'help' : 'review');
+  if (values.help || cmd === 'help') {
+    console.log(HELP);
+    return 0;
+  }
+
+  const cwd = process.cwd();
+  const format = values.format ?? 'text';
+  if (!['text', 'markdown', 'json'].includes(format)) throw new Error('--format tiene que ser text, markdown o json');
+
+  if (cmd === 'mark-deploy') {
+    const sha = markDeploy(repoRoot(cwd));
+    console.log(`Deploy marcado en ${sha}. La próxima vez: tollbar review --since-deploy`);
+    return 0;
+  }
+
+  if (cmd === 'init') {
+    const root = repoRoot(cwd);
+    const existing = CONFIG_FILES.find((f) => existsSync(join(root, f)));
+    if (existing) {
+      console.error(`Ya existe ${existing}; no lo toco.`);
+      return 1;
+    }
+    writeFileSync(join(root, '.tollbar.yml'), CONFIG_TEMPLATE, 'utf8');
+    console.log('Creado .tollbar.yml');
+    return 0;
+  }
+
+  if (cmd === 'hook') {
+    const sub = positionals[1];
+    const { claudeStop, installHook } = await import('./hook.ts');
+    if (sub === 'install') {
+      const r = installHook(cwd, { ai: Boolean(values.ai), local: Boolean(values.local) });
+      console.log(
+        `${r.replaced ? 'Actualizado' : 'Agregado'} el hook Stop en ${r.path}:\n  ${r.command}\n\n` +
+          `Desde ahora, cuando Claude Code termine una tarea en este repo, tollbar revisa lo que quedó sin commitear` +
+          ` y, si hay algo importante, se lo devuelve para que lo arregle antes de decir "listo".` +
+          (values.ai ? '' : '\nCon --ai también revisa la lógica (tarda más: 15-40 s por vez).'),
+      );
+      return 0;
+    }
+    if (sub === 'claude-stop') {
+      let raw = '';
+      for await (const chunk of process.stdin) raw += chunk;
+      let input = {};
+      try {
+        input = raw.trim() ? JSON.parse(raw) : {};
+      } catch {
+        // malformed input from the caller: behave as if nothing was sent
+      }
+      if (process.env.TOLLBAR_HOOK_LOG) {
+        try {
+          writeFileSync(process.env.TOLLBAR_HOOK_LOG, `${new Date().toISOString()} ${raw.trim()}\n`, { flag: 'a' });
+        } catch {}
+      }
+      const d = await claudeStop(input, { ai: Boolean(values.ai), gate: sev(values.gate, '--gate') ?? 'major' });
+      if (d.result) saveLastReview(d.result);
+      if (d.block) process.stdout.write(JSON.stringify({ decision: 'block', reason: d.reason }) + '\n');
+      return 0;
+    }
+    throw new Error('Uso: tollbar hook install [--ai] [--local]  ·  tollbar hook claude-stop (lo llama Claude Code)');
+  }
+
+  if (cmd === 'stats') {
+    const { computeStats, renderStats } = await import('./stats.ts');
+    const s = computeStats(cwd);
+    console.log(format === 'json' ? JSON.stringify(s, null, 2) : renderStats(s));
+    return 0;
+  }
+
+  if (cmd === 'eval') {
+    const { runEval, renderEval } = await import('./eval.ts');
+    const limit = values.limit ? Number(values.limit) : 10;
+    const ai = !values['no-ai'];
+    const r = await runEval({ cwd, limit, ai, model: values.model, onProgress: values.quiet ? undefined : (m) => console.error(m) });
+    console.log(format === 'json' ? JSON.stringify(r, null, 2) : renderEval(r, ai));
+    return 0;
+  }
+
+  if (cmd === 'ignore') {
+    const target = positionals[1];
+    if (!target) throw new Error('Uso: tollbar ignore <número o id> [--reason "por qué"] [--rule [--path glob]]');
+    const root = repoRoot(cwd);
+    const last = readLastReview(root);
+    const pool = [...last.findings, ...last.hidden];
+    const f = /^\d+$/.test(target) ? last.findings[Number(target) - 1] : pool.find((x) => x.id.startsWith(target));
+    if (!f) throw new Error(`No encuentro el hallazgo "${target}" en la última revisión (${last.findings.length} hallazgos).`);
+    const { addLearning, findingEntry, ruleEntry } = await import('./learnings.ts');
+    const { loadConfig } = await import('./config.ts');
+    const file = loadConfig(root).learningsFile;
+    let entry: string;
+    if (values.rule) {
+      if (!f.rule) throw new Error('Ese hallazgo es de la IA, no de una regla: sacá --rule para ignorar solo ese caso.');
+      entry = ruleEntry(f.rule, values.path ?? f.file, values.reason ?? '');
+    } else entry = findingEntry(f, values.reason ?? '');
+    addLearning(root, file, entry);
+    console.log(`Anotado en ${file}:\n${entry}\n\nCommitealo para que valga también en GitHub y para el resto del equipo.`);
+    return 0;
+  }
+
+  if (cmd === 'drift') {
+    if (!values.ssh || !values.path) throw new Error('Uso: tollbar drift --ssh usuario@servidor --path /ruta/en/el/servidor [--ref commit] [--strict]');
+    const { drift, renderDrift, unmangleRemotePath } = await import('./drift.ts');
+    const remotePath = unmangleRemotePath(values.path);
+    const r = drift({ cwd, ssh: values.ssh, path: remotePath, ref: values.ref, ignore: values.ignore });
+    if (format === 'json') console.log(JSON.stringify(r, null, 2));
+    else console.log(renderDrift(r, values.ssh, remotePath));
+    // Only hand-edited files block: a deploy would overwrite them. Missing and extra files are informational.
+    return values.strict && r.modified.length ? 3 : 0;
+  }
+
+  if (cmd === 'github') {
+    const { runGithub } = await import('./github.ts');
+    const outcome = await runGithub({
+      cwd,
+      ai: !values['no-ai'],
+      gate: values.gate === 'none' ? 'none' : sev(values.gate, '--gate'),
+      model: values.model,
+      maxFindings: values['max-findings'] ? Number(values['max-findings']) : undefined,
+      minSeverity: sev(values['min-severity'], '--min-severity'),
+      checkRegistry: values.offline ? false : undefined,
+      onProgress: values.quiet ? undefined : (m) => console.error(m),
+    });
+    if (outcome.learned) console.error(`Aprendizaje anotado en ${outcome.learned.file}: ${outcome.learned.entry}`);
+    const r = outcome.result;
+    if (r) {
+      console.error(renderText(r, false));
+      const p = outcome.posted;
+      console.error(
+        `GitHub: ${p.reviewComments} comentarios nuevos · ${p.resolved} hilos resueltos · resumen ${p.summary === 'none' ? 'no publicado' : p.summary === 'created' ? 'creado' : 'actualizado'}${p.commitComment ? ' · comentario en el commit' : ''}`,
+      );
+    }
+    return r?.blocked ? 2 : 0;
+  }
+
+  if (cmd !== 'review') {
+    console.error(`Comando desconocido: ${cmd}\n\n${HELP}`);
+    return 1;
+  }
+
+  const gateRaw = values.gate;
+  const showProgress = !values.quiet && format === 'text';
+
+  const result = await review({
+    cwd,
+    sinceDeploy: values['since-deploy'],
+    base: values.base,
+    commit: values.commit,
+    uncommitted: values.uncommitted,
+    all: values.all,
+    ai: !values['no-ai'],
+    gate: gateRaw === 'none' ? 'none' : sev(gateRaw, '--gate'),
+    model: values.model,
+    maxFindings: values['max-findings'] ? Number(values['max-findings']) : undefined,
+    minSeverity: sev(values['min-severity'], '--min-severity'),
+    checkRegistry: values.offline ? false : undefined,
+    onProgress: showProgress
+      ? (m) => process.stderr.write(process.stderr.isTTY && !process.env.NO_COLOR ? `\x1b[2m${m}\x1b[0m\n` : `${m}\n`)
+      : undefined,
+  });
+
+  saveLastReview(result);
+  appendHistory(result, 'cli');
+  if (format === 'json') console.log(renderJson(result));
+  else if (format === 'markdown') console.log(renderMarkdown(result));
+  else console.log(renderText(result, Boolean(process.stdout.isTTY) && !process.env.NO_COLOR));
+
+  if (values.notify) {
+    const { sendTelegram, telegramText } = await import('./notify.ts');
+    const project = result.root.split(/[\\/]/).pop() ?? 'repo';
+    const err = await sendTelegram(telegramText(result, project));
+    if (err) console.error(`Aviso: no se mandó el mensaje de Telegram (${err}).`);
+  }
+
+  return result.blocked ? 2 : 0;
+}
+
+main(process.argv.slice(2)).then(
+  (code) => {
+    process.exitCode = code;
+  },
+  (err: Error) => {
+    console.error(`tollbar: ${err.message}`);
+    process.exitCode = 1;
+  },
+);

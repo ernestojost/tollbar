@@ -1,0 +1,326 @@
+import { spawn } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import Anthropic from '@anthropic-ai/sdk';
+import { estimateCost, knownPrice } from './budget.ts';
+import type { AiConfig } from './config.ts';
+import type { LlmDriver, LlmRequest, LlmResponse } from './types.ts';
+
+interface RunResult {
+  stdout: string;
+  stderr: string;
+  code: number | null;
+}
+
+function run(cmd: string, args: string[], input: string, timeoutMs: number, shell: boolean): Promise<RunResult> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(cmd, args, { cwd: tmpdir(), shell, windowsHide: true, timeout: timeoutMs, env: process.env });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.setEncoding('utf8').on('data', (d: string) => (stdout += d));
+    child.stderr.setEncoding('utf8').on('data', (d: string) => (stderr += d));
+    child.on('error', (err) => reject(new Error(`No pude ejecutar "${cmd}": ${err.message}`)));
+    child.on('close', (code, signal) => {
+      if (signal) reject(new Error(`"${cmd}" tardó más de ${Math.round(timeoutMs / 1000)} s y se cortó.`));
+      else resolve({ stdout, stderr, code });
+    });
+    child.stdin.on('error', () => {});
+    child.stdin.end(input, 'utf8');
+  });
+}
+
+/** Pulls the first JSON object out of free text (for providers without structured output). */
+export function extractJson(text: string): unknown {
+  const trimmed = text.trim();
+  try {
+    return JSON.parse(trimmed);
+  } catch {}
+  const fenced = /```(?:json)?\s*([\s\S]*?)```/.exec(trimmed);
+  if (fenced) {
+    try {
+      return JSON.parse(fenced[1]);
+    } catch {}
+  }
+  const start = trimmed.indexOf('{');
+  const end = trimmed.lastIndexOf('}');
+  if (start >= 0 && end > start) {
+    try {
+      return JSON.parse(trimmed.slice(start, end + 1));
+    } catch {}
+  }
+  throw new Error('La IA no devolvió un JSON válido.');
+}
+
+function fullPrompt(req: LlmRequest): string {
+  return req.prefix ? `${req.prefix}\n\n${req.prompt}` : req.prompt;
+}
+
+function jsonInstruction(schema: Record<string, unknown>): string {
+  return `Respondé SOLO con un objeto JSON válido que cumpla este JSON Schema, sin texto antes ni después:\n${JSON.stringify(schema)}`;
+}
+
+// ---------------------------------------------------------------------------
+// Claude Code headless: whatever account the person is logged into (subscription or API key)
+
+function claudeCli(cfg: AiConfig): LlmDriver {
+  return {
+    name: `claude-cli (${cfg.model ?? 'default'})`,
+    async complete(req: LlmRequest): Promise<LlmResponse> {
+      const args = [
+        '-p',
+        '--output-format', 'json',
+        '--tools', '',
+        '--strict-mcp-config',
+        '--setting-sources', '',
+        '--disable-slash-commands',
+        '--no-session-persistence',
+        '--system-prompt', req.system,
+        '--json-schema', JSON.stringify(req.schema),
+      ];
+      if (cfg.model) args.push('--model', cfg.model);
+      if (cfg.effort) args.push('--effort', cfg.effort);
+      const r = await run('claude', args, fullPrompt(req), cfg.timeoutSeconds * 1000, false);
+      let j: any;
+      try {
+        j = JSON.parse(r.stdout);
+      } catch {
+        throw new Error(`claude no devolvió JSON (código ${r.code}): ${(r.stderr || r.stdout).trim().slice(0, 400)}`);
+      }
+      if (j.is_error || j.subtype !== 'success') {
+        throw new Error(`claude devolvió un error: ${String(j.result ?? j.api_error_status ?? j.subtype).slice(0, 400)}`);
+      }
+      const data = j.structured_output ?? extractJson(String(j.result ?? ''));
+      const usage = j.usage ?? {};
+      return {
+        data,
+        costUsd: typeof j.total_cost_usd === 'number' ? j.total_cost_usd : undefined,
+        inputTokens:
+          (usage.input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0),
+        outputTokens: usage.output_tokens,
+        model: Object.keys(j.modelUsage ?? {})[0],
+      };
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Any command that reads the prompt on stdin and prints the answer (codex exec, gemini -p, ollama run ...)
+
+function genericCli(cfg: AiConfig): LlmDriver {
+  const command = cfg.command ?? '';
+  return {
+    name: `cli (${command})`,
+    async complete(req: LlmRequest): Promise<LlmResponse> {
+      const prompt = `${req.system}\n\n${fullPrompt(req)}\n\n${jsonInstruction(req.schema)}`;
+      let lastErr: Error | null = null;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const r = await run(command, [], prompt, cfg.timeoutSeconds * 1000, true);
+        if (r.code !== 0 && !r.stdout.trim()) {
+          throw new Error(`"${command}" terminó con código ${r.code}: ${r.stderr.trim().slice(0, 400)}`);
+        }
+        try {
+          return { data: extractJson(r.stdout) };
+        } catch (err) {
+          lastErr = err as Error;
+        }
+      }
+      throw lastErr ?? new Error('La IA no respondió.');
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Anthropic API through the official SDK
+
+/** Models where the server-side refusal fallback applies (security reviews can trip safety classifiers). */
+const FALLBACK_MODELS = /^claude-(opus-5|fable-5|mythos-5|sonnet-5-5)/;
+/** Older models that reject the effort parameter. */
+const NO_EFFORT_MODELS = /^claude-(haiku-4-5|sonnet-4-5|opus-4-[01]|3)/;
+
+function anthropicApi(cfg: AiConfig): LlmDriver {
+  const model = cfg.model ?? 'claude-opus-5-5';
+  const apiKey = cfg.apiKeyEnv ? process.env[cfg.apiKeyEnv] : undefined;
+  if (cfg.apiKeyEnv && cfg.apiKeyEnv !== 'ANTHROPIC_API_KEY' && !apiKey) {
+    throw new Error(`La variable ${cfg.apiKeyEnv} está vacía: ahí tiene que estar tu API key de Anthropic.`);
+  }
+  // Without an explicit key the SDK resolves ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN or an `ant auth login` profile.
+  const client = new Anthropic({
+    ...(apiKey ? { apiKey } : {}),
+    ...(cfg.baseUrl ? { baseURL: cfg.baseUrl } : {}),
+    timeout: cfg.timeoutSeconds * 1000,
+    maxRetries: 2,
+  });
+  const useFallbacks = cfg.fallbacks && FALLBACK_MODELS.test(model);
+  const effort = cfg.effort ?? (NO_EFFORT_MODELS.test(model) ? undefined : 'high');
+
+  return {
+    name: `anthropic (${model})`,
+    async complete(req: LlmRequest): Promise<LlmResponse> {
+      const content: Anthropic.Beta.BetaTextBlockParam[] = [];
+      if (req.prefix) content.push({ type: 'text', text: req.prefix, cache_control: { type: 'ephemeral' } });
+      content.push({ type: 'text', text: req.prompt });
+
+      let message: Anthropic.Beta.BetaMessage;
+      try {
+        const stream = client.beta.messages.stream({
+          model,
+          max_tokens: 64000,
+          system: req.system,
+          messages: [{ role: 'user', content }],
+          output_config: {
+            ...(effort ? { effort } : {}),
+            format: { type: 'json_schema', schema: req.schema },
+          },
+          ...(useFallbacks ? { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const } : {}),
+        });
+        message = await stream.finalMessage();
+      } catch (err) {
+        if (err instanceof Anthropic.AuthenticationError) {
+          throw new Error('Anthropic rechazó la API key (401). Revisá ANTHROPIC_API_KEY o ai.api_key_env.');
+        }
+        if (err instanceof Anthropic.PermissionDeniedError) {
+          throw new Error(`Tu cuenta de Anthropic no tiene acceso a ${model} (403).`);
+        }
+        if (err instanceof Anthropic.NotFoundError) {
+          throw new Error(`Anthropic no encuentra el modelo "${model}" (404). Revisá ai.model.`);
+        }
+        if (err instanceof Anthropic.RateLimitError) {
+          throw new Error('Anthropic: límite de uso alcanzado (429). Probá en un rato o con un modelo más chico.');
+        }
+        if (err instanceof Anthropic.BadRequestError) {
+          throw new Error(`Anthropic rechazó el pedido (400): ${err.message.slice(0, 300)}`);
+        }
+        if (err instanceof Anthropic.APIError) {
+          throw new Error(`Error de la API de Anthropic${err.status ? ` (${err.status})` : ''}: ${err.message.slice(0, 300)}`);
+        }
+        throw err;
+      }
+
+      if (message.stop_reason === 'refusal') {
+        const cat = message.stop_details && 'category' in message.stop_details ? message.stop_details.category : null;
+        throw new Error(`el modelo se negó a revisar este cambio${cat ? ` (filtro de seguridad: ${cat})` : ''}`);
+      }
+      if (message.stop_reason === 'max_tokens') throw new Error('la respuesta de la IA quedó cortada (max_tokens).');
+
+      const text = message.content
+        .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text')
+        .map((b) => b.text)
+        .join('');
+      const u = message.usage;
+      const usage = {
+        input: u.input_tokens,
+        output: u.output_tokens,
+        cacheRead: u.cache_read_input_tokens ?? 0,
+        cacheWrite: u.cache_creation_input_tokens ?? 0,
+      };
+      const price = knownPrice(message.model ?? model, cfg.price);
+      return {
+        data: extractJson(text),
+        costUsd: price ? estimateCost(price, usage) : undefined,
+        inputTokens: usage.input + usage.cacheRead + usage.cacheWrite,
+        outputTokens: usage.output,
+        model: message.model,
+      };
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// OpenAI-compatible chat completions: OpenAI, OpenRouter, Gemini, Ollama, DeepSeek, Groq...
+
+type ResponseFormatMode = 'json_schema' | 'json_object' | 'none';
+
+function openaiCompatible(cfg: AiConfig): LlmDriver {
+  const base = (cfg.baseUrl ?? '').replace(/\/+$/, '');
+  const key = cfg.apiKeyEnv ? process.env[cfg.apiKeyEnv] : undefined;
+  if (cfg.apiKeyEnv && !key && cfg.provider !== 'ollama') {
+    throw new Error(`La variable ${cfg.apiKeyEnv} está vacía: ahí tiene que estar tu API key de ${cfg.provider}.`);
+  }
+  let mode: ResponseFormatMode = 'json_schema';
+
+  async function post(req: LlmRequest, m: ResponseFormatMode): Promise<Response> {
+    const user = m === 'json_schema' ? fullPrompt(req) : `${fullPrompt(req)}\n\n${jsonInstruction(req.schema)}`;
+    const body: Record<string, unknown> = {
+      model: cfg.model,
+      messages: [
+        { role: 'system', content: req.system },
+        { role: 'user', content: user },
+      ],
+    };
+    if (m === 'json_schema') {
+      body.response_format = { type: 'json_schema', json_schema: { name: 'tollbar_review', schema: req.schema, strict: true } };
+    } else if (m === 'json_object') body.response_format = { type: 'json_object' };
+    return fetch(`${base}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(key ? { authorization: `Bearer ${key}` } : {}),
+        ...(cfg.provider === 'openrouter' ? { 'x-title': 'tollbar' } : {}),
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(cfg.timeoutSeconds * 1000),
+    });
+  }
+
+  return {
+    name: `${cfg.provider} (${cfg.model})`,
+    async complete(req: LlmRequest): Promise<LlmResponse> {
+      let res: Response;
+      try {
+        res = await post(req, mode);
+        // Providers that don't support structured output answer 400/422: step down to plain JSON, then to no format.
+        while ((res.status === 400 || res.status === 422) && mode !== 'none') {
+          mode = mode === 'json_schema' ? 'json_object' : 'none';
+          res = await post(req, mode);
+        }
+      } catch (err) {
+        const e = err as Error;
+        if (e.name === 'TimeoutError') throw new Error(`${cfg.provider} tardó más de ${cfg.timeoutSeconds} s.`);
+        throw new Error(`No pude conectar con ${base}: ${e.message}${cfg.provider === 'ollama' ? ' (¿está corriendo "ollama serve"?)' : ''}`);
+      }
+      const raw = await res.text();
+      if (!res.ok) {
+        const hint = res.status === 401 ? ' Revisá la API key.' : res.status === 404 ? ' Revisá ai.model y ai.base_url.' : '';
+        throw new Error(`${cfg.provider} respondió ${res.status}.${hint} ${raw.slice(0, 300)}`);
+      }
+      let j: any;
+      try {
+        j = JSON.parse(raw);
+      } catch {
+        throw new Error(`${cfg.provider} no devolvió JSON: ${raw.slice(0, 200)}`);
+      }
+      const choice = j.choices?.[0];
+      const text = choice?.message?.content ?? '';
+      if (!text && choice?.message?.refusal) throw new Error(`el modelo se negó: ${String(choice.message.refusal).slice(0, 200)}`);
+      if (choice?.finish_reason === 'length') throw new Error('la respuesta de la IA quedó cortada (límite de tokens).');
+      const input = j.usage?.prompt_tokens ?? 0;
+      const output = j.usage?.completion_tokens ?? 0;
+      const price = knownPrice(cfg.model, cfg.price);
+      return {
+        data: extractJson(String(text)),
+        costUsd: price ? estimateCost(price, { input, output }) : undefined,
+        inputTokens: input,
+        outputTokens: output,
+        model: j.model ?? cfg.model,
+      };
+    },
+  };
+}
+
+export function makeDriver(cfg: AiConfig): LlmDriver | null {
+  switch (cfg.provider) {
+    case 'claude-cli':
+      return claudeCli(cfg);
+    case 'cli':
+      return genericCli(cfg);
+    case 'anthropic':
+      return anthropicApi(cfg);
+    case 'openai':
+    case 'openrouter':
+    case 'gemini':
+    case 'ollama':
+    case 'openai-compatible':
+      return openaiCompatible(cfg);
+    default:
+      return null;
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "name": "tollbar",
+  "version": "0.1.0",
+  "description": "Code review with your own AI, for people who ship without PRs. Rules first, AI on top.",
+  "type": "module",
+  "bin": {
+    "tollbar": "bin/tollbar.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts",
+    "prepublishOnly": "npm run build && npm run typecheck && npm test"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2"
+  },
+  "files": [
+    "bin",
+    "dist",
+    "README.md",
+    "README.es.md",
+    "LICENSE",
+    "action.yml",
+    "examples"
+  ],
+  "keywords": [
+    "code-review",
+    "ai",
+    "claude",
+    "llm",
+    "linter",
+    "wordpress",
+    "php",
+    "github-action",
+    "pre-deploy",
+    "vibe-coding"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ernestojost/tollbar.git"
+  },
+  "homepage": "https://github.com/ernestojost/tollbar#readme",
+  "bugs": {
+    "url": "https://github.com/ernestojost/tollbar/issues"
+  }
+}

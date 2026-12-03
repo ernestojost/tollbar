@@ -1,0 +1,128 @@
+import { builtinModules } from 'node:module';
+import type { Finding } from '../types.ts';
+import { clip, ext, JS_EXT, ruleFinding, type Rule, type RuleContext } from './common.ts';
+
+const IMPORT_RE =
+  /(?:(?<![@\w.$])import\s+(?:type\s+)?(?:[\w*{}\s,]+\s+from\s+)?|\bimport\s*\(\s*|\brequire\s*\(\s*|\bexport\s+(?:\*|\{[^}]*\})\s+from\s+)['"]([^'"]+)['"]/g;
+
+const BUILTINS = new Set([...builtinModules, ...builtinModules.map((m) => `node:${m}`)]);
+
+/** Returns the npm package name for a bare import, or null for relative, aliased or virtual imports. */
+export function packageName(spec: string): string | null {
+  if (!spec || spec.startsWith('.') || spec.startsWith('/') || spec.startsWith('#') || spec.startsWith('~')) return null;
+  if (spec.startsWith('@/') || spec.startsWith('$') || spec.includes(':')) return null; // aliases, virtual:, astro:, node:, http:
+  if (/^[A-Z]/.test(spec)) return null;
+  const parts = spec.split('/');
+  const name = spec.startsWith('@') ? (parts.length >= 2 ? `${parts[0]}/${parts[1]}` : null) : parts[0];
+  if (!name || BUILTINS.has(name)) return null;
+  if (!/^(@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*$/.test(name)) return null;
+  return name;
+}
+
+interface PackageJson {
+  path: string;
+  deps: Set<string>;
+  workspaceNames: Set<string>;
+}
+
+const registryCache = new Map<string, Promise<boolean | null>>();
+
+/** true = exists, false = does not exist, null = could not check. */
+export function existsInNpm(name: string): Promise<boolean | null> {
+  let p = registryCache.get(name);
+  if (!p) {
+    const url = `https://registry.npmjs.org/${name.replace('/', '%2f')}`;
+    p = fetch(url, { method: 'GET', headers: { accept: 'application/vnd.npm.install-v1+json' }, signal: AbortSignal.timeout(8000) })
+      .then((r) => (r.status === 404 ? false : r.ok ? true : null))
+      .catch(() => null);
+    registryCache.set(name, p);
+  }
+  return p;
+}
+
+function findPackageJson(filePath: string, ctx: RuleContext, cache: Map<string, PackageJson | null>): PackageJson | null {
+  const parts = filePath.split('/');
+  parts.pop();
+  while (true) {
+    const dir = parts.join('/');
+    const pjPath = dir ? `${dir}/package.json` : 'package.json';
+    if (!cache.has(pjPath)) {
+      const raw = ctx.readFile(pjPath);
+      if (raw) {
+        try {
+          const j = JSON.parse(raw);
+          const deps = new Set<string>();
+          for (const key of ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies']) {
+            for (const d of Object.keys(j[key] ?? {})) deps.add(d);
+          }
+          const workspaceNames = new Set<string>();
+          if (j.name) workspaceNames.add(j.name);
+          cache.set(pjPath, { path: pjPath, deps, workspaceNames });
+        } catch {
+          cache.set(pjPath, null);
+        }
+      } else cache.set(pjPath, null);
+    }
+    const found = cache.get(pjPath);
+    if (found) return found;
+    if (!dir) return null;
+    parts.pop();
+  }
+}
+
+export function makeImportsRule(): Rule {
+  const pjCache = new Map<string, PackageJson | null>();
+  return {
+    id: 'phantom-import',
+    async check(file, ctx) {
+      if (!JS_EXT.has(ext(file.path)) || file.status === 'deleted') return [];
+      const pj = findPackageJson(file.path, ctx, pjCache);
+      if (!pj) return [];
+      const seen = new Set<string>();
+      const out: Finding[] = [];
+      for (const l of file.added) {
+        IMPORT_RE.lastIndex = 0;
+        let m: RegExpExecArray | null;
+        while ((m = IMPORT_RE.exec(l.text))) {
+          const name = packageName(m[1]);
+          if (!name || seen.has(name) || pj.deps.has(name) || pj.workspaceNames.has(name)) continue;
+          if (name.startsWith('@types/')) continue;
+          seen.add(name);
+          const exists = ctx.checkRegistry ? await existsInNpm(name) : null;
+          if (exists === false) {
+            out.push(
+              ruleFinding({
+                rule: 'phantom-import',
+                file: file.path,
+                line: l.n,
+                severity: 'critical',
+                category: 'ai-slop',
+                title: `El paquete "${name}" no existe en npm`,
+                explanation:
+                  'El código importa un paquete que no existe. Suele pasar cuando la IA inventa un nombre. Es peligroso: alguien puede publicar un paquete con ese nombre y meter código malicioso (se llama slopsquatting).',
+                fix: `Buscá el paquete correcto (o si es un archivo propio, usá una ruta relativa como "./${name}"). No instales "${name}" sin revisar qué es.`,
+                evidence: clip(l.text),
+              }),
+            );
+          } else {
+            out.push(
+              ruleFinding({
+                rule: 'undeclared-import',
+                file: file.path,
+                line: l.n,
+                severity: 'major',
+                category: 'bug',
+                title: `Se usa "${name}" pero no está en ${pj.path}`,
+                explanation:
+                  'El paquete no figura en las dependencias. En tu máquina puede andar porque está instalado de rebote, pero en el servidor o en otra máquina el build se rompe.',
+                fix: `Agregalo con npm install ${name} (o revisá si el nombre está mal escrito).`,
+                evidence: clip(l.text),
+              }),
+            );
+          }
+        }
+      }
+      return out;
+    },
+  };
+}

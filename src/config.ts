@@ -1,0 +1,231 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { parse } from 'yaml';
+import { SEVERITIES, type Severity } from './types.ts';
+
+export const PROVIDERS = [
+  'claude-cli',
+  'cli',
+  'anthropic',
+  'openai',
+  'openrouter',
+  'gemini',
+  'ollama',
+  'openai-compatible',
+  'none',
+] as const;
+
+export type ProviderName = (typeof PROVIDERS)[number];
+
+export type Effort = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+
+export interface Price {
+  /** US$ per million input tokens. */
+  input: number;
+  /** US$ per million output tokens. */
+  output: number;
+}
+
+export interface AiConfig {
+  provider: ProviderName;
+  /** Model name passed to the provider (e.g. "sonnet" for claude-cli, "claude-opus-5-5" for anthropic). */
+  model?: string;
+  /** For provider "cli": the command that reads the prompt on stdin and prints the answer. */
+  command?: string;
+  /** Name of the environment variable that holds the API key. */
+  apiKeyEnv?: string;
+  /** For OpenAI-compatible providers. */
+  baseUrl?: string;
+  /** Anthropic: how much the model thinks (low…max). */
+  effort?: Effort;
+  /** Anthropic: retry on another model server-side if the first one declines (security code can trip safety filters). */
+  fallbacks: boolean;
+  /** Overrides the built-in price table, used for the cost estimate and the budget. */
+  price?: Price;
+  /** Run a second, skeptical pass that tries to refute each AI finding. */
+  verify: boolean;
+  timeoutSeconds: number;
+}
+
+export interface Config {
+  ai: AiConfig;
+  /** Monthly cap in US$ for this machine; when reached, reviews run with rules only. */
+  budgetUsdMonth?: number;
+  language: string;
+  gate: Severity | 'none';
+  minSeverity: Severity;
+  maxFindings: number;
+  ignore: string[];
+  disabledRules: string[];
+  rulesFiles: string[];
+  learningsFile: string;
+  /** Look up imported npm packages in the public registry to catch invented names. */
+  checkRegistry: boolean;
+  /** Where the config was loaded from, if anywhere. */
+  source?: string;
+}
+
+export const DEFAULT_IGNORE = [
+  'package-lock.json',
+  'yarn.lock',
+  'pnpm-lock.yaml',
+  'composer.lock',
+  'bun.lockb',
+  '*.lock',
+  '*.min.js',
+  '*.min.css',
+  '*.map',
+  '*.snap',
+  'node_modules/**',
+  'vendor/**',
+  'dist/**',
+  'build/**',
+  '.next/**',
+  '.astro/**',
+  'coverage/**',
+];
+
+export const DEFAULT_RULES_FILES = [
+  'CLAUDE.md',
+  'AGENTS.md',
+  '.cursorrules',
+  '.github/copilot-instructions.md',
+  '.tollbar/rules.md',
+];
+
+export const CONFIG_FILES = ['.tollbar.yml', '.tollbar.yaml'];
+
+/** Default model and key variable per provider. Providers without a default model require `ai.model`. */
+export const PROVIDER_DEFAULTS: Partial<Record<ProviderName, { model?: string; apiKeyEnv?: string; baseUrl?: string }>> = {
+  'claude-cli': { model: 'sonnet' },
+  anthropic: { model: 'claude-opus-5-5', apiKeyEnv: 'ANTHROPIC_API_KEY' },
+  openai: { apiKeyEnv: 'OPENAI_API_KEY', baseUrl: 'https://api.openai.com/v1' },
+  openrouter: { apiKeyEnv: 'OPENROUTER_API_KEY', baseUrl: 'https://openrouter.ai/api/v1' },
+  gemini: { apiKeyEnv: 'GEMINI_API_KEY', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai' },
+  ollama: { baseUrl: 'http://localhost:11434/v1' },
+};
+
+function isSeverity(v: unknown): v is Severity {
+  return typeof v === 'string' && (SEVERITIES as string[]).includes(v);
+}
+
+function commandExists(cmd: string): boolean {
+  const r = spawnSync(cmd, ['--version'], { stdio: 'ignore', timeout: 15000, shell: false });
+  return r.status === 0;
+}
+
+function detectProvider(): ProviderName {
+  if (commandExists('claude')) return 'claude-cli';
+  if (process.env.ANTHROPIC_API_KEY) return 'anthropic';
+  return 'none';
+}
+
+export function loadConfig(root: string): Config {
+  let raw: Record<string, any> = {};
+  let source: string | undefined;
+  for (const name of CONFIG_FILES) {
+    const p = join(root, name);
+    if (existsSync(p)) {
+      try {
+        raw = (parse(readFileSync(p, 'utf8')) as Record<string, any>) ?? {};
+      } catch (err) {
+        throw new Error(`No pude leer ${name}: ${(err as Error).message}`);
+      }
+      source = name;
+      break;
+    }
+  }
+
+  const ai = (raw.ai ?? {}) as Record<string, any>;
+  const provider = (ai.provider as ProviderName | undefined) ?? detectProvider();
+  if (!(PROVIDERS as readonly string[]).includes(provider)) {
+    throw new Error(`Proveedor de IA "${provider}" no soportado. Opciones: ${PROVIDERS.join(', ')}.`);
+  }
+  const defaults = PROVIDER_DEFAULTS[provider] ?? {};
+  const model = ai.model ?? defaults.model;
+  if (provider === 'cli' && !ai.command) {
+    throw new Error('Con provider "cli" tenés que poner ai.command, por ejemplo: "codex exec" o "gemini -p".');
+  }
+  if (['openai', 'openrouter', 'gemini', 'ollama', 'openai-compatible'].includes(provider) && !model) {
+    throw new Error(`Con provider "${provider}" tenés que elegir el modelo en ai.model.`);
+  }
+  if (provider === 'openai-compatible' && !ai.base_url) {
+    throw new Error('Con provider "openai-compatible" tenés que poner ai.base_url (ej. https://api.deepseek.com/v1).');
+  }
+  const price =
+    ai.price && Number.isFinite(Number(ai.price.input)) && Number.isFinite(Number(ai.price.output))
+      ? { input: Number(ai.price.input), output: Number(ai.price.output) }
+      : undefined;
+  const effort = ['low', 'medium', 'high', 'xhigh', 'max'].includes(ai.effort) ? (ai.effort as Effort) : undefined;
+  const budget = raw.budget_usd_month === undefined ? undefined : Number(raw.budget_usd_month);
+
+  return {
+    ai: {
+      provider,
+      model,
+      command: ai.command,
+      apiKeyEnv: ai.api_key_env ?? defaults.apiKeyEnv,
+      baseUrl: ai.base_url ?? defaults.baseUrl,
+      effort,
+      fallbacks: ai.fallbacks ?? true,
+      price,
+      verify: ai.verify ?? true,
+      timeoutSeconds: Number(ai.timeout_seconds ?? 300),
+    },
+    budgetUsdMonth: budget !== undefined && Number.isFinite(budget) ? budget : undefined,
+    language: raw.language ?? 'es',
+    gate: raw.gate === 'none' ? 'none' : isSeverity(raw.gate) ? raw.gate : 'none',
+    minSeverity: isSeverity(raw.min_severity) ? raw.min_severity : 'minor',
+    maxFindings: Number(raw.max_findings ?? 7),
+    ignore: [...DEFAULT_IGNORE, ...((raw.ignore as string[]) ?? [])],
+    disabledRules: (raw.disabled_rules as string[]) ?? [],
+    rulesFiles: (raw.rules_files as string[]) ?? DEFAULT_RULES_FILES,
+    learningsFile: raw.learnings_file ?? '.tollbar/learnings.md',
+    checkRegistry: raw.check_registry ?? true,
+    source,
+  };
+}
+
+export const CONFIG_TEMPLATE = `# tollbar: revisión de código con tu propia IA. El costo de la IA va a tu cuenta.
+ai:
+  # Elegí UNA opción:
+  #   claude-cli   tu Claude Code instalado (usa tu suscripción o tu API key)
+  #   cli          cualquier comando que lea el prompt por stdin: "codex exec", "gemini -p", "ollama run qwen2.5-coder"
+  #   anthropic    API de Anthropic con tu ANTHROPIC_API_KEY
+  #   openai       API de OpenAI con tu OPENAI_API_KEY
+  #   openrouter   OpenRouter con tu OPENROUTER_API_KEY (cientos de modelos)
+  #   gemini       API de Google con tu GEMINI_API_KEY
+  #   ollama       modelo local, gratis (más falsas alarmas)
+  #   openai-compatible  cualquier API compatible con OpenAI (poné base_url y api_key_env)
+  #   none         solo reglas, sin IA
+  provider: claude-cli
+  model: sonnet
+  # anthropic: claude-opus-5-5 (por defecto, revisa mejor) · claude-sonnet-5-5 (más barato) · claude-haiku-5-5 (el más barato)
+  # effort: high          # anthropic: low | medium | high | xhigh | max
+  # api_key_env: MI_CLAVE # nombre de la variable de entorno con la clave
+  # base_url: https://api.deepseek.com/v1
+  # price: { input: 2, output: 10 }   # US$ por millón de tokens, para estimar costo con modelos que tollbar no conoce
+  verify: true           # segunda pasada que intenta refutar cada hallazgo
+
+# budget_usd_month: 5    # tope mensual en esta máquina: al llegar, revisa solo con reglas
+
+language: es
+gate: major              # tollbar review --gate: corta con código 2 si hay algo major o peor
+min_severity: minor      # lo que está debajo no se muestra
+max_findings: 7          # tope de detalles menores (lo grave se muestra siempre)
+
+ignore:
+  - "assets/**"
+
+disabled_rules: []       # ej. [debug-print]
+
+# Archivos con reglas del proyecto que la IA tiene que respetar
+rules_files:
+  - CLAUDE.md
+  - AGENTS.md
+  - .tollbar/rules.md
+
+learnings_file: .tollbar/learnings.md
+check_registry: true     # busca en npm los paquetes importados para detectar nombres inventados
+`;

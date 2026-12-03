@@ -1,0 +1,48 @@
+# Copiá este archivo a .github/workflows/tollbar.yml en tu repo.
+# La IA corre con TU cuenta: elegí una opción en "env" y cargá el secreto en
+# Settings → Secrets and variables → Actions.
+name: tollbar
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]        # sacalo si solo querés revisar PRs
+  pull_request_review_comment:
+    types: [created]        # respuestas tipo "ignorar" a un comentario de tollbar: se anotan como aprendizaje
+
+permissions:
+  contents: write           # comentar commits en los push y anotar aprendizajes en .tollbar/learnings.md
+  pull-requests: write      # comentar el PR
+
+concurrency:
+  group: tollbar-${{ github.event.comment.id || github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    if: >-
+      github.event.pull_request.draft != true &&
+      (github.event_name != 'pull_request_review_comment' || github.event.comment.in_reply_to_id)
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0    # tollbar necesita el historial para comparar
+
+      - uses: TU_USUARIO/tollbar@v0
+        with:
+          gate: major       # el job falla si hay algo importante o crítico
+          # install-claude: 'true'   # para la opción B
+        env:
+          # Opción A: API de Anthropic
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Opción B: tu suscripción de Claude (generá el token con `claude setup-token`)
+          # CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # Opción C: otro proveedor (configuralo en .tollbar.yml)
+          # OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          # Sin ninguna clave, tollbar revisa solo con reglas.
+
+# Seguridad: no uses "pull_request_target". En PRs que vienen de forks GitHub no
+# pasa secretos ni deja escribir: tollbar revisa solo con reglas y deja
+# anotaciones en el diff y el resumen en el job.
