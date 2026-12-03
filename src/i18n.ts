@@ -1,6 +1,7 @@
 /**
- * tollbar speaks Spanish and English. The language comes from (in order) TOLLBAR_LANG, the
- * `language` setting in .tollbar.yml, and the system locale; anything that isn't Spanish is English.
+ * tollbar's output is in English. The Spanish strings stay in the code and TOLLBAR_LANG=es still
+ * switches to them (the test suite uses it), but it isn't a documented option: neither the system
+ * locale nor the `language` setting changes the output language any more.
  */
 export type Lang = 'es' | 'en';
 
@@ -12,12 +13,7 @@ export function L(es: string, en: string): Msg {
 }
 
 export function systemLang(): Lang {
-  try {
-    const locale = Intl.DateTimeFormat().resolvedOptions().locale;
-    return /^es\b/i.test(locale) ? 'es' : 'en';
-  } catch {
-    return 'en';
-  }
+  return 'en';
 }
 
 function envLang(): Lang | undefined {
@@ -25,16 +21,16 @@ function envLang(): Lang | undefined {
   return v?.startsWith('es') ? 'es' : v?.startsWith('en') ? 'en' : undefined;
 }
 
-let current: Lang = envLang() ?? systemLang();
+let current: Lang = envLang() ?? 'en';
 
-/** The language the AI should answer in, as configured (may be other than es/en, e.g. "pt"). */
-export function resolveLanguage(configured: unknown): string {
-  return envLang() ?? (typeof configured === 'string' && configured.trim() ? configured.trim().toLowerCase() : systemLang());
+/** The language the AI answers in: English (TOLLBAR_LANG=es only for the test suite). */
+export function resolveLanguage(_configured?: unknown): string {
+  return envLang() ?? 'en';
 }
 
-/** Sets the interface language from a configured language code; codes other than es/en fall back to English. */
-export function setLang(code: string): void {
-  current = envLang() ?? (code.toLowerCase().startsWith('es') ? 'es' : 'en');
+/** Kept for callers that pass a configured language: the output stays English. */
+export function setLang(_code?: string): void {
+  current = envLang() ?? 'en';
 }
 
 export function lang(): Lang {

@@ -69,7 +69,7 @@ tollbar setup --print --profile work --hooks pre-push:ai,claude-stop:rules
 tollbar setup --yes --profile work --hooks pre-push:ai,claude-stop:rules
 ```
 
-Add `--lang en` or `--lang es` if the person wants a language other than the system one. `tollbar setup --help` lists every option. If `tollbar setup` answers "Unknown command", the installed tollbar is too old: `npm install -g @ernestojost/tollbar@latest`.
+`tollbar setup --help` lists every option. If `tollbar setup` answers "Unknown command", the installed tollbar is too old: `npm install -g @ernestojost/tollbar@latest`.
 
 Safety notes:
 
@@ -112,7 +112,7 @@ This reviews uncommitted changes, or the last commit if there are none. It doesn
 
 Check the last line of the output:
 
-- **`AI: claude-cli (...)`** (in Spanish, **`IA: claude-cli (...)`**): the AI review works.
+- **`AI: claude-cli (...)`**: the AI review works.
 - **`no AI (rules only)`** or an error: go back to the test in step 5.
 
 ## 7. Wrap up

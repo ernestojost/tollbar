@@ -2,7 +2,7 @@
 
 **Code review before you deploy, for people who ship without pull requests.** Especially useful when an AI wrote the code.
 
-[Español](README.es.md)
+[Website](https://ernestojost.github.io/tollbar/) · [Full guide](https://ernestojost.github.io/tollbar/guide.html) · [npm](https://www.npmjs.com/package/@ernestojost/tollbar) · [Set it up with your agent](docs/setup.md)
 
 - **Free, no server.** Runs on your machine or in your GitHub Actions, with the AI you already have: your Claude Code, any API, or a local model. AI costs go to your own account.
 - **Rules first, AI on top.** Deterministic rules run instantly with no AI. They catch:
@@ -16,13 +16,11 @@
 - **Plain language.** Every finding is explained simply, and you get a **ready-to-paste prompt for your coding agent**.
 - **No PR needed.** Review everything since the last deploy and block it if something is serious.
 
-> tollbar speaks English and Spanish: it follows your system language. Force one with `language: en` (or `es`) in `.tollbar.yml`, or `TOLLBAR_LANG`.
-
 ## Install
 
 ```bash
 npm install -g @ernestojost/tollbar   # Node.js 20+ and git
-tollbar setup               # 4 questions: where you'll use it, which AI, when to review, language
+tollbar setup               # 3 questions: where you'll use it, which AI, when to review
 tollbar review              # in any repo
 ```
 
@@ -41,7 +39,7 @@ Without any of them, tollbar runs rules only.
 
 The agent follows [docs/setup.md](docs/setup.md). It keeps everything local and asks before touching a repo.
 
-Without questions (agents, scripts): `tollbar setup --yes --profile work --ai claude-cli --hooks pre-push:ai,claude-stop:rules --lang en`. Add `--print` to see the plan without writing anything; `tollbar setup --help` lists every option. API keys never go in the settings file, only the name of the variable that holds them.
+Without questions (agents, scripts): `tollbar setup --yes --profile work --ai claude-cli --hooks pre-push:ai,claude-stop:rules`. Add `--print` to see the plan without writing anything; `tollbar setup --help` lists every option. API keys never go in the settings file, only the name of the variable that holds them.
 
 ## Usage
 
@@ -82,7 +80,6 @@ ai:
   provider: anthropic
   model: claude-sonnet-5-5   # claude-opus-5-5 reviews best; claude-haiku-5-5 is the cheapest
 budget_usd_month: 5          # monthly cap; once reached, reviews run with rules only
-language: en
 ```
 
 **Cost:**
@@ -204,6 +201,10 @@ Many "fix" commits are about design or copy, which no review can see, so read th
 ## Project rules
 
 The AI reads and follows `CLAUDE.md`, `AGENTS.md`, `.cursorrules`, `.github/copilot-instructions.md` and `.tollbar/rules.md`.
+
+## More
+
+The [full guide](https://ernestojost.github.io/tollbar/guide.html) covers every command and setting, with real examples.
 
 ## Development
 

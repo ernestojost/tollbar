@@ -1,6 +1,6 @@
 {
   "name": "@ernestojost/tollbar",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Code review with your own AI, for people who ship without PRs. Rules first, AI on top.",
   "type": "module",
   "bin": {
@@ -28,7 +28,6 @@
     "bin",
     "dist",
     "README.md",
-    "README.es.md",
     "LICENSE",
     "action.yml",
     "examples"

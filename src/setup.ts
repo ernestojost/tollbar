@@ -226,9 +226,8 @@ export function defaultHooks(profile: Profile, ai: AiChoice | undefined, det: De
   };
 }
 
-function defaultLang(det: Detected): Lang {
-  const v = str(det.config.language)?.toLowerCase();
-  return v?.startsWith('es') ? 'es' : v ? 'en' : lang();
+function defaultLang(_det: Detected): Lang {
+  return lang();
 }
 
 // ---------------------------------------------------------------------------
@@ -401,7 +400,6 @@ export function configEdits(a: Answers, det: Detected): ConfigEdit[] {
   const s = profileSettings(a, det);
   const edits: ConfigEdit[] = [
     { path: ['profile'], value: a.profile, comment: t('personal | work | ci (lo eligió tollbar setup)', 'personal | work | ci (chosen with tollbar setup)') },
-    { path: ['language'], value: a.lang, comment: 'es | en' },
   ];
   if (a.ai) {
     const cur = currentAi(det.config);
@@ -906,7 +904,7 @@ export async function askAnswers(p: Prompter, det: Detected, f: SetupFlags, onTe
     p.say('');
     p.say(`${++q}) ${s}`);
   };
-  p.say(t('tollbar: 4 preguntas como mucho y queda andando. Enter acepta lo que está entre [corchetes].', 'tollbar: 4 questions at most and it is ready. Enter accepts what is in [brackets].'));
+  p.say(t('tollbar: 3 preguntas como mucho y queda andando. Enter acepta lo que está entre [corchetes].', 'tollbar: 3 questions at most and it is ready. Enter accepts what is in [brackets].'));
   p.say(t('Podés volver a correr esto cuando quieras para cambiar algo.', 'Run this again any time to change something.'));
 
   const profiles: Profile[] = ['personal', 'work', 'ci'];
@@ -979,18 +977,7 @@ export async function askAnswers(p: Prompter, det: Detected, f: SetupFlags, onTe
     }
   }
 
-  const defLang = f.lang ? parseLang(f.lang) : defaultLang(det);
-  p.say('');
-  let chosen: Lang = defLang;
-  for (;;) {
-    const a = await p.ask(`${++q}) ${t('Idioma', 'Language')}: 1. español  2. English   [${defLang === 'es' ? 1 : 2}] > `);
-    if (!a) break;
-    if (a === '1' || a === '2') {
-      chosen = a === '1' ? 'es' : 'en';
-      break;
-    }
-    p.say(t('   Elegí 1 o 2.', '   Pick 1 or 2.'));
-  }
+  const chosen: Lang = f.lang ? parseLang(f.lang) : defaultLang(det);
 
   return {
     profile,
@@ -1018,7 +1005,6 @@ export function setupHelp(noTerminal = false): string {
     t('                       [--model <modelo>] [--api-key-env <NOMBRE_DE_LA_VARIABLE>] [--base-url <url>] [--command "<comando>"]', '                       [--model <model>] [--api-key-env <VARIABLE_NAME>] [--base-url <url>] [--command "<command>"]'),
     t('  3) Cuándo revisa     --hooks pre-push:ai,claude-stop:rules   (también: deploy, workflow, none)', '  3) When             --hooks pre-push:ai,claude-stop:rules   (also: deploy, workflow, none)'),
     t('                       --local: el hook de Claude Code en .claude/settings.local.json (con work, siempre)', '                       --local: the Claude Code hook in .claude/settings.local.json (always with work)'),
-    t('  4) Idioma            --lang es | en', '  4) Language         --lang es | en'),
     '',
     t('  --yes, -y            no pregunta: lo que no pases queda como está ahora, o como lo sugiere el perfil', "  --yes, -y            asks nothing: what you don't pass stays as it is now, or as the profile suggests"),
     t('  --print              muestra lo que haría, sin escribir nada', '  --print              shows what it would do, without writing anything'),
@@ -1027,7 +1013,7 @@ export function setupHelp(noTerminal = false): string {
     t('  --ask                pregunta aunque la entrada no parezca una terminal (Git Bash con mintty)', "  --ask                asks even if the input doesn't look like a terminal (Git Bash with mintty)"),
     '',
     t('Ejemplo:', 'Example:'),
-    '  tollbar setup --yes --profile work --ai claude-cli --hooks pre-push:ai,claude-stop:rules --lang es',
+    '  tollbar setup --yes --profile work --ai claude-cli --hooks pre-push:ai,claude-stop:rules',
     '',
     t('Las claves de API nunca van en la configuración: quedan en variables de entorno.', 'API keys never go in the settings file: they stay in environment variables.'),
     ...(gitBash ? ['', t('¿Estás en Git Bash y esto sí es una terminal? Probá tollbar setup --ask, o usá PowerShell.', 'In Git Bash and this is a real terminal? Try tollbar setup --ask, or use PowerShell.')] : []),

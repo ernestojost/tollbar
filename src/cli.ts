@@ -9,13 +9,13 @@ import { review, type ReviewResult } from './review.ts';
 import { SEVERITIES, type Finding, type Severity } from './types.ts';
 import { t } from './i18n.ts';
 
-const VERSION = '0.3.0';
+const VERSION = '0.3.1';
 
 const HELP = `tollbar ${VERSION}: revisión de código con tu propia IA, antes de deployar.
 
 Uso:
   tollbar setup               Pregunta cómo lo vas a usar y lo deja andando (re-ejecutable)
-  tollbar setup --yes --profile work --ai claude-cli --hooks pre-push:ai,claude-stop:rules --lang es
+  tollbar setup --yes --profile work --ai claude-cli --hooks pre-push:ai,claude-stop:rules
                               Lo mismo sin preguntas, para agentes y scripts (--print: solo muestra
                               lo que haría; tollbar setup --help: todas las opciones)
   tollbar status [--check]    Qué config, qué IA y qué hooks valen en este repo (--check prueba la IA)
@@ -71,7 +71,7 @@ const HELP_EN = `tollbar ${VERSION}: code review with your own AI, before you de
 
 Usage:
   tollbar setup               Asks how you'll use it and gets it working (run it again any time)
-  tollbar setup --yes --profile work --ai claude-cli --hooks pre-push:ai,claude-stop:rules --lang en
+  tollbar setup --yes --profile work --ai claude-cli --hooks pre-push:ai,claude-stop:rules
                               The same with no questions, for agents and scripts (--print: only show
                               what it would do; tollbar setup --help: every option)
   tollbar status [--check]    Which settings, AI and hooks apply in this repo (--check tests the AI)
@@ -119,7 +119,6 @@ Options:
   --quiet                     No progress messages
   -h, --help / -v, --version
 
-Language: Spanish or English, from the system (force it with language: es|en in .tollbar.yml or TOLLBAR_LANG).
 Exit codes: 0 ok · 1 error (status: something is broken) · 2 blocked by --gate (setup: no terminal
 and no --yes, nothing done) · 3 drift with --strict`;
 

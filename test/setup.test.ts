@@ -202,7 +202,7 @@ test('without a terminal and without --yes: shows the flags, exits 2, writes not
     const res = spawnSync(process.execPath, [BIN, 'setup'], { cwd: r.dir, input: '', encoding: 'utf8', env: { ...process.env, TOLLBAR_CONFIG: cfg, TOLLBAR_LANG: 'es' } });
     assert.equal(res.status, 2, res.stderr);
     assert.match(res.stdout, /no hay una terminal/);
-    assert.match(res.stdout, /tollbar setup --yes --profile work --ai claude-cli --hooks pre-push:ai,claude-stop:rules --lang es/);
+    assert.match(res.stdout, /tollbar setup --yes --profile work --ai claude-cli --hooks pre-push:ai,claude-stop:rules\n/);
     assert.match(res.stdout, /--print/);
     assert.equal(existsSync(cfg), false);
     assert.equal(existsSync(join(r.dir, '.git', 'hooks', 'pre-push')), false);
@@ -230,7 +230,7 @@ test('setup --yes from the command line: --print changes nothing, then it writes
     assert.equal(written.ai.provider, 'none');
     assert.equal(written.check_registry, false);
     assert.equal(written.learnings, 'local');
-    assert.equal(written.language, 'en');
+    assert.equal(written.language, undefined, "the output is always English: no language setting is written");
     assert.match(readFileSync(join(r.dir, '.git', 'hooks', 'pre-push'), 'utf8'), /exec tollbar hook pre-push "\$@"/);
     assert.equal(r.sh('status', '--porcelain'), '', 'the work profile adds nothing to the repo');
 

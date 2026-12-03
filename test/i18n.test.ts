@@ -18,17 +18,17 @@ function english() {
   setLang('en');
 }
 
-test('language resolution: env wins, then config, then system', () => {
-  process.env.TOLLBAR_LANG = 'en';
-  assert.equal(resolveLanguage('es'), 'en');
+test('output is English: neither the config nor the system language changes it', () => {
   delete process.env.TOLLBAR_LANG;
-  assert.equal(resolveLanguage('es'), 'es');
-  assert.equal(resolveLanguage('pt'), 'pt');
-  setLang('pt');
-  assert.equal(lang(), 'en'); // other languages: interface in English, AI answers in pt
+  assert.equal(resolveLanguage('es'), 'en');
+  assert.equal(resolveLanguage('pt'), 'en');
   setLang('es-UY');
+  assert.equal(lang(), 'en');
+  assert.equal(t('hola', 'hi'), 'hi');
+  // TOLLBAR_LANG=es is only for the test suite (the Spanish strings stay in the code).
+  process.env.TOLLBAR_LANG = 'es';
+  setLang();
   assert.equal(lang(), 'es');
-  assert.equal(t('hola', 'hi'), 'hola');
   assert.equal(m(L('hola', 'hi')), 'hola');
 });
 

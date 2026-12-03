@@ -383,7 +383,6 @@ ai:
 
 # budget_usd_month: 5    # tope mensual en esta máquina: al llegar, revisa solo con reglas
 
-# language: es         # es | en (por defecto: el idioma del sistema)
 gate: major              # tollbar review --gate: corta con código 2 si hay algo major o peor
 min_severity: minor      # lo que está debajo no se muestra
 max_findings: 7          # tope de detalles menores (lo grave se muestra siempre)
@@ -426,7 +425,6 @@ ai:
 
 # budget_usd_month: 5    # monthly cap on this machine: once reached, reviews run with rules only
 
-# language: en           # es | en (default: the system language)
 gate: major              # tollbar review --gate: exit 2 if something major or worse shows up
 min_severity: minor      # anything below is not shown
 max_findings: 7          # cap on minor issues (serious ones are always shown)
@@ -456,7 +454,6 @@ ai:
   provider: claude-cli   # tu Claude Code, con la cuenta en la que estés logueado (también la de tu empresa)
   model: sonnet
 # check_registry: false  # no consultar npm por los paquetes importados (en el trabajo: así no salen nombres de paquetes internos)
-# language: es           # es | en (por defecto: el idioma del sistema)
 # gate: major
 # budget_usd_month: 5
 `;
@@ -467,7 +464,6 @@ ai:
   provider: claude-cli   # your Claude Code, with whatever account you're logged into (your company's too)
   model: sonnet
 # check_registry: false  # don't look up imported packages on npm (at work: internal package names never leave)
-# language: en           # es | en (default: the system language)
 # gate: major
 # budget_usd_month: 5
 `;

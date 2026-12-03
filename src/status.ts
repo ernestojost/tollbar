@@ -225,7 +225,7 @@ export function renderStatus(s: Status): string {
   const sub = (label: string) => label.padEnd(18);
   const out: string[] = [];
   const rel = (p: string) => (s.repo ? relative(s.repo.root, p) || p : p);
-  out.push(`tollbar ${s.version} · ${t('perfil', 'profile')}: ${profileLabel(s.profile)} · ${t('idioma', 'language')}: ${s.language}`);
+  out.push(`tollbar ${s.version} · ${t('perfil', 'profile')}: ${profileLabel(s.profile)}`);
 
   out.push(`${col('Config')}${s.personalConfig.path}${s.personalConfig.exists ? '' : t('   (no existe: tollbar setup la crea)', '   (missing: tollbar setup creates it)')}`);
   const rc = s.repoConfig;
