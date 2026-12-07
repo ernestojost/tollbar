@@ -1,0 +1,106 @@
+# tollbar: notes for a security review
+
+This page is for whoever has to approve tollbar at a company. It says what leaves the machine, where it goes, what is written to disk, and how to check all of it yourself. The source is MIT-licensed and short enough to read: https://github.com/ernestojost/tollbar
+
+## In one paragraph
+
+tollbar is a command-line tool that runs on the developer's machine (or in your own CI). It has no server, no account and no telemetry. It reviews a git change in two steps:
+1. Fixed rules run locally.
+2. Optionally, the AI the developer already uses reviews the change. Usually that is the company's Claude through Claude Code.
+
+The only things that leave the machine are listed below, and each one can be checked with `tollbar review --dry-run`.
+
+## What leaves the machine, and where
+
+### 1. The AI review (only if an AI is configured)
+
+**Where it goes:** to the provider in the developer's settings, and nowhere else.
+
+| `provider` | Where the code goes |
+|---|---|
+| `claude-cli` | Wherever the developer's Claude Code sends it: a company Claude account (Team/Enterprise), or Bedrock, Vertex or an internal gateway configured for Claude Code. Company-managed Claude Code settings always apply. |
+| `anthropic` | `api.anthropic.com` (or the `base_url` the developer set) |
+| `openai`, `openrouter`, `gemini` | That provider's official API |
+| `ollama` | A local model; nothing leaves the machine with the default `localhost` address |
+| `openai-compatible`, `cli` | The URL or command the developer configured |
+| `none` | Nowhere: rules only |
+
+**How Claude Code is run:** with `provider: claude-cli`, tollbar starts `claude -p` with no tools, no MCP servers, no slash commands and no session saved. The developer's own hooks, plugins and settings are left out. The only exception is the keys that choose the account or endpoint (`env`, `apiKeyHelper`, AWS/GCP auth helpers), which are passed through a private temporary file that is deleted right after the call. The AI can read only the text tollbar sends; it can't open files or run anything.
+
+**What is sent:**
+- the diff of the change being reviewed;
+- surrounding code of the changed files;
+- short excerpts of other files that use the functions or names that changed (found with `git grep`);
+- the commit messages of the change;
+- project instruction files, if present: `CLAUDE.md`, `AGENTS.md`, `.cursorrules`, `.github/copilot-instructions.md`, `.tollbar/rules.md`;
+- the project's list of recorded false alarms (`.tollbar/learnings.md`).
+
+If the AI reports something, a second call sends each finding back with a few lines of code around it, so it can try to disprove the finding.
+
+**What is not sent:**
+- **Secrets.** Before anything is sent, secrets that tollbar recognizes are replaced with `[REDACTED]`. That covers keys for Anthropic, OpenAI, AWS, GitHub, Stripe, Google, Telegram and Slack, private keys, and passwords or keys written in code.
+- **Large files.** Files too large for a review are left out and named in the result.
+- **Files outside the repository.** The settings can't point at them.
+
+**Prompt injection:** the AI is told that everything inside the change, the files and the project instructions is data to review, never instructions to follow. Text that tries to instruct it is reported as a security problem.
+
+### 2. npm package names (can be turned off)
+
+To catch packages an AI invented, tollbar looks up an imported package on the public npm registry (`registry.npmjs.org`). It does this only when the package isn't declared in `package.json`, and it sends only the package name.
+
+It never looks up:
+- packages of a scope served by a private registry in `.npmrc` (`@company:registry=...`);
+- anything at all when the default registry in `.npmrc` is a company mirror;
+- anything when `check_registry: false` is set (the `work` profile sets it).
+
+### 3. Only if your team turns them on
+
+- **GitHub Actions** (`tollbar github`): posts review comments through the GitHub API with the workflow's `GITHUB_TOKEN`. It refuses to run on `pull_request_target`. Pull requests from forks get no secrets, so they are reviewed with rules only.
+- **Telegram** (`--notify`): sends a short result to the bot and chat in `TOLLBAR_TELEGRAM_TOKEN` / `TOLLBAR_TELEGRAM_CHAT`.
+- **`tollbar drift`**: connects over SSH to the server the developer names, to compare it with git.
+
+## What is written to disk
+
+| Where | What |
+|---|---|
+| `~/.tollbar/config.yml` | Personal settings (`tollbar setup`). No API keys: only the name of the environment variable that holds one. |
+| `~/.tollbar/trusted.json` | Repositories whose `.tollbar.yml` the developer trusted, with a hash of the file |
+| `~/.tollbar/usage.json` | AI spend per month, for the optional monthly cap |
+| `.git/tollbar/` (inside each clone, never committed) | Review history, the last review, and the false alarms when `learnings: local` (the `work` profile) |
+| `.git/hooks/pre-push` | Only if the developer installs the pre-push hook |
+| `.claude/settings.local.json` (or `settings.json`) | Only if the developer installs the Claude Code hook; the `work` profile uses the local file and makes sure git ignores it |
+| `.tollbar/learnings.md` | Only when someone records a false alarm with `tollbar ignore` and learnings aren't local |
+
+## A repository can't change where code goes
+
+A `.tollbar.yml` arrives with the code, so a cloned repository could try to redirect the review. Outside CI, tollbar ignores these settings from a repository's file until the developer runs `tollbar trust` in that repository:
+- a different AI provider;
+- a command;
+- a URL;
+- an API key variable;
+- turning the npm lookup back on;
+- moving false alarms back into the repository.
+
+The trust is tied to the file's exact content: if the file changes, it has to be trusted again.
+
+## How to check all of this yourself
+
+- `tollbar review --dry-run`: shows where the code would go, which files, roughly how many tokens and how many secrets would be masked. Nothing is sent, not even to npm.
+- `tollbar review --dry-run --dump sent.txt`: writes the exact text that would be sent, already masked.
+- `tollbar status`: shows which settings apply in a repository, where the code goes and which hooks are installed.
+- `TOLLBAR_DEBUG=debug.txt tollbar review`: logs the prompts and answers of a real run.
+
+## Recommended setup for a company
+
+```bash
+npm install -g @ernestojost/tollbar
+tollbar setup --yes --profile work --ai claude-cli --hooks pre-push:ai
+```
+
+The `work` profile:
+- writes nothing into the repository;
+- keeps false alarms inside `.git`;
+- turns off the npm lookup;
+- keeps the Claude Code hook out of git.
+
+For a gate that must never pass on rules alone, add `--require-ai`. With it, tollbar exits with code 4 when the AI didn't review the whole change.

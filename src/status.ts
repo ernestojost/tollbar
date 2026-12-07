@@ -6,6 +6,7 @@ import { CONFIG_FILES, isCi, isTrusted, loadConfig, userConfigPath, type Config 
 import { DEPLOY_REF, git, repoRoot, verify } from './git.ts';
 import { readHistory } from './history.ts';
 import { claudeHookIn, hookState, type PrePushState } from './hook.ts';
+import { destination, host } from './destination.ts';
 import { lang, t } from './i18n.ts';
 import { claudeVersion, gitIgnores, modeLabel, ollamaModels, profileLabel, readUserConfig, testAi, testLine, workflowPath, workflowState } from './setup.ts';
 import { onPath } from './which.ts';
@@ -51,34 +52,6 @@ export interface Status {
   };
   /** Anything broken. Non-empty means exit code 1. */
   problems: string[];
-}
-
-function host(url: string | undefined): string {
-  try {
-    return new URL(url ?? '').host;
-  } catch {
-    return url ?? '?';
-  }
-}
-
-function destination(cfg: Config): string {
-  const ai = cfg.ai;
-  switch (ai.provider) {
-    case 'none':
-      return '';
-    case 'claude-cli':
-      return t('Claude Code, con la cuenta en la que esté logueado (o el gateway de tu empresa)', "Claude Code, with whatever account it's logged into (or your company's gateway)");
-    case 'cli':
-      return t(`el comando "${ai.command}"`, `the command "${ai.command}"`);
-    case 'ollama': {
-      const h = host(ai.baseUrl);
-      return /^(localhost|127\.|\[::1\])/.test(h) ? t('tu máquina (Ollama)', 'your machine (Ollama)') : h;
-    }
-    case 'anthropic':
-      return ai.baseUrl ? host(ai.baseUrl) : 'api.anthropic.com';
-    default:
-      return host(ai.baseUrl);
-  }
 }
 
 async function aiStatus(cfg: Config): Promise<NonNullable<Status['ai']>> {

@@ -98,12 +98,56 @@ export function agentPrompt(r: ReviewResult): string {
   );
 }
 
+/** The --dry-run report: what would leave the machine and where. Nothing did. */
+export function dryRunLines(r: ReviewResult): string[] {
+  const d = r.dryRun;
+  if (!d) return [];
+  const out = [t('SIMULACRO: no se mandó nada a la IA ni a npm.', 'DRY RUN: nothing was sent to the AI or to npm.')];
+  if (!d.destination) {
+    out.push(t('  Sin IA configurada: con esta configuración el código no sale de tu máquina.', '  No AI configured: with these settings the code never leaves your machine.'));
+  } else if (!d.parts) {
+    out.push(t(`  Iría a: ${d.destination}. Esta vez no habría nada para mandar.`, `  Would go to: ${d.destination}. There would be nothing to send this time.`));
+  } else {
+    const model = d.model ? ` (${d.provider}, ${d.model})` : ` (${d.provider})`;
+    const cost =
+      d.costUsd !== undefined
+        ? ` · ~US$${d.costUsd.toFixed(3)}`
+        : d.provider === 'claude-cli'
+          ? t(' · lo paga la cuenta de Claude Code (suscripción o API key)', ' · paid by the Claude Code account (subscription or API key)')
+          : t(' · costo: precio del modelo desconocido', ' · cost: unknown model price');
+    out.push(t(`  Iría a: ${d.destination}${model}`, `  Would go to: ${d.destination}${model}`));
+    out.push(
+      t(
+        `  ${d.files.length} ${d.files.length === 1 ? 'archivo' : 'archivos'} en ${d.parts} ${d.parts === 1 ? 'parte' : 'partes'} · ~${Math.round(d.inputTokens / 1000)}k tokens de entrada${cost}`,
+        `  ${d.files.length} ${d.files.length === 1 ? 'file' : 'files'} in ${d.parts} ${d.parts === 1 ? 'part' : 'parts'} · ~${Math.round(d.inputTokens / 1000)}k input tokens${cost}`,
+      ),
+    );
+    out.push(t(`  Archivos: ${d.files.join(', ')}`, `  Files: ${d.files.join(', ')}`));
+    if (d.left.length) out.push(t(`  Quedan afuera (muy grandes): ${d.left.join(', ')}`, `  Left out (too large): ${d.left.join(', ')}`));
+    if (d.extras.length) out.push(t(`  También va: ${d.extras.join(', ')}`, `  Also sent: ${d.extras.join(', ')}`));
+    out.push(
+      d.redacted
+        ? t(`  Secretos ocultos antes de mandar: ${d.redacted}`, `  Secrets masked before sending: ${d.redacted}`)
+        : t('  Secretos ocultos antes de mandar: ninguno encontrado', '  Secrets masked before sending: none found'),
+    );
+    out.push(t('  Si encuentra algo, una segunda llamada verifica cada hallazgo (con un poco de código alrededor).', '  If it finds something, a second call checks each finding (with some code around it).'));
+  }
+  out.push(
+    d.npmLookups
+      ? t('  npm: los imports que no están en package.json se buscarían en registry.npmjs.org (solo el nombre del paquete).', "  npm: imports missing from package.json would be looked up on registry.npmjs.org (the package name only).")
+      : t('  npm: no se consulta (check_registry: false).', '  npm: never queried (check_registry: false).'),
+  );
+  out.push(t('  El texto exacto: tollbar review --dry-run --dump <archivo>', '  The exact text: tollbar review --dry-run --dump <file>'));
+  return out;
+}
+
 export function renderText(r: ReviewResult, color: boolean): string {
   const p = paint(color);
   const out: string[] = [];
   const h = headline(r);
   out.push(p.dim(`tollbar · ${r.range.label} · ${r.files.length} ${r.files.length === 1 ? t('archivo', 'file') : t('archivos', 'files')}, +${r.added} −${r.removed}`));
   out.push('');
+  if (r.dryRun) out.push(...dryRunLines(r).map((l, i) => (i === 0 ? p.bold(l) : l)), '');
   out.push(`${p.badge(shownLight(r), h.label)} ${p.bold(h.text)}`);
 
   r.findings.forEach((f: Finding, i: number) => {
@@ -195,6 +239,7 @@ export function renderJson(r: ReviewResult): string {
       outputTokens: r.outputTokens,
       durationMs: r.durationMs,
       agentPrompt: agentPrompt(r),
+      ...(r.dryRun ? { dryRun: r.dryRun } : {}),
     },
     null,
     2,

@@ -9,7 +9,7 @@ import { review, type ReviewResult } from './review.ts';
 import { SEVERITIES, type Finding, type Severity } from './types.ts';
 import { t } from './i18n.ts';
 
-const VERSION = '0.3.4';
+const VERSION = '0.3.5';
 
 const HELP = `tollbar ${VERSION}: revisión de código con tu propia IA, antes de deployar.
 
@@ -61,6 +61,7 @@ Opciones:
   --min-severity <nivel>      Ocultar lo que esté debajo de este nivel
   --offline                   No consultar npm para validar paquetes
   --require-ai                Código 4 si la IA no revisó todo (falló, tope mensual, cambio muy grande)
+  --dry-run [--dump archivo]  Muestra qué se mandaría a la IA y a dónde, sin mandar nada
   --notify                    Mandar el resultado por Telegram (TOLLBAR_TELEGRAM_TOKEN y TOLLBAR_TELEGRAM_CHAT)
   --quiet                     Sin mensajes de progreso
   -h, --help / -v, --version
@@ -117,6 +118,7 @@ Options:
   --min-severity <level>      Hide what is below this level
   --offline                   Don't query npm to validate packages
   --require-ai                Exit 4 if the AI didn't review everything (it failed, monthly cap, change too large)
+  --dry-run [--dump file]     Show what would be sent to the AI and where, and send nothing
   --notify                    Send the result to Telegram (TOLLBAR_TELEGRAM_TOKEN and TOLLBAR_TELEGRAM_CHAT)
   --quiet                     No progress messages
   -h, --help / -v, --version
@@ -212,6 +214,8 @@ async function main(argv: string[]): Promise<number> {
       'min-severity': { type: 'string' },
       offline: { type: 'boolean' },
       'require-ai': { type: 'boolean' },
+      'dry-run': { type: 'boolean' },
+      dump: { type: 'string' },
       notify: { type: 'boolean' },
       ssh: { type: 'string' },
       path: { type: 'string' },
@@ -500,6 +504,8 @@ async function main(argv: string[]): Promise<number> {
     minSeverity: sev(values['min-severity'], '--min-severity'),
     checkRegistry: values.offline ? false : undefined,
     requireAi: values['require-ai'] ? true : undefined,
+    dryRun: values['dry-run'] || undefined,
+    dumpFile: values['dry-run'] ? values.dump : undefined,
     onProgress: showProgress
       ? (m) => process.stderr.write(process.stderr.isTTY && !process.env.NO_COLOR ? `\x1b[2m${m}\x1b[0m\n` : `${m}\n`)
       : undefined,

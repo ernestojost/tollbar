@@ -93,7 +93,9 @@ budget_usd_month: 5          # monthly cap; once reached, reviews run with rules
 - Your code only goes to the AI you chose.
 - Secrets it detects are masked before sending.
 - A repo's own `.tollbar.yml` can't make tollbar run a command, use another URL or read another key variable for the AI. Those settings only apply in CI or after `tollbar trust`, and trust is dropped when the file changes.
-- Package checks send only package names to the public npm registry. `--offline` turns that off.
+- Package checks send only package names to the public npm registry, never names from a private registry in `.npmrc`. `--offline` or `check_registry: false` turns them off.
+- `tollbar review --dry-run` shows what would be sent and where, and sends nothing; add `--dump file` for the exact text.
+- For a company security review: [docs/security.md](docs/security.md).
 
 ## With Claude Code: no "done" with bugs
 

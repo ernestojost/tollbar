@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, readFileSync, statSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { estimateCost, knownPrice, recordSpend, spentThisMonth } from './budget.ts';
 import { join, resolve } from 'node:path';
 import { loadConfig, type Config } from './config.ts';
@@ -6,6 +6,7 @@ import { changedSymbols, estimateTokens, renderDiff, renderFileContext, renderUs
 import { matchesAny, parseDiff, untrackedAsDiff } from './diff.ts';
 import { commitMessages, getDiff, readFileAt, repoRoot, resolveRange, untrackedFiles, type RangeOptions } from './git.ts';
 import { makeDriver } from './llm.ts';
+import { destination } from './destination.ts';
 import { FINDINGS_SCHEMA, reviewSystem, VERDICTS_SCHEMA, verifySystem } from './prompts.ts';
 import { runRules } from './rules/index.ts';
 import { fingerprint } from './rules/common.ts';
@@ -31,6 +32,10 @@ export interface ReviewOptions extends RangeOptions {
   maxFindings?: number;
   minSeverity?: Severity;
   checkRegistry?: boolean;
+  /** Show what would be sent to the AI and where, and send nothing (no AI call, no npm lookup). */
+  dryRun?: boolean;
+  /** With dryRun: write the exact text that would be sent to this file. */
+  dumpFile?: string;
   /** Same as require_ai in the config: the AI must review everything, or the result says so (exit 4). */
   requireAi?: boolean;
   /** Only send these files to the AI (rules still run on everything). Used for incremental PR reviews. */
@@ -41,6 +46,25 @@ export interface ReviewOptions extends RangeOptions {
 export interface Dropped {
   finding: Finding;
   reason: string;
+}
+
+export interface DryRun {
+  /** Where the code would go, in plain words ('' = no AI configured). */
+  destination: string;
+  provider: string;
+  model?: string;
+  parts: number;
+  files: string[];
+  /** Files too large for the AI. */
+  left: string[];
+  inputTokens: number;
+  costUsd?: number;
+  /** Secrets masked in what would be sent. */
+  redacted: number;
+  /** Project rules and learnings files sent along. */
+  extras: string[];
+  /** Whether undeclared imports would be looked up on the public npm registry (skipped in the dry run). */
+  npmLookups: boolean;
 }
 
 export interface ReviewResult {
@@ -67,6 +91,8 @@ export interface ReviewResult {
   aiStatus: 'ran' | 'partial' | 'failed' | 'budget' | 'off';
   /** require_ai / --require-ai was set and the AI did not review everything. */
   aiMissing: boolean;
+  /** --dry-run: what would have been sent, and where. Nothing was. */
+  dryRun?: DryRun;
   /** Files the AI looked at (empty when the AI did not run). */
   aiFiles: string[];
   /** Informational messages (budget, skipped AI). */
@@ -254,7 +280,7 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
   };
 
   progress(t(`Revisando ${files.length} archivos (${range.label})…`, `Reviewing ${files.length} files (${range.label})…`));
-  const ruleFindings = await runRules(files, { root, readFile: read, checkRegistry: config.checkRegistry, audit: opts.all }, config.disabledRules);
+  const ruleFindings = await runRules(files, { root, readFile: read, checkRegistry: opts.dryRun ? false : config.checkRegistry, audit: opts.all }, config.disabledRules);
 
   const result: ReviewResult = {
     root,
@@ -305,6 +331,10 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
       driver = null;
       result.aiStatus = 'budget';
     }
+  }
+
+  if (opts.dryRun && !driver) {
+    result.dryRun = { destination: destination(config), provider: config.ai.provider, model: config.ai.model, parts: 0, files: [], left: [], inputTokens: 0, redacted: 0, extras: [], npmLookups: config.checkRegistry };
   }
 
   let aiFindings: Finding[] = [];
@@ -363,14 +393,12 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
       }
     }
     let batchesOk = 0;
-
-    for (const [i, batch] of batches.entries()) {
-      progress(t(`IA revisando${batches.length > 1 ? ` (parte ${i + 1}/${batches.length})` : ''} con ${llm.name}…`, `AI reviewing${batches.length > 1 ? ` (part ${i + 1}/${batches.length})` : ''} with ${llm.name}…`));
+    const promptFor = (batch: Batch) => {
       const hints = ruleFindings
         .filter((f) => batch.files.some((b) => b.path === f.file))
         .map((f) => `- ${f.file}:${f.line} [${f.severity}] ${f.title}`)
         .join('\n');
-      const prompt = [
+      return [
         description && `<descripcion>\n${redactSecrets(description)}\n</descripcion>`,
         hints && `<hallazgos_de_reglas_automaticas>\n${hints}\n</hallazgos_de_reglas_automaticas>`,
         `Revisá este cambio (${range.label}).`,
@@ -378,6 +406,41 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
       ]
         .filter(Boolean)
         .join('\n\n');
+    };
+
+    if (opts.dryRun) {
+      const system = reviewSystem(config.language);
+      const prompts = batches.map(promptFor);
+      const inputTokens = prompts.reduce((s, p) => s + estimateTokens(system + prefix + p), 0);
+      const dryPrice = knownPrice(config.ai.model, config.ai.price);
+      const sent = prefix + prompts.join('');
+      result.dryRun = {
+        destination: destination(config),
+        provider: config.ai.provider,
+        model: config.ai.model,
+        parts: batches.length,
+        files: batches.flatMap((b) => b.files.map((f) => f.path)),
+        left,
+        inputTokens,
+        costUsd: dryPrice ? estimateCost(dryPrice, { input: inputTokens, output: 4000 * batches.length }) : undefined,
+        redacted: (sent.match(/\[REDACTED\]/g) ?? []).length,
+        extras: [...(rulesText ? config.rulesFiles.filter((f) => existsSync(join(root, f))) : []), ...(learnings ? [config.learningsFile] : [])],
+        npmLookups: config.checkRegistry,
+      };
+      if (opts.dumpFile) {
+        writeFileSync(
+          opts.dumpFile,
+          [`===== SYSTEM =====\n${system}`, `===== PREFIX (project rules and learnings) =====\n${prefix}`, ...prompts.map((p, i) => `===== PART ${i + 1} of ${prompts.length} =====\n${p}`)].join('\n\n') + '\n',
+          'utf8',
+        );
+      }
+      batches = [];
+      result.ai = null;
+    }
+
+    for (const [i, batch] of batches.entries()) {
+      progress(t(`IA revisando${batches.length > 1 ? ` (parte ${i + 1}/${batches.length})` : ''} con ${llm.name}…`, `AI reviewing${batches.length > 1 ? ` (part ${i + 1}/${batches.length})` : ''} with ${llm.name}…`));
+      const prompt = promptFor(batch);
       try {
         const data = await call(reviewSystem(config.language), prefix, prompt, FINDINGS_SCHEMA as unknown as Record<string, unknown>);
         batchesOk++;
