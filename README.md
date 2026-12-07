@@ -10,6 +10,7 @@
   - Supabase tables without row level security, the `service_role` key in browser code, Firebase rules open to anyone;
   - SQL injection and XSS in JS/TS, Python and PHP/WordPress, plus CSRF in WordPress;
   - npm packages that don't exist;
+  - a function or export the change deletes while other code still calls it;
   - code the AI cut short (`// ... rest of the code`);
   - tests that assert nothing.
 

@@ -21,7 +21,7 @@ const COMMON_WORDS = new Set([
   'handler', 'callback', 'test', 'it', 'describe', 'setup', 'index', 'default', 'run', 'update', 'create', 'delete',
 ]);
 
-function defName(line: string): string | null {
+export function defName(line: string): string | null {
   for (const re of DEF_PATTERNS) {
     const m = re.exec(line);
     if (m && m[1] && m[1].length > 2 && !COMMON_WORDS.has(m[1])) return m[1];

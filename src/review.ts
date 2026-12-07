@@ -9,6 +9,7 @@ import { makeDriver } from './llm.ts';
 import { destination } from './destination.ts';
 import { FINDINGS_SCHEMA, reviewSystem, VERDICTS_SCHEMA, verifySystem } from './prompts.ts';
 import { runRules } from './rules/index.ts';
+import { removedStillUsed } from './rules/removed.ts';
 import { fingerprint } from './rules/common.ts';
 import { redactSecrets } from './rules/secrets.ts';
 import { isSuppressed, loadLearnings } from './learnings.ts';
@@ -281,6 +282,10 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
 
   progress(t(`Revisando ${files.length} archivos (${range.label})…`, `Reviewing ${files.length} files (${range.label})…`));
   const ruleFindings = await runRules(files, { root, readFile: read, checkRegistry: opts.dryRun ? false : config.checkRegistry, audit: opts.all }, config.disabledRules);
+  // Deleted code still called elsewhere: looks at every diff, including deleted files and removal-only edits.
+  if (!opts.all && !config.disabledRules.includes('removed-still-used')) {
+    ruleFindings.push(...removedStillUsed(all, root, config.ignore));
+  }
 
   const result: ReviewResult = {
     root,
