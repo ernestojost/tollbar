@@ -11,6 +11,8 @@ interface LineRule {
   unless?: RegExp;
   /** Extra condition on the whole new file. */
   fileUnless?: RegExp;
+  /** Only files whose path matches (for files without a useful extension, like .env or firestore.rules). */
+  pathIf?: RegExp;
   fileIf?: RegExp;
   severity: Severity;
   category: Category;
@@ -346,6 +348,143 @@ const LINE_RULES: LineRule[] = [
     explanation: L('Ejecuta texto como código. Si ese texto puede venir de afuera, alguien puede ejecutar lo que quiera.', 'It runs text as code. If that text can come from outside, someone can run whatever they want.'),
     fix: L('Reemplazalo por JSON.parse o por lógica explícita.', 'Replace it with JSON.parse or explicit logic.'),
   },
+  // ---- the stack people ship with AI: Next.js, Vite, Supabase, Firebase, Node, Python ----
+  {
+    id: 'public-env-secret',
+    pathIf: /\.(m?[jt]sx?|cjs|cts|mts|vue|svelte|astro)$|(^|\/)\.env[^/]*$/i,
+    re: /\b(NEXT_PUBLIC|VITE|EXPO_PUBLIC|REACT_APP|PUBLIC|NUXT_PUBLIC)_[A-Z0-9_]*(SECRET|PRIVATE_KEY|SERVICE_ROLE|SERVICE_KEY|PASSWORD|PASSWD)[A-Z0-9_]*\b/,
+    severity: 'critical',
+    category: 'security',
+    title: L('Un secreto en una variable pública del navegador', 'A secret in a browser-public variable'),
+    explanation: L('Las variables con NEXT_PUBLIC_, VITE_, EXPO_PUBLIC_ o REACT_APP_ se copian dentro del JavaScript que descarga cada visitante. Cualquiera puede leerla con las herramientas del navegador.', 'Variables named NEXT_PUBLIC_, VITE_, EXPO_PUBLIC_ or REACT_APP_ are copied into the JavaScript every visitor downloads. Anyone can read them with the browser tools.'),
+    fix: L('Sacale el prefijo público y usala solo en el servidor (una API route, una server action o una función). Si ya se publicó, generá una clave nueva.', 'Drop the public prefix and use it only on the server (an API route, a server action or a function). If it was already deployed, create a new key.'),
+  },
+  {
+    id: 'supabase-service-role-client',
+    exts: JS_EXT,
+    re: /service_?role/i,
+    fileIf: /^\s*['"]use client['"]/m,
+    severity: 'critical',
+    category: 'security',
+    title: L('La clave service_role de Supabase en código del navegador', 'The Supabase service_role key in browser code'),
+    explanation: L('service_role se salta todas las reglas de seguridad (RLS): con ella cualquiera puede leer y borrar toda la base. En un archivo "use client" termina en el navegador de cada visitante.', 'service_role bypasses every security rule (RLS): with it anyone can read and delete the whole database. In a "use client" file it ends up in every visitor\'s browser.'),
+    fix: L('En el navegador usá la clave anon con RLS activado; lo que necesite service_role hacelo en el servidor.', 'In the browser use the anon key with RLS turned on; do what needs service_role on the server.'),
+  },
+  {
+    id: 'supabase-table-without-rls',
+    exts: new Set(['sql']),
+    pathIf: /(^|\/)supabase\//i,
+    re: /^\s*create\s+table\s+(if\s+not\s+exists\s+)?("?public"?\.)?"?\w+"?/i,
+    fileUnless: /enable\s+row\s+level\s+security/i,
+    severity: 'major',
+    category: 'security',
+    title: L('Tabla nueva de Supabase sin seguridad por fila (RLS)', 'New Supabase table without row level security (RLS)'),
+    explanation: L('Sin RLS, cualquiera con la clave anon (que está en el navegador) puede leer, cambiar o borrar todas las filas de esta tabla.', 'Without RLS, anyone with the anon key (which is in the browser) can read, change or delete every row of this table.'),
+    fix: L('Agregá "alter table <tabla> enable row level security;" y políticas (create policy) para lo que cada usuario puede ver y cambiar.', 'Add "alter table <table> enable row level security;" and policies (create policy) for what each user can see and change.'),
+  },
+  {
+    id: 'firebase-rules-open',
+    pathIf: /(^|\/)(firestore|storage|database)\.rules(\.json)?$|\.rules$/i,
+    re: /allow\s+(read|write|create|update|delete|list|get)(\s*,\s*(read|write|create|update|delete|list|get))*\s*(:\s*if\s+true\s*)?;|"\.(read|write)"\s*:\s*(true|"true")/,
+    severity: 'critical',
+    category: 'security',
+    title: L('Reglas de Firebase abiertas a cualquiera', 'Firebase rules open to anyone'),
+    explanation: L('"if true" (o una regla sin condición) deja que cualquier persona en internet lea o escriba esos datos, sin iniciar sesión.', '"if true" (or a rule with no condition) lets anyone on the internet read or write that data, without signing in.'),
+    fix: L('Pedí sesión y dueño: por ejemplo "allow read, write: if request.auth != null && request.auth.uid == userId;".', 'Require a signed-in owner, for example "allow read, write: if request.auth != null && request.auth.uid == userId;".'),
+  },
+  {
+    id: 'react-dangerous-html',
+    exts: JS_EXT,
+    re: /dangerouslySetInnerHTML\s*=\s*\{\{\s*__html\s*:(?!\s*['"`][^'"`$]*['"`]\s*\}\})/,
+    // sanitized, JSON-LD (JSON.stringify) and the site's own translation strings (t('key')) are fine
+    unless: /sanitize|DOMPurify|purify|xss\(|__html\s*:\s*JSON\.stringify\(|__html\s*:\s*(\w+\()?t\(\s*['"`]/i,
+    severity: 'major',
+    category: 'security',
+    title: L('dangerouslySetInnerHTML con contenido variable (posible XSS)', 'dangerouslySetInnerHTML with variable content (possible XSS)'),
+    explanation: L('Si ese contenido viene de un usuario, de la base o de una API, puede ejecutar código en el navegador de tus visitantes.', 'If that content comes from a user, the database or an API, it can run code in your visitors\' browsers.'),
+    fix: L('Mostralo como texto normal en JSX, o pasalo antes por DOMPurify.sanitize().', 'Render it as plain text in JSX, or pass it through DOMPurify.sanitize() first.'),
+  },
+  {
+    id: 'js-sql-injection',
+    exts: JS_EXT,
+    re: /\b(query|execute|exec|raw|unsafe|\$queryRawUnsafe|\$executeRawUnsafe|queryRawUnsafe|executeRawUnsafe)\s*\(\s*(`[^`]*\b(SELECT|INSERT|UPDATE|DELETE)\b[^`]*\$\{|['"][^'"]*\b(SELECT|INSERT|UPDATE|DELETE)\b[^'"]*['"]\s*\+)/i,
+    severity: 'critical',
+    category: 'security',
+    title: L('Consulta SQL armada con variables (inyección SQL)', 'SQL query built with variables (SQL injection)'),
+    explanation: L('Si alguna de esas variables viene del usuario, puede cambiar la consulta y leer o borrar datos que no le corresponden.', 'If any of those variables comes from the user, they can change the query and read or delete data that isn\'t theirs.'),
+    fix: L('Usá parámetros: query("... WHERE id = $1", [id]), o el template con etiqueta de tu ORM (sql`...`, $queryRaw`...`), que escapa los valores.', 'Use parameters: query("... WHERE id = $1", [id]), or your ORM\'s tagged template (sql`...`, $queryRaw`...`), which escapes the values.'),
+  },
+  {
+    id: 'cors-any-origin-with-credentials',
+    exts: JS_EXT,
+    re: /origin\s*:\s*(['"]\*['"]|true\b)|Access-Control-Allow-Origin['"]?\s*[:,]\s*['"]\*['"]/i,
+    fileIf: /credentials\s*:\s*true|Access-Control-Allow-Credentials['"]?\s*[:,]\s*['"]?true/i,
+    severity: 'major',
+    category: 'security',
+    title: L('CORS abierto a cualquier sitio, con credenciales', 'CORS open to any site, with credentials'),
+    explanation: L('Cualquier página de internet puede hacer pedidos a tu API usando la sesión de la persona que la visita.', 'Any page on the internet can call your API using the session of the person visiting it.'),
+    fix: L('Poné la lista de dominios permitidos en origin, en lugar de "*" o true.', 'List the allowed domains in origin instead of "*" or true.'),
+  },
+  {
+    id: 'insecure-random-secret',
+    exts: JS_EXT,
+    re: /\b\w*(token|secret|password|passwd|otp|nonce|session_?id|api_?key|salt|reset_?code|verification_?code|invite_?code)\w*\s*[:=][^;]*Math\.random\s*\(/i,
+    severity: 'major',
+    category: 'security',
+    title: L('Math.random() para generar un token o clave', 'Math.random() used to make a token or key'),
+    explanation: L('Math.random() es predecible: alguien puede adivinar los próximos valores y robar sesiones o resetear contraseñas.', 'Math.random() is predictable: someone can guess the next values and steal sessions or reset passwords.'),
+    fix: L('Usá crypto.randomUUID() o crypto.getRandomValues() (en Node, crypto.randomBytes()).', 'Use crypto.randomUUID() or crypto.getRandomValues() (in Node, crypto.randomBytes()).'),
+  },
+  {
+    id: 'jwt-secret-in-code',
+    exts: JS_EXT,
+    re: /\bjwt\.(sign|verify)\s*\([^)]*,\s*['"`][^'"`$]{4,}['"`]/,
+    severity: 'major',
+    category: 'security',
+    title: L('El secreto de los JWT está escrito en el código', 'The JWT secret is written in the code'),
+    explanation: L('Con ese texto cualquiera que vea el repo puede fabricar tokens válidos y entrar como cualquier usuario.', 'With that text anyone who sees the repo can forge valid tokens and log in as any user.'),
+    fix: L('Leelo de una variable de entorno (process.env.JWT_SECRET) y cambialo, porque este ya quedó expuesto.', 'Read it from an environment variable (process.env.JWT_SECRET) and change it, because this one is already exposed.'),
+  },
+  {
+    id: 'py-sql-injection',
+    exts: PY_EXT,
+    re: /\.(execute|executemany|raw)\s*\(\s*(f['"][^'"]*\b(SELECT|INSERT|UPDATE|DELETE)\b[^'"]*\{|['"][^'"]*\b(SELECT|INSERT|UPDATE|DELETE)\b[^'"]*['"]\s*(%|\+|\.format\())/i,
+    severity: 'critical',
+    category: 'security',
+    title: L('Consulta SQL armada con variables (inyección SQL)', 'SQL query built with variables (SQL injection)'),
+    explanation: L('Si alguna de esas variables viene del usuario, puede cambiar la consulta y leer o borrar datos que no le corresponden.', 'If any of those variables comes from the user, they can change the query and read or delete data that isn\'t theirs.'),
+    fix: L('Pasá los valores como parámetros: cursor.execute("... WHERE id = %s", (id,)).', 'Pass the values as parameters: cursor.execute("... WHERE id = %s", (id,)).'),
+  },
+  {
+    id: 'py-shell-injection',
+    exts: PY_EXT,
+    re: /\b(subprocess\.\w+|os\.system|os\.popen)\s*\(.*(f['"]|\+\s*\w|\.format\(|%\s*\w)|shell\s*=\s*True.*(f['"]|\+\s*\w|\.format\()/,
+    severity: 'major',
+    category: 'security',
+    title: L('Un comando del sistema armado con variables', 'A system command built with variables'),
+    explanation: L('Si alguna variable viene de afuera, alguien puede agregar sus propios comandos (por ejemplo "; rm -rf").', 'If a variable comes from outside, someone can append their own commands (for example "; rm -rf").'),
+    fix: L('Pasá una lista de argumentos sin shell: subprocess.run(["programa", arg], check=True).', 'Pass a list of arguments without a shell: subprocess.run(["program", arg], check=True).'),
+  },
+  {
+    id: 'py-unsafe-deserialize',
+    exts: PY_EXT,
+    re: /\b(pickle|cPickle|dill)\.loads?\s*\(|\byaml\.load\s*\((?![^)]*Loader\s*=\s*yaml\.(Safe|CSafe)Loader)(?![^)]*SafeLoader)/,
+    severity: 'major',
+    category: 'security',
+    title: L('Se cargan datos con pickle o yaml.load', 'Data is loaded with pickle or yaml.load'),
+    explanation: L('pickle y yaml.load pueden ejecutar código mientras leen. Si el archivo o el texto viene de afuera, alguien puede ejecutar lo que quiera.', 'pickle and yaml.load can run code while reading. If the file or text comes from outside, someone can run whatever they want.'),
+    fix: L('Usá json, o yaml.safe_load() para YAML.', 'Use json, or yaml.safe_load() for YAML.'),
+  },
+  {
+    id: 'py-debug-on',
+    exts: PY_EXT,
+    re: /\.run\s*\([^)]*debug\s*=\s*True/,
+    severity: 'major',
+    category: 'security',
+    title: L('El servidor arranca con debug=True', 'The server starts with debug=True'),
+    explanation: L('Con debug activado, un error muestra el código y deja ejecutar comandos desde el navegador (la consola de depuración).', 'With debug on, an error shows the code and lets anyone run commands from the browser (the debugger console).'),
+    fix: L('Leelo de una variable de entorno y dejalo apagado en producción.', 'Read it from an environment variable and keep it off in production.'),
+  },
 ];
 
 function lineRules(file: FileDiff, ctx: RuleContext, disabled: Set<string>): Finding[] {
@@ -358,6 +497,7 @@ function lineRules(file: FileDiff, ctx: RuleContext, disabled: Set<string>): Fin
   for (const r of LINE_RULES) {
     if (disabled.has(r.id)) continue;
     if (r.exts && !r.exts.has(e)) continue;
+    if (r.pathIf && !r.pathIf.test(file.path)) continue;
     if (r.skipTests && test) continue;
     // test files are full of sample attack strings; security patterns there are noise (secrets are checked elsewhere)
     if (test && r.category === 'security') continue;

@@ -6,8 +6,9 @@
 
 - **Free, no server.** Runs on your machine or in your GitHub Actions, with the AI you already have: your Claude Code, any API, or a local model. AI costs go to your own account.
 - **Rules first, AI on top.** Deterministic rules run instantly with no AI. They catch:
-  - leaked keys and committed `.env` files;
-  - SQL injection, XSS and CSRF in PHP/WordPress;
+  - leaked keys and committed `.env` files, and secrets in browser-public variables (`NEXT_PUBLIC_`, `VITE_`);
+  - Supabase tables without row level security, the `service_role` key in browser code, Firebase rules open to anyone;
+  - SQL injection and XSS in JS/TS, Python and PHP/WordPress, plus CSRF in WordPress;
   - npm packages that don't exist;
   - code the AI cut short (`// ... rest of the code`);
   - tests that assert nothing.
