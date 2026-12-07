@@ -4,7 +4,8 @@ import { git, hasLocalChanges, repoRoot, verify } from './git.ts';
 import { appendHistory } from './history.ts';
 import { agentPrompt, renderText } from './report.ts';
 import { review, type ReviewResult } from './review.ts';
-import type { Severity } from './types.ts';
+import { loadSession, saveSession, sessionBase } from './session.ts';
+import { SEVERITY_RANK, type Severity } from './types.ts';
 import { t } from './i18n.ts';
 
 /**
@@ -14,6 +15,7 @@ import { t } from './i18n.ts';
  */
 export interface HookInput {
   cwd?: string;
+  session_id?: string;
   stop_hook_active?: boolean;
   hook_event_name?: string;
 }
@@ -74,29 +76,66 @@ export async function claudeStop(input: HookInput, opts: { ai: boolean; gate: Se
   // Already continuing because of us once: let it stop, never loop.
   if (input.stop_hook_active) return { block: false, skipped: 'stop_hook_active' };
   const cwd = input.cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd();
-  let roots: string[];
+  const session = input.session_id ? loadSession(input.session_id) : undefined;
+  // What to review in each repo: what the agent committed this session (if anything) plus what is uncommitted.
+  const plans: Array<{ root: string; since?: { base: string; commits: number } }> = [];
+  let single: string | undefined;
   try {
-    const root = repoRoot(cwd);
-    roots = hasLocalChanges(root) ? [root] : [];
+    single = repoRoot(cwd);
   } catch {
-    // A workspace folder with many repos: review the ones this session touched.
-    roots = reposUnder(cwd).filter((r) => hasLocalChanges(r) && changedRecently(r, RECENT_MINUTES));
+    // not inside a repo: a workspace folder, handled below
   }
-  if (!roots.length) return { block: false, skipped: 'no hay cambios sin commitear' };
+  // A workspace folder with many repos: the ones this session touched.
+  for (const root of single ? [single] : reposUnder(cwd)) {
+    const since = session ? sessionBase(root, session) : undefined;
+    if (since || (hasLocalChanges(root) && (single || changedRecently(root, RECENT_MINUTES)))) plans.push({ root, since });
+  }
+  if (!plans.length) {
+    // Start counting from here when there is no start point yet (no SessionStart hook: an older
+    // install), or when HEAD moved to commits that aren't this session's (a branch switch, a pull):
+    // the next Stop then sees exactly what gets committed from now on.
+    const head = single && session ? verify(single, 'HEAD') : '';
+    if (single && session && head && session.repos[single]?.reviewedHead !== head) {
+      saveSession(input.session_id, { ...session, repos: { ...session.repos, [single]: { reviewedHead: head, at: Date.now() } } });
+    }
+    return { block: false, skipped: 'no hay cambios sin commitear' };
+  }
 
   const blocking: ReviewResult[] = [];
   let last: ReviewResult | undefined;
-  for (const root of roots) {
-    const result = await review({ cwd: root, uncommitted: true, ai: opts.ai, gate: opts.gate, maxFindings: 10 });
+  const handedBack = new Set(session?.handedBack ?? []);
+  for (const { root, since } of plans) {
+    const head = verify(root, 'HEAD');
+    const reviewedAt = Date.now();
+    const range = since
+      ? {
+          since: since.base,
+          label: t(
+            `trabajo de esta sesión (${since.commits} ${since.commits === 1 ? 'commit' : 'commits'}${hasLocalChanges(root) ? ' + sin commitear' : ''})`,
+            `this session's work (${since.commits} ${since.commits === 1 ? 'commit' : 'commits'}${hasLocalChanges(root) ? ' + uncommitted' : ''})`,
+          ),
+        }
+      : { uncommitted: true };
+    const result = await review({ cwd: root, ...range, ai: opts.ai, gate: opts.gate, maxFindings: 10 });
     appendHistory(result, 'hook');
     last = result;
-    if (result.blocked) blocking.push(result);
+    if (session && head) session.repos[root] = { reviewedHead: head, at: reviewedAt };
+    if (!result.blocked) continue;
+    // Each problem is handed back once per session: if the agent explained it away, it doesn't come back every turn.
+    const fresh = result.findings.filter((f) => !handedBack.has(f.id));
+    if (!fresh.some((f) => SEVERITY_RANK[f.severity] >= SEVERITY_RANK[opts.gate])) continue;
+    for (const f of fresh) handedBack.add(f.id);
+    blocking.push({ ...result, findings: fresh });
   }
+  if (session) saveSession(input.session_id, { ...session, handedBack: [...handedBack] });
   if (!blocking.length) return { block: false, result: last };
 
-  const many = roots.length > 1;
+  const many = plans.length > 1;
+  const committed = plans.some((p) => p.since);
   const reason = [
-    t(`tollbar revisó los cambios sin commitear y encontró problemas que hay que resolver antes de terminar:`, `tollbar reviewed the uncommitted changes and found problems to fix before finishing:`),
+    committed
+      ? t(`tollbar revisó el trabajo de esta sesión (lo commiteado y lo que no) y encontró problemas que hay que resolver antes de terminar:`, `tollbar reviewed this session's work (committed and not) and found problems to fix before finishing:`)
+      : t(`tollbar revisó los cambios sin commitear y encontró problemas que hay que resolver antes de terminar:`, `tollbar reviewed the uncommitted changes and found problems to fix before finishing:`),
     ...blocking.flatMap((r) => ['', ...(many ? [t(`En ${r.root}:`, `In ${r.root}:`)] : []), agentPrompt(r)]),
     '',
     t(
@@ -131,69 +170,92 @@ function readSettings(path: string): any {
   }
 }
 
-const isTollbarEntry = (h: any) => typeof h?.command === 'string' && h.command.startsWith(HOOK_MARK);
+const SESSION_MARK = 'tollbar hook session-start';
+const isTollbarEntry = (h: any) => typeof h?.command === 'string' && (h.command.startsWith(HOOK_MARK) || h.command.startsWith(SESSION_MARK));
 
-/** tollbar's Stop hook in one Claude Code settings file, if it is there. */
-export function claudeHookIn(path: string): { ai: boolean } | undefined {
+function findEntry(settings: any, event: string, mark: string): any {
+  const list = settings?.hooks?.[event];
+  for (const group of Array.isArray(list) ? list : []) {
+    const h = Array.isArray(group?.hooks) ? group.hooks.find((x: any) => typeof x?.command === 'string' && x.command.startsWith(mark)) : undefined;
+    if (h) return h;
+  }
+  return undefined;
+}
+
+/**
+ * tollbar's Stop hook in one Claude Code settings file, if it is there. `session`: the SessionStart
+ * hook is there too (installs before 0.3.8 lack it, and then Stop only sees uncommitted work).
+ */
+export function claudeHookIn(path: string): { ai: boolean; session: boolean } | undefined {
   let settings: any;
   try {
     settings = readSettings(path);
   } catch {
     return undefined;
   }
-  const stop = settings?.hooks?.Stop;
-  for (const group of Array.isArray(stop) ? stop : []) {
-    const h = Array.isArray(group?.hooks) ? group.hooks.find(isTollbarEntry) : undefined;
-    if (h) return { ai: /\s--ai\b/.test(h.command) };
-  }
-  return undefined;
+  const h = findEntry(settings, 'Stop', HOOK_MARK);
+  return h ? { ai: /\s--ai\b/.test(h.command), session: Boolean(findEntry(settings, 'SessionStart', SESSION_MARK)) } : undefined;
 }
 
-/** Adds (or updates) the Stop hook in .claude/settings.json (or settings.local.json). */
-export function installHook(cwd: string, opts: { ai: boolean; local: boolean }): { path: string; command: string; replaced: boolean } {
-  const path = claudeSettingsPath(cwd, opts.local);
-  const settings: any = readSettings(path);
-  const command = `${HOOK_MARK}${opts.ai ? ' --ai' : ''}`;
-  const entry = { type: 'command', command, timeout: opts.ai ? 300 : 60 };
+/** Puts `entry` in settings.hooks[event], replacing tollbar's earlier entry (marked by `mark`) if there is one. */
+function upsertEntry(settings: any, event: string, mark: string, entry: Record<string, unknown>): boolean {
   settings.hooks ??= {};
-  settings.hooks.Stop ??= [];
+  settings.hooks[event] ??= [];
   let replaced = false;
-  for (const group of settings.hooks.Stop) {
+  for (const group of settings.hooks[event]) {
     for (const [i, h] of (group.hooks ?? []).entries()) {
-      if (typeof h.command === 'string' && h.command.startsWith(HOOK_MARK)) {
+      if (typeof h.command === 'string' && h.command.startsWith(mark)) {
         group.hooks[i] = entry;
         replaced = true;
       }
     }
   }
-  if (!replaced) settings.hooks.Stop.push({ hooks: [entry] });
+  if (!replaced) settings.hooks[event].push({ hooks: [entry] });
+  return replaced;
+}
+
+/**
+ * Adds (or updates) the Stop hook in .claude/settings.json (or settings.local.json), plus a
+ * SessionStart hook that notes when each session begins, so Stop also sees what the agent committed.
+ */
+export function installHook(cwd: string, opts: { ai: boolean; local: boolean }): { path: string; command: string; replaced: boolean } {
+  const path = claudeSettingsPath(cwd, opts.local);
+  const settings: any = readSettings(path);
+  const command = `${HOOK_MARK}${opts.ai ? ' --ai' : ''}`;
+  const replaced = upsertEntry(settings, 'Stop', HOOK_MARK, { type: 'command', command, timeout: opts.ai ? 300 : 60 });
+  upsertEntry(settings, 'SessionStart', SESSION_MARK, { type: 'command', command: SESSION_MARK, timeout: 10 });
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, JSON.stringify(settings, null, 2) + '\n', 'utf8');
   return { path, command, replaced };
 }
 
 /**
- * Takes tollbar's Stop hook out of .claude/settings.json (or settings.local.json). Every other hook
- * and setting stays as it was; a file left empty (tollbar created it) is deleted.
+ * Takes tollbar's hooks (Stop and SessionStart) out of .claude/settings.json (or settings.local.json).
+ * Every other hook and setting stays as it was; a file left empty (tollbar created it) is deleted.
  */
 export function uninstallHook(cwd: string, opts: { local: boolean }): { path: string; removed: number; deleted: boolean } {
   const path = claudeSettingsPath(cwd, opts.local);
   if (!existsSync(path)) return { path, removed: 0, deleted: false };
   const settings: any = readSettings(path);
-  const stop = settings?.hooks?.Stop;
-  if (!Array.isArray(stop)) return { path, removed: 0, deleted: false };
   let removed = 0;
-  const groups = stop
-    .map((group: any) => {
-      if (!Array.isArray(group?.hooks)) return group;
-      const kept = group.hooks.filter((h: any) => !isTollbarEntry(h));
-      removed += group.hooks.length - kept.length;
-      return kept.length === group.hooks.length ? group : { ...group, hooks: kept };
-    })
-    .filter((group: any) => !Array.isArray(group?.hooks) || group.hooks.length > 0);
+  for (const event of ['Stop', 'SessionStart']) {
+    const list = settings?.hooks?.[event];
+    if (!Array.isArray(list)) continue;
+    let here = 0;
+    const groups = list
+      .map((group: any) => {
+        if (!Array.isArray(group?.hooks)) return group;
+        const kept = group.hooks.filter((h: any) => !isTollbarEntry(h));
+        here += group.hooks.length - kept.length;
+        return kept.length === group.hooks.length ? group : { ...group, hooks: kept };
+      })
+      .filter((group: any) => !Array.isArray(group?.hooks) || group.hooks.length > 0);
+    if (!here) continue;
+    removed += here;
+    if (groups.length) settings.hooks[event] = groups;
+    else delete settings.hooks[event];
+  }
   if (!removed) return { path, removed: 0, deleted: false };
-  if (groups.length) settings.hooks.Stop = groups;
-  else delete settings.hooks.Stop;
   if (!Object.keys(settings.hooks).length) delete settings.hooks;
   if (!Object.keys(settings).length) {
     rmSync(path);
@@ -303,7 +365,7 @@ export function prePushState(root: string): PrePushState {
 /** What tollbar has installed in this repo: the pre-push hook and the Claude Code Stop hook (and where). */
 export interface HookState {
   prePush: PrePushState;
-  claude: Array<{ path: string; local: boolean; ai: boolean }>;
+  claude: Array<{ path: string; local: boolean; ai: boolean; session: boolean }>;
   /** core.hooksPath, when the repo sends its hooks somewhere other than .git/hooks. */
   hooksPath?: string;
 }
@@ -313,7 +375,7 @@ export function hookState(root: string): HookState {
   for (const local of [false, true]) {
     const path = join(root, '.claude', local ? 'settings.local.json' : 'settings.json');
     const h = claudeHookIn(path);
-    if (h) claude.push({ path, local, ai: h.ai });
+    if (h) claude.push({ path, local, ai: h.ai, session: h.session });
   }
   const hooksPath = git(root, ['config', '--get', 'core.hooksPath'], true).trim() || undefined;
   return { prePush: prePushState(root), claude, hooksPath };

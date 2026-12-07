@@ -66,7 +66,9 @@ It never looks up:
 | `~/.tollbar/config.yml` | Personal settings (`tollbar setup`). No API keys: only the name of the environment variable that holds one. |
 | `~/.tollbar/trusted.json` | Repositories whose `.tollbar.yml` the developer trusted, with a hash of the file |
 | `~/.tollbar/usage.json` | AI spend per month, for the optional monthly cap |
-| `.git/tollbar/` (inside each clone, never committed) | Review history, the last review, and the false alarms when `learnings: local` (the `work` profile) |
+| `~/.tollbar/cache-secret` | A random value that signs the saved AI answers, so a repo copied with its `.git` from another machine can't bring "already reviewed" entries along |
+| `.git/tollbar/` (inside each clone, never committed) | Review history, the last review, the AI's answers per file for 14 days (`cache/`, so the same change isn't sent twice; `cache: false` turns it off), and the false alarms when `learnings: local` (the `work` profile) |
+| `~/.tollbar/sessions/` | Only with the Claude Code hook: per session, the commit it started from and the findings already handed back to the agent. No code. Deleted after 7 days |
 | `.git/hooks/pre-push` | Only if the developer installs the pre-push hook |
 | `.claude/settings.local.json` (or `settings.json`) | Only if the developer installs the Claude Code hook; the `work` profile uses the local file and makes sure git ignores it |
 | `.tollbar/learnings.md` | Only when someone records a false alarm with `tollbar ignore` and learnings aren't local |

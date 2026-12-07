@@ -107,6 +107,7 @@ export function dryRunLines(r: ReviewResult): string[] {
     out.push(t('  Sin IA configurada: con esta configuración el código no sale de tu máquina.', '  No AI configured: with these settings the code never leaves your machine.'));
   } else if (!d.parts) {
     out.push(t(`  Iría a: ${d.destination}. Esta vez no habría nada para mandar.`, `  Would go to: ${d.destination}. There would be nothing to send this time.`));
+    if (d.cached.length) out.push(t(`  Ya revisados así: ${d.cached.join(', ')}`, `  Already reviewed as they are: ${d.cached.join(', ')}`));
   } else {
     const model = d.model ? ` (${d.provider}, ${d.model})` : ` (${d.provider})`;
     const cost =
@@ -124,6 +125,7 @@ export function dryRunLines(r: ReviewResult): string[] {
     );
     out.push(t(`  Archivos: ${d.files.join(', ')}`, `  Files: ${d.files.join(', ')}`));
     if (d.left.length) out.push(t(`  Quedan afuera (muy grandes): ${d.left.join(', ')}`, `  Left out (too large): ${d.left.join(', ')}`));
+    if (d.cached.length) out.push(t(`  Ya revisados así, no se vuelven a mandar: ${d.cached.join(', ')}`, `  Already reviewed as they are, not sent again: ${d.cached.join(', ')}`));
     if (d.extras.length) out.push(t(`  También va: ${d.extras.join(', ')}`, `  Also sent: ${d.extras.join(', ')}`));
     out.push(
       d.redacted
@@ -176,7 +178,12 @@ export function renderText(r: ReviewResult, color: boolean): string {
   const meta: string[] = [];
   if (r.ai) meta.push(`${t('IA', 'AI')}: ${r.ai}`);
   else meta.push(t('sin IA (solo reglas)', 'no AI (rules only)'));
-  if (r.calls) meta.push(t(`${r.calls} llamadas`, `${r.calls} calls`), t(`${Math.round(r.inputTokens / 1000)}k tokens de entrada`, `${Math.round(r.inputTokens / 1000)}k input tokens`));
+  if (r.cachedFiles?.length) {
+    const n = r.cachedFiles.length;
+    const of = r.aiFiles.length;
+    meta.push(t(`${n} de ${of} ya ${n === 1 ? 'revisado' : 'revisados'}`, `${n} of ${of} ${of === 1 ? 'file' : 'files'} already reviewed`));
+  }
+  if (r.calls) meta.push(t(`${r.calls} ${r.calls === 1 ? 'llamada' : 'llamadas'}`, `${r.calls} ${r.calls === 1 ? 'call' : 'calls'}`), t(`${Math.round(r.inputTokens / 1000)}k tokens de entrada`, `${Math.round(r.inputTokens / 1000)}k input tokens`));
   if (r.costUsd) meta.push(t(`costo ~US$${r.costUsd.toFixed(3)}`, `cost ~US$${r.costUsd.toFixed(3)}`));
   if (r.monthSpentUsd !== undefined) {
     meta.push(t(`este mes US$${r.monthSpentUsd.toFixed(2)}${r.config.budgetUsdMonth !== undefined ? ` de ${r.config.budgetUsdMonth}` : ''}`, `this month US$${r.monthSpentUsd.toFixed(2)}${r.config.budgetUsdMonth !== undefined ? ` of ${r.config.budgetUsdMonth}` : ''}`));

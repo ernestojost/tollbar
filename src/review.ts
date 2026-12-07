@@ -1,5 +1,6 @@
 import { appendFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { estimateCost, knownPrice, recordSpend, spentThisMonth } from './budget.ts';
+import { cacheDir, cacheGet, cacheKey, cachePrune, cachePut } from './cache.ts';
 import { join, resolve } from 'node:path';
 import { loadConfig, type Config } from './config.ts';
 import { changedSymbols, estimateTokens, renderDiff, renderFileContext, renderUsages } from './context.ts';
@@ -41,6 +42,8 @@ export interface ReviewOptions extends RangeOptions {
   requireAi?: boolean;
   /** Only send these files to the AI (rules still run on everything). Used for incremental PR reviews. */
   aiFiles?: Set<string>;
+  /** false: ignore the AI answers saved from earlier reviews and ask again (--no-cache). */
+  cache?: boolean;
   onProgress?: (msg: string) => void;
 }
 
@@ -58,6 +61,8 @@ export interface DryRun {
   files: string[];
   /** Files too large for the AI. */
   left: string[];
+  /** Files the AI already reviewed exactly like this: their saved answer is reused, nothing is sent. */
+  cached: string[];
   inputTokens: number;
   costUsd?: number;
   /** Secrets masked in what would be sent. */
@@ -96,6 +101,8 @@ export interface ReviewResult {
   dryRun?: DryRun;
   /** Files the AI looked at (empty when the AI did not run). */
   aiFiles: string[];
+  /** Of those, the ones whose answer came from an earlier review of the exact same change (no call made). */
+  cachedFiles: string[];
   /** Informational messages (budget, skipped AI). */
   notes: string[];
   /** Spend recorded for this month on this machine, after this review (only when a budget is set or there was a cost). */
@@ -136,24 +143,31 @@ interface Batch {
   body: string;
 }
 
-function buildBatches(root: string, files: FileDiff[], read: (p: string) => string | null, progress: (m: string) => void): { batches: Batch[]; left: string[] } {
+interface Block {
+  file: FileDiff;
+  text: string;
+}
+
+/** What the AI gets for one file: its diff, the new version around the changes, and where the changed symbols are used. */
+function renderBlock(root: string, f: FileDiff, read: (p: string) => string | null): string {
+  const content = read(f.path);
+  const block = `<diff archivo="${f.path}" estado="${f.status}">\n${renderDiff(f)}\n</diff>`;
+  const ctxText = renderFileContext(f, content);
+  const usages = renderUsages(root, f, changedSymbols(f, content));
+  const withCtx =
+    block +
+    (ctxText ? `\n<archivo ruta="${f.path}" version="nueva">\n${ctxText}\n</archivo>` : '') +
+    (usages ? `\n<usos>\n${usages}\n</usos>` : '');
+  if (estimateTokens(withCtx) <= BATCH_TOKENS) return withCtx;
+  if (estimateTokens(block) > BATCH_TOKENS) return block.slice(0, BATCH_TOKENS * 3) + '\n[diff recortado: demasiado largo]\n</diff>';
+  return block;
+}
+
+function buildBatches(blocks: Block[], progress: (m: string) => void): { batches: Batch[]; left: string[] } {
   const batches: Batch[] = [];
   const left: string[] = [];
   let cur: Batch = { files: [], body: '' };
-  for (const f of files) {
-    const content = read(f.path);
-    const diff = renderDiff(f);
-    let block = `<diff archivo="${f.path}" estado="${f.status}">\n${diff}\n</diff>`;
-    const ctxText = renderFileContext(f, content);
-    const usages = renderUsages(root, f, changedSymbols(f, content));
-    const withCtx =
-      block +
-      (ctxText ? `\n<archivo ruta="${f.path}" version="nueva">\n${ctxText}\n</archivo>` : '') +
-      (usages ? `\n<usos>\n${usages}\n</usos>` : '');
-    if (estimateTokens(withCtx) <= BATCH_TOKENS) block = withCtx;
-    else if (estimateTokens(block) > BATCH_TOKENS) {
-      block = block.slice(0, BATCH_TOKENS * 3) + '\n[diff recortado: demasiado largo]\n</diff>';
-    }
+  for (const { file: f, text: block } of blocks) {
     if (cur.files.length && estimateTokens(cur.body + block) > BATCH_TOKENS) {
       batches.push(cur);
       cur = { files: [], body: '' };
@@ -305,7 +319,8 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
     aiStatus: 'off',
     aiMissing: false,
     aiFiles: [],
-    notes: [...(range.note ? [range.note] : []), ...config.warnings],
+    cachedFiles: [],
+    notes:[...(range.note ? [range.note] : []), ...config.warnings],
     costUsd: 0,
     calls: 0,
     inputTokens: 0,
@@ -339,7 +354,7 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
   }
 
   if (opts.dryRun && !driver) {
-    result.dryRun = { destination: destination(config), provider: config.ai.provider, model: config.ai.model, parts: 0, files: [], left: [], inputTokens: 0, redacted: 0, extras: [], npmLookups: config.checkRegistry };
+    result.dryRun = { destination: destination(config), provider: config.ai.provider, model: config.ai.model, parts: 0, files: [], left: [], cached: [], inputTokens: 0, redacted: 0, extras: [], npmLookups: config.checkRegistry };
   }
 
   let aiFindings: Finding[] = [];
@@ -372,7 +387,23 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
     ]
       .filter(Boolean)
       .join('\n\n');
-    let { batches, left } = buildBatches(root, aiTargets, read, progress);
+    const system = reviewSystem(config.language);
+    const blocks: Block[] = aiTargets.map((f) => ({ file: f, text: renderBlock(root, f, read) }));
+    // A file the AI already reviewed exactly like this (same block, prompt, rules, learnings, model) is not sent again.
+    const cacheAt = opts.cache !== false && config.cache ? cacheDir(root) : undefined;
+    const keys = new Map(blocks.map((b) => [b.file.path, cacheKey([llm.name, config.ai.command, config.ai.baseUrl, config.ai.effort, config.ai.verify, system, prefix, b.text])]));
+    const reused = new Map<string, Finding[]>();
+    if (cacheAt) {
+      for (const b of blocks) {
+        const hit = cacheGet(cacheAt, keys.get(b.file.path)!);
+        if (hit) reused.set(b.file.path, hit);
+      }
+    }
+    result.cachedFiles = [...reused.keys()];
+    let { batches, left } = buildBatches(
+      blocks.filter((b) => !reused.has(b.file.path)),
+      progress,
+    );
     result.aiFiles = aiTargets.map((f) => f.path);
     if (left.length) {
       result.notes.push(
@@ -414,7 +445,6 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
     };
 
     if (opts.dryRun) {
-      const system = reviewSystem(config.language);
       const prompts = batches.map(promptFor);
       const inputTokens = prompts.reduce((s, p) => s + estimateTokens(system + prefix + p), 0);
       const dryPrice = knownPrice(config.ai.model, config.ai.price);
@@ -426,6 +456,7 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
         parts: batches.length,
         files: batches.flatMap((b) => b.files.map((f) => f.path)),
         left,
+        cached: result.cachedFiles,
         inputTokens,
         costUsd: dryPrice ? estimateCost(dryPrice, { input: inputTokens, output: 4000 * batches.length }) : undefined,
         redacted: (sent.match(/\[REDACTED\]/g) ?? []).length,
@@ -443,31 +474,57 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
       result.ai = null;
     }
 
-    for (const [i, batch] of batches.entries()) {
-      progress(t(`IA revisando${batches.length > 1 ? ` (parte ${i + 1}/${batches.length})` : ''} con ${llm.name}…`, `AI reviewing${batches.length > 1 ? ` (part ${i + 1}/${batches.length})` : ''} with ${llm.name}…`));
-      const prompt = promptFor(batch);
-      try {
-        const data = await call(reviewSystem(config.language), prefix, prompt, FINDINGS_SCHEMA as unknown as Record<string, unknown>);
-        batchesOk++;
-        const raw: any[] = Array.isArray(data?.findings) ? data.findings : [];
-        for (const r of raw) {
-          const v = validate(r, batch, read);
-          if (v.finding) aiFindings.push(v.finding);
-          else
-            result.dropped.push({
-              finding: { ...r, id: '', source: 'ai', title: String(r?.title ?? ''), explanation: '' } as Finding,
-              reason: v.reason ?? t('inválido', 'invalid'),
-            });
+    if (batches.length) {
+      const reusedNote = reused.size ? t(` (${reused.size} ya ${reused.size === 1 ? 'revisado' : 'revisados'})`, ` (${reused.size} already reviewed)`) : '';
+      progress(
+        t(
+          `IA revisando${batches.length > 1 ? ` ${batches.length} partes` : ''} con ${llm.name}${reusedNote}…`,
+          `AI reviewing${batches.length > 1 ? ` ${batches.length} parts` : ''} with ${llm.name}${reusedNote}…`,
+        ),
+      );
+    }
+    // Parts go out a few at a time (ai.concurrency); answers are read back in order so the result is stable.
+    const answers: Array<{ data?: any; error?: string }> = [];
+    let next = 0;
+    const worker = async () => {
+      while (next < batches.length) {
+        const i = next++;
+        try {
+          answers[i] = { data: await call(system, prefix, promptFor(batches[i]), FINDINGS_SCHEMA as unknown as Record<string, unknown>) };
+        } catch (err) {
+          answers[i] = { error: (err as Error).message };
         }
-      } catch (err) {
-        result.aiErrors.push((err as Error).message);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(config.ai.concurrency, batches.length) }, worker));
+    for (const [i, batch] of batches.entries()) {
+      const answer = answers[i];
+      if (answer.error !== undefined) {
+        result.aiErrors.push(answer.error);
+        continue;
+      }
+      batchesOk++;
+      const raw: any[] = Array.isArray(answer.data?.findings) ? answer.data.findings : [];
+      for (const r of raw) {
+        const v = validate(r, batch, read);
+        if (v.finding) aiFindings.push(v.finding);
+        else
+          result.dropped.push({
+            finding: { ...r, id: '', source: 'ai', title: String(r?.title ?? ''), explanation: '' } as Finding,
+            reason: v.reason ?? t('inválido', 'invalid'),
+          });
       }
     }
 
-    if (batches.length) {
-      result.aiStatus = batchesOk === 0 ? 'failed' : batchesOk < batches.length || left.length ? 'partial' : 'ran';
+    if (!opts.dryRun) {
+      if (result.aiStatus === 'budget') {
+        if (reused.size) result.aiStatus = 'partial';
+      } else if (batches.length || reused.size) {
+        result.aiStatus = batches.length && batchesOk === 0 && !reused.size ? 'failed' : batchesOk < batches.length || left.length ? 'partial' : 'ran';
+      }
     }
 
+    let verified = true;
     if (config.ai.verify && aiFindings.length) {
       progress(t(`Verificando ${aiFindings.length} hallazgos de la IA…`, `Verifying ${aiFindings.length} AI findings…`));
       const toVerify = aiFindings.slice(0, MAX_VERIFY);
@@ -490,9 +547,21 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
           return true;
         });
       } catch (err) {
+        verified = false;
         result.aiErrors.push(t(`verificación: ${(err as Error).message}`, `verification: ${(err as Error).message}`));
       }
     }
+
+    // Remember what the AI concluded for each file it was sent (after verification), so the next
+    // review of the exact same change reuses it instead of paying again.
+    if (cacheAt && verified) {
+      for (const [i, batch] of batches.entries()) {
+        if (answers[i]?.error !== undefined) continue;
+        for (const f of batch.files) cachePut(cacheAt, keys.get(f.path)!, aiFindings.filter((x) => x.file === f.path));
+      }
+      if (batches.length) cachePrune(cacheAt);
+    }
+    if (!opts.dryRun) for (const found of reused.values()) aiFindings.push(...found);
   }
 
   // merge + dedupe: a rule finding beats an AI finding on the same spot

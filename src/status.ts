@@ -43,7 +43,7 @@ export interface Status {
   repo?: {
     root: string;
     prePush: PrePushState & { hooksPath?: string };
-    claude: Array<{ path: string; local: boolean; ai: boolean; ignored: boolean }>;
+    claude: Array<{ path: string; local: boolean; ai: boolean; session: boolean; ignored: boolean }>;
     /** tollbar's Stop hook in a folder above the repo, or in the user's Claude Code settings. */
     claudeElsewhere: Array<{ path: string; ai: boolean; user: boolean }>;
     workflow?: { path: string; state: 'tollbar' | 'foreign' };
@@ -257,6 +257,14 @@ export function renderStatus(s: Status): string {
       );
     }
     if (!claudeLines.length) claudeLines.push(t('no instalado', 'not installed'));
+    if (r.claude.some((c) => !c.session)) {
+      claudeLines.push(
+        t(
+          'instalado con una versión vieja: solo ve lo que queda sin commitear. tollbar hook install (o tollbar setup) lo pone al día',
+          'installed by an older version: it only sees uncommitted work. tollbar hook install (or tollbar setup) updates it',
+        ),
+      );
+    }
     if (r.claude.length > 1) claudeLines.push(t('está en los dos archivos y revisaría dos veces: tollbar setup lo ordena', 'it is in both files and would review twice: tollbar setup sorts it out'));
     for (const [i, l] of claudeLines.entries()) out.push(`${col('')}${sub(i ? '' : 'Claude Code Stop')}${l}`);
     if (r.workflow) out.push(`${col('')}${sub('GitHub Actions')}${r.workflow.state === 'tollbar' ? rel(r.workflow.path) : t(`${rel(r.workflow.path)} existe pero no es de tollbar`, `${rel(r.workflow.path)} exists but isn't tollbar's`)}`);

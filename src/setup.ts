@@ -531,7 +531,7 @@ export function plan(a: Answers, det: Detected): Plan {
     }
     if (a.claudeStop !== 'off') {
       const there = h.claude.find((c) => c.local === local);
-      if (!there || there.ai !== (a.claudeStop === 'ai')) actions.push({ kind: 'claude-stop', op: 'install', path: claudeSettingsPath(root, local), local, ai: a.claudeStop === 'ai' });
+      if (!there || there.ai !== (a.claudeStop === 'ai') || !there.session) actions.push({ kind: 'claude-stop', op: 'install', path: claudeSettingsPath(root, local), local, ai: a.claudeStop === 'ai' });
       if (local && !det.localIgnored && det.excludePath) actions.push({ kind: 'exclude', op: 'add', path: det.excludePath });
     }
 
@@ -698,6 +698,7 @@ export function aiConfigOf(c: AiChoice): AiConfig {
     baseUrl: c.baseUrl ?? d.baseUrl,
     fallbacks: true,
     verify: false,
+    concurrency: 1,
     timeoutSeconds: 120,
   };
 }

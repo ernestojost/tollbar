@@ -9,7 +9,7 @@ import { review, type ReviewResult } from './review.ts';
 import { SEVERITIES, type Finding, type Severity } from './types.ts';
 import { t } from './i18n.ts';
 
-const VERSION = '0.3.7';
+const VERSION = '0.3.8';
 
 const HELP = `tollbar ${VERSION}: revisión de código con tu propia IA, antes de deployar.
 
@@ -62,6 +62,7 @@ Opciones:
   --offline                   No consultar npm para validar paquetes
   --require-ai                Código 4 si la IA no revisó todo (falló, tope mensual, cambio muy grande)
   --dry-run [--dump archivo]  Muestra qué se mandaría a la IA y a dónde, sin mandar nada
+  --no-cache                  Volver a preguntarle a la IA aunque ya haya revisado ese mismo cambio
   --notify                    Mandar el resultado por Telegram (TOLLBAR_TELEGRAM_TOKEN y TOLLBAR_TELEGRAM_CHAT)
   --quiet                     Sin mensajes de progreso
   -h, --help / -v, --version
@@ -119,6 +120,7 @@ Options:
   --offline                   Don't query npm to validate packages
   --require-ai                Exit 4 if the AI didn't review everything (it failed, monthly cap, change too large)
   --dry-run [--dump file]     Show what would be sent to the AI and where, and send nothing
+  --no-cache                  Ask the AI again even if it already reviewed this exact change
   --notify                    Send the result to Telegram (TOLLBAR_TELEGRAM_TOKEN and TOLLBAR_TELEGRAM_CHAT)
   --quiet                     No progress messages
   -h, --help / -v, --version
@@ -215,6 +217,7 @@ async function main(argv: string[]): Promise<number> {
       offline: { type: 'boolean' },
       'require-ai': { type: 'boolean' },
       'dry-run': { type: 'boolean' },
+      'no-cache': { type: 'boolean' },
       dump: { type: 'string' },
       notify: { type: 'boolean' },
       ssh: { type: 'string' },
@@ -366,15 +369,28 @@ async function main(argv: string[]): Promise<number> {
       console.log(
         t(
           `${r.replaced ? 'Actualizado' : 'Agregado'} el hook Stop en ${r.path}:\n  ${r.command}\n\n` +
-            `Desde ahora, cuando Claude Code termine una tarea en este repo, tollbar revisa lo que quedó sin commitear` +
+            `Desde ahora, cuando Claude Code termine una tarea en este repo, tollbar revisa el trabajo de la sesión (lo que commiteó y lo que quedó sin commitear)` +
             ` y, si hay algo importante, se lo devuelve para que lo arregle antes de decir "listo".` +
             (values.ai ? '' : '\nCon --ai también revisa la lógica (tarda más: 15-40 s por vez).'),
           `${r.replaced ? 'Updated' : 'Added'} the Stop hook in ${r.path}:\n  ${r.command}\n\n` +
-            `From now on, when Claude Code finishes a task here, tollbar reviews what's left uncommitted` +
+            `From now on, when Claude Code finishes a task here, tollbar reviews the session's work (what the agent committed and what's left uncommitted)` +
             ` and, if something is serious, hands it back so the agent fixes it before saying "done".` +
             (values.ai ? '' : '\nWith --ai it also reviews the logic (slower: 15-40 s each time).'),
         ),
       );
+      return 0;
+    }
+    if (sub === 'session-start') {
+      // Claude Code adds anything printed here to the agent's context: this must stay silent.
+      if (process.env.TOLLBAR_INNER) return 0;
+      let raw = '';
+      for await (const chunk of process.stdin) raw += chunk;
+      try {
+        const { sessionStart } = await import('./session.ts');
+        sessionStart(raw.trim() ? JSON.parse(raw) : {});
+      } catch {
+        // never get in the way of starting a session
+      }
       return 0;
     }
     if (sub === 'claude-stop') {
@@ -505,6 +521,7 @@ async function main(argv: string[]): Promise<number> {
     checkRegistry: values.offline ? false : undefined,
     requireAi: values['require-ai'] ? true : undefined,
     dryRun: values['dry-run'] || undefined,
+    cache: values['no-cache'] ? false : undefined,
     dumpFile: values['dry-run'] ? values.dump : undefined,
     onProgress: showProgress
       ? (m) => process.stderr.write(process.stderr.isTTY && !process.env.NO_COLOR ? `\x1b[2m${m}\x1b[0m\n` : `${m}\n`)

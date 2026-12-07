@@ -44,6 +44,8 @@ export interface RangeOptions {
   label?: string;
   commit?: string;
   uncommitted?: boolean;
+  /** Everything from this commit to the working tree: commits on top of it plus what is uncommitted. */
+  since?: string;
   sinceDeploy?: boolean;
   /** Review every tracked file as if it were new (audit of an inherited project). */
   all?: boolean;
@@ -77,6 +79,11 @@ export function resolveRange(root: string, opts: RangeOptions): Range {
     if (!sha) throw new Error(t(`No encuentro el commit ${opts.commit}`, `Commit not found: ${opts.commit}`));
     const parent = verify(root, `${sha}~1`) || EMPTY_TREE;
     return { base: parent, head: sha, label: `commit ${shortSha(root, sha)}`, includeUntracked: false };
+  }
+  if (opts.since) {
+    const sinceSha = verify(root, opts.since);
+    if (!sinceSha) throw new Error(t(`No encuentro el commit ${opts.since}`, `Commit not found: ${opts.since}`));
+    return { base: sinceSha, head: 'WORKTREE', label: opts.label ?? t(`cambios desde ${shortSha(root, sinceSha)}`, `changes since ${shortSha(root, sinceSha)}`), includeUntracked: true };
   }
   if (opts.base) {
     const baseSha = verify(root, opts.base);

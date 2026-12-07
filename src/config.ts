@@ -50,6 +50,8 @@ export interface AiConfig {
   price?: Price;
   /** Run a second, skeptical pass that tries to refute each AI finding. */
   verify: boolean;
+  /** How many parts of a large change go to the AI at the same time. */
+  concurrency: number;
   timeoutSeconds: number;
   /** No `ai.provider` anywhere: tollbar picked one by itself (Claude Code if installed, else an Anthropic key, else none). */
   detected?: boolean;
@@ -74,6 +76,8 @@ export interface Config {
   checkRegistry: boolean;
   /** Exit with code 4 when the AI was configured but did not review everything (failed, cap, too large). */
   requireAi: boolean;
+  /** Reuse the AI's answer for a file it already reviewed exactly like this (kept in .git/tollbar/cache). */
+  cache: boolean;
   /** Where the config was loaded from, if anywhere. */
   source?: string;
   /** Settings from the repo's file that were not applied, explained for the person. */
@@ -350,6 +354,7 @@ export function loadConfig(root: string): Config {
       fallbacks: ai.fallbacks ?? true,
       price,
       verify: ai.verify ?? true,
+      concurrency: Math.min(6, Math.max(1, Math.floor(Number(ai.concurrency ?? (provider === 'ollama' ? 1 : 3))) || 1)),
       timeoutSeconds: Number(ai.timeout_seconds ?? 300),
       detected: aiDetected || undefined,
     },
@@ -365,6 +370,7 @@ export function loadConfig(root: string): Config {
     learningsLocal,
     checkRegistry: raw.check_registry ?? true,
     requireAi: raw.require_ai === true,
+    cache: raw.cache !== false,
     source,
     warnings,
   };

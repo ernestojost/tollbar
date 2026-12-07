@@ -259,7 +259,7 @@ test('re-run: the questions start from the current setup, an unticked hook is re
       assert.equal(await first.done, 0);
       assert.ok(first.s.said.some((l) => /Probando la IA\.\.\. ok \(1,2 s\)/.test(l)));
       assert.match(readFileSync(join(r.dir, '.git', 'hooks', 'pre-push'), 'utf8'), /--ai/);
-      assert.deepEqual(claudeHookIn(join(r.dir, '.claude', 'settings.local.json')), { ai: false });
+      assert.deepEqual(claudeHookIn(join(r.dir, '.claude', 'settings.local.json')), { ai: false, session: true });
       assert.equal(existsSync(join(r.dir, '.claude', 'settings.json')), false);
 
       // 2) Enter everywhere: the current answers are the defaults, so nothing changes (and nothing to confirm).
@@ -355,13 +355,14 @@ test('hook uninstall takes out only tollbar\'s entries', () => {
     writeFileSync(p, JSON.stringify(s));
 
     const u = uninstallHook(r.dir, { local: false });
-    assert.deepEqual([u.removed, u.deleted], [1, false]);
+    assert.deepEqual([u.removed, u.deleted], [2, false], 'Stop and SessionStart');
     const after = JSON.parse(readFileSync(p, 'utf8'));
     assert.deepEqual(after.hooks.Stop, [
       { hooks: [{ type: 'command', command: 'npm run lint' }] },
       { matcher: '', hooks: [{ type: 'command', command: 'echo bye' }] },
     ]);
     assert.deepEqual(after.hooks.PreToolUse, s.hooks.PreToolUse);
+    assert.equal(after.hooks.SessionStart, undefined);
     assert.deepEqual(after.permissions, { allow: ['Bash(ls)'] });
     assert.equal(claudeHookIn(p), undefined);
     assert.equal(uninstallHook(r.dir, { local: false }).removed, 0, 'twice is fine');
@@ -370,7 +371,7 @@ test('hook uninstall takes out only tollbar\'s entries', () => {
     installHook(r.dir, { ai: false, local: true });
     const lp = join(r.dir, '.claude', 'settings.local.json');
     const ul = uninstallHook(r.dir, { local: true });
-    assert.deepEqual([ul.removed, ul.deleted], [1, true]);
+    assert.deepEqual([ul.removed, ul.deleted], [2, true]);
     assert.equal(existsSync(lp), false);
 
     // pre-push: tollbar's file goes; someone else's stays, even when it calls tollbar.

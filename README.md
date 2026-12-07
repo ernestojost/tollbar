@@ -90,6 +90,7 @@ budget_usd_month: 5          # monthly cap; once reached, reviews run with rules
 - Each review shows what it cost and what you've spent this month.
 - With `budget_usd_month`, reviews switch to rules only once the month's spend reaches the cap. When the model's price is known (Anthropic model ids, or `ai.price`), tollbar also estimates each review first and skips the one that would go over.
 - For models tollbar doesn't know, set `ai.price: { input, output }` (US$ per million tokens).
+- **The same change is never paid for twice.** The AI's answer for each file is kept in `.git/tollbar/cache` for 14 days. When the Claude Code hook already reviewed a file, the pre-push and the deploy gate reuse that answer and only send what changed. `--no-cache` asks again.
 
 **Privacy:**
 - Your code only goes to the AI you chose.
@@ -107,10 +108,10 @@ tollbar hook install --ai     # also review the logic (15-40 s each time)
 tollbar hook uninstall        # take it out again (other hooks stay as they were)
 ```
 
-When the agent finishes a task, tollbar reviews what's left uncommitted:
+When the agent finishes a task, tollbar reviews that session's work, including what the agent already committed:
 - **Something serious:** it hands it back so the agent fixes it before stopping.
 - **Nothing serious:** you won't notice; rules only takes under 2 s.
-- **Loop protection:** it blocks at most once per task.
+- **Loop protection:** it blocks at most once per task, and hands each problem back only once per session.
 - **False alarms:** you decide, not the agent.
 
 ## At work: local only, with your company's Claude

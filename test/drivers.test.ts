@@ -70,7 +70,7 @@ before(async () => {
 after(() => server.close());
 
 function cfg(over: Partial<AiConfig>): AiConfig {
-  return { provider: 'anthropic', fallbacks: true, verify: true, timeoutSeconds: 20, ...over };
+  return { provider: 'anthropic', fallbacks: true, verify: true, concurrency: 1, timeoutSeconds: 20, ...over };
 }
 
 const REQ = { system: 'sys', prefix: 'reglas del proyecto', prompt: 'revisá esto', schema: { type: 'object' } };
