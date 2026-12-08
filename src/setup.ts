@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { editYaml, PROVIDER_DEFAULTS, PROVIDERS, userConfigPath, type AiConfig, type ConfigEdit, type ProviderName } from './config.ts';
 import { git, repoRoot } from './git.ts';
-import { claudeSettingsPath, hookState, installAgents, installGitHook, installHook, uninstallAgents, uninstallGitHook, uninstallHook, type HookState } from './hook.ts';
+import { claudeSettingsPath, foreignHookHelp, hookState, installAgents, installGitHook, installHook, uninstallAgents, uninstallGitHook, uninstallHook, type HookState } from './hook.ts';
 import { lang, setLang, t, type Lang } from './i18n.ts';
 import { makeDriver } from './llm.ts';
 import { resolveCommand } from './which.ts';
@@ -528,13 +528,12 @@ export function plan(a: Answers, det: Detected): Plan {
     for (const [name, want, g] of [['pre-push', a.prePush, h.prePush], ['pre-commit', a.preCommit, h.preCommit]] as const) {
       if (want === 'off') {
         if (g.state === 'tollbar') actions.push({ kind: name, op: 'uninstall', path: g.path });
-        if (g.manual) notes.push(t(`Tu hook ${g.path} llama a tollbar en una línea que agregaste a mano: si no la querés, sacala vos.`, `Your hook ${g.path} calls tollbar from a line you added by hand: remove it yourself if you don't want it.`));
+        if (g.manual) notes.push(t(`${g.via ?? g.path} llama a tollbar en una línea que agregaste a mano: si no la querés, sacala vos.`, `${g.via ?? g.path} calls tollbar from a line you added by hand: remove it yourself if you don't want it.`));
       } else if (g.state === 'foreign') {
-        const line = `tollbar hook ${name}${want === 'ai' ? ' --ai' : ''} || exit 1`;
         notes.push(
           g.manual
-            ? t(`Tu hook ${g.path} ya llama a tollbar (línea agregada a mano): no lo toco.`, `Your hook ${g.path} already calls tollbar (a line added by hand): leaving it alone.`)
-            : t(`Ya hay un hook ${name} que no es de tollbar (${g.path}): no lo piso. Para sumar tollbar, agregale esta línea:\n    ${line}`, `There's already a ${name} hook that isn't tollbar's (${g.path}): leaving it alone. To add tollbar, append this line:\n    ${line}`),
+            ? t(`${g.via ?? g.path} ya llama a tollbar en el ${name} (agregado a mano): no lo toco.`, `${g.via ?? g.path} already calls tollbar on ${name} (added by hand): leaving it alone.`)
+            : foreignHookHelp(root, name, g.path, want === 'ai'),
         );
       } else if (h.hooksPath && g.state !== 'tollbar' && !a.allowHooksPath) {
         notes.push(

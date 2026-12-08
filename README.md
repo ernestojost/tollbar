@@ -151,7 +151,8 @@ tollbar review --base origin/main  # what your branch adds, like a PR review
 
 The work profile adds nothing to the repo:
 - **Settings:** in `~/.tollbar/config.yml`, outside every repo.
-- **Before every push, and on every commit:** hooks in `.git/hooks/pre-push` and `.git/hooks/pre-commit`, which belong to your clone and are never committed. If the repo sends its hooks elsewhere (`core.hooksPath`, e.g. husky), setup asks first, and it never overwrites a hook that isn't tollbar's.
+- **Before every push, and on every commit:** hooks in `.git/hooks/pre-push` and `.git/hooks/pre-commit`, which belong to your clone and are never committed. If the repo sends its hooks elsewhere (`core.hooksPath`), setup asks first, and it never overwrites a hook that isn't tollbar's.
+- **husky, lefthook or pre-commit:** tollbar notices the hook manager and prints what to add to its config instead (`tollbar hook pre-commit` / `tollbar hook pre-push`). For the pre-commit framework, the hook ids are `tollbar` and `tollbar-pre-push` ([details](https://ernestojost.github.io/tollbar/guide.html#husky-lefthook-and-pre-commit)).
 - **When Claude Code finishes:** the hook goes in `.claude/settings.local.json`, and setup makes git ignore it (through `.git/info/exclude`, without touching `.gitignore`).
 - **Internal package names stay inside:** `check_registry: false`, so imports are never looked up on the public npm registry.
 - **False alarms** you mark with `tollbar ignore` are kept inside `.git` (`learnings: local`), not in the repo.

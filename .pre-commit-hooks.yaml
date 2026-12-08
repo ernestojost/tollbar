@@ -1,0 +1,19 @@
+# tollbar for the pre-commit framework (https://pre-commit.com). Uses the tollbar installed on the
+# machine, so install it first: npm install -g @ernestojost/tollbar
+# Add args: [--ai] to either hook to also review the logic with your AI.
+- id: tollbar
+  name: tollbar (rules on what you're committing)
+  description: Stops the commit if it has something critical, like a key or a .env file. Rules only, under a second.
+  entry: tollbar hook pre-commit
+  language: system
+  pass_filenames: false
+  always_run: true
+  stages: [pre-commit]
+- id: tollbar-pre-push
+  name: tollbar (review before push)
+  description: Reviews the commits you're pushing and stops the push if something is serious. Needs "pre-commit install --hook-type pre-push".
+  entry: tollbar hook pre-push
+  language: system
+  pass_filenames: false
+  always_run: true
+  stages: [pre-push]

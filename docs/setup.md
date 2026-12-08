@@ -76,7 +76,7 @@ tollbar setup --yes --profile work --hooks pre-push:ai,pre-commit,claude-stop:ru
 Safety notes:
 
 - **`core.hooksPath`:** if the repo sends its hooks to another folder (for example `.husky`, which is usually committed), setup doesn't install the git hooks and says why. Ask the person before running it again with `--allow-hooks-path`, because the hook would become part of the repo.
-- **An existing pre-push or pre-commit hook:** setup never overwrites a hook that isn't tollbar's. It prints one line to add to that hook; ask the person before adding it.
+- **An existing pre-push or pre-commit hook:** setup never overwrites a hook that isn't tollbar's. It prints what to add instead: a line for that hook, or, if the repo uses husky, lefthook or the pre-commit framework, the snippet for that tool's config (`.husky/<hook>`, `lefthook.yml`, `.pre-commit-config.yaml`). Those files are usually committed and shared with the team: ask the person before adding it.
 - **`.claude/settings.local.json`:** with the work profile (or `--local`), setup adds it to `.git/info/exclude` if git doesn't ignore it already. Check it:
 
   ```

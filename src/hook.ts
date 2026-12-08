@@ -7,6 +7,7 @@ import { review, type ReviewResult } from './review.ts';
 import { loadSession, saveSession, sessionBase } from './session.ts';
 import { SEVERITY_RANK, type Severity } from './types.ts';
 import { t } from './i18n.ts';
+import { hookManager, managerCalls, managerFile, managerSnippet } from './managers.ts';
 
 /**
  * Claude Code Stop hook: when the agent is about to say "done", review what it left uncommitted.
@@ -302,18 +303,39 @@ export function pushBase(root: string, ref: PushRef, remote = 'origin'): string 
   return undefined;
 }
 
+/**
+ * The refs to review when git's list doesn't arrive on stdin: the pre-commit framework passes them in
+ * PRE_COMMIT_* variables, and a hook manager set up without stdin passes nothing (then: the current
+ * branch, against what it forks from).
+ */
+export function fallbackPushRefs(root: string, env: NodeJS.ProcessEnv = process.env): PushRef[] {
+  const zero = '0'.repeat(40);
+  const asBranch = (ref: string | undefined) => (!ref ? undefined : ref.startsWith('refs/') ? ref : `refs/heads/${ref}`);
+  if (env.PRE_COMMIT_TO_REF) {
+    const local = asBranch(env.PRE_COMMIT_LOCAL_BRANCH) ?? 'HEAD';
+    const remoteRef = asBranch(env.PRE_COMMIT_REMOTE_BRANCH) ?? (local.startsWith('refs/heads/') ? local : 'refs/heads/HEAD');
+    return [{ localRef: local, localSha: env.PRE_COMMIT_TO_REF, remoteRef, remoteSha: env.PRE_COMMIT_FROM_REF || zero }];
+  }
+  const head = git(root, ['rev-parse', '--verify', '-q', 'HEAD'], true).trim();
+  if (!head) return [];
+  const branch = git(root, ['symbolic-ref', '-q', 'HEAD'], true).trim();
+  return [{ localRef: branch || 'HEAD', localSha: head, remoteRef: branch || 'refs/heads/HEAD', remoteSha: zero }];
+}
+
 export async function prePush(
   stdin: string,
   opts: { cwd: string; ai: boolean; gate: Severity; remote?: string },
 ): Promise<{ blocked: boolean; results: ReviewResult[] }> {
   const root = repoRoot(opts.cwd);
+  const given = parsePushRefs(stdin);
   // Branch pushes only (tags and deletions carry no new code to review).
-  const refs = parsePushRefs(stdin).filter((r) => r.remoteRef.startsWith('refs/heads/') && !ZERO_SHA.test(r.localSha));
+  const refs = (given.length ? given : fallbackPushRefs(root)).filter((r) => r.remoteRef.startsWith('refs/heads/') && !ZERO_SHA.test(r.localSha));
+  const remote = opts.remote ?? process.env.PRE_COMMIT_REMOTE_NAME;
   const results: ReviewResult[] = [];
   const color = Boolean(process.stderr.isTTY) && !process.env.NO_COLOR;
   for (const ref of refs) {
     const branch = ref.remoteRef.replace(/^refs\/heads\//, '');
-    const base = pushBase(root, ref, opts.remote);
+    const base = pushBase(root, ref, remote);
     const label = t(`push de ${branch}`, `push of ${branch}`);
     const result = await review({
       cwd: root,
@@ -356,8 +378,10 @@ export interface GitHookState {
   /** none: no hook · tollbar: ours · foreign: someone else's (maybe calling tollbar from a line they added). */
   state: 'none' | 'tollbar' | 'foreign';
   ai: boolean;
-  /** A foreign hook that runs `tollbar hook <name>` from a line someone added by hand. */
+  /** A foreign hook that runs `tollbar hook <name>` from a line someone added by hand, or through a hook manager. */
   manual: boolean;
+  /** The hook manager's file that runs tollbar (.husky/pre-push, lefthook.yml, .pre-commit-config.yaml). */
+  via?: string;
 }
 
 export type PrePushState = GitHookState;
@@ -369,7 +393,25 @@ export function gitHookState(root: string, name: GitHookName): GitHookState {
   const call = new RegExp(`tollbar hook ${name}([^\\n]*)`).exec(text);
   const ai = Boolean(call && /\s--ai\b/.test(call[1]));
   if (text.includes(GIT_HOOK_MARKS[name])) return { path, state: 'tollbar', ai, manual: false };
+  const m = hookManager(root, hooksPathOf(root));
+  const viaManager = m && managerCalls(root, m, name);
+  if (m && viaManager) return { path, state: 'foreign', ai: viaManager.ai, manual: true, via: managerFile(m, name) };
   return { path, state: 'foreign', ai, manual: Boolean(call) };
+}
+
+function hooksPathOf(root: string): string | undefined {
+  return git(root, ['config', '--get', 'core.hooksPath'], true).trim() || undefined;
+}
+
+/** For a repo whose hook isn't tollbar's: the snippet for its hook manager, or a line to add to the hook. */
+export function foreignHookHelp(root: string, name: GitHookName, path: string, ai: boolean): string {
+  const m = hookManager(root, hooksPathOf(root));
+  if (m) return managerSnippet(m, name, ai);
+  const command = `tollbar hook ${name}${ai ? ' --ai' : ''}`;
+  return t(
+    `Ya hay un hook ${name} en ${path} que no es de tollbar; no lo piso. Para sumar tollbar, agregale esta línea:\n  ${command} || exit 1`,
+    `There is already a ${name} hook in ${path} that isn't tollbar's; leaving it alone. To add tollbar, append this line:\n  ${command} || exit 1`,
+  );
 }
 
 export function prePushState(root: string): GitHookState {
@@ -394,7 +436,7 @@ export function hookState(root: string): HookState {
     const h = claudeHookIn(path);
     if (h) claude.push({ path, local, ai: h.ai, session: h.session });
   }
-  const hooksPath = git(root, ['config', '--get', 'core.hooksPath'], true).trim() || undefined;
+  const hooksPath = hooksPathOf(root);
   return { prePush: gitHookState(root, 'pre-push'), preCommit: gitHookState(root, 'pre-commit'), claude, agents: agentsState(root), hooksPath };
 }
 
@@ -416,14 +458,7 @@ export function installGitHook(cwd: string, opts: { ai: boolean; hook?: GitHookN
   const command = `tollbar hook ${name}${opts.ai ? ' --ai' : ''}`;
   let replaced = false;
   if (existsSync(path)) {
-    if (!readFileSync(path, 'utf8').includes(GIT_HOOK_MARKS[name])) {
-      throw new Error(
-        t(
-          `Ya hay un hook ${name} en ${path} que no es de tollbar; no lo piso. Para sumar tollbar, agregale esta línea:\n  ${command} || exit 1`,
-          `There is already a ${name} hook in ${path} that isn't tollbar's; leaving it alone. To add tollbar, append this line:\n  ${command} || exit 1`,
-        ),
-      );
-    }
+    if (!readFileSync(path, 'utf8').includes(GIT_HOOK_MARKS[name])) throw new Error(foreignHookHelp(root, name, path, opts.ai));
     replaced = true;
   }
   const push = name === 'pre-push';

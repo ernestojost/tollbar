@@ -175,7 +175,7 @@ export async function collectStatus(cwd: string, opts: { version: string; check?
   }
   if (root) {
     s.repo = repoStatus(root);
-    const hooked = s.repo.prePush.state === 'tollbar' || s.repo.preCommit.state === 'tollbar' || s.repo.claude.length > 0 || s.repo.agents.length > 0;
+    const hooked = s.repo.prePush.state === 'tollbar' || s.repo.preCommit.state === 'tollbar' || s.repo.prePush.manual || s.repo.preCommit.manual || s.repo.claude.length > 0 || s.repo.agents.length > 0;
     if (hooked && !onPath('tollbar')) {
       problems.push(
         t(
@@ -248,7 +248,9 @@ export function renderStatus(s: Status): string {
         ? t('no instalado', 'not installed')
         : g.state === 'tollbar'
           ? `${t('activo', 'on')}, ${modeLabel(g.ai).padEnd(12)} (${rel(g.path)}, ${g.hooksPath ? `core.hooksPath: ${g.hooksPath}` : t('no se commitea', 'never committed')})`
-          : g.manual
+          : g.via
+            ? `${t('activo', 'on')}, ${modeLabel(g.ai).padEnd(12)} (${t('a través de', 'through')} ${g.via})`
+            : g.manual
             ? t(`un hook tuyo que llama a tollbar (${rel(g.path)})`, `a hook of yours that calls tollbar (${rel(g.path)})`)
             : t(`hay un hook que no es de tollbar; tollbar no corre ahí (${rel(g.path)})`, `there's a hook that isn't tollbar's; tollbar doesn't run there (${rel(g.path)})`);
     out.push(`${col('')}${sub('pre-push')}${gitHookText(r.prePush)}`);
