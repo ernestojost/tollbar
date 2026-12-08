@@ -1735,7 +1735,7 @@ tollbar eval · real bugs from this repo ("fix" commits) · rules only
     tollbar flagged nothing on those lines
 ✔ ad8775b "Fix SQL injection in order lookup"
     introduced by 0d0dea5 in includes/orders.php:6
-    tollbar flagged it: [critical] SQL query built with variables (SQL injection) (rule, line 6)
+    tollbar flagged it: [CRITICAL] SQL query built with variables (SQL injection) (rule, line 6)
 
 Recall: 1/2 (50%) · 0 AI calls · cost ~US$0.00
 Careful: many "fix" commits fix things no review can see (copy, design, data). Read the ✘ one by one before drawing conclusions.</code></pre></div>
@@ -1751,6 +1751,7 @@ Careful: many "fix" commits fix things no review can see (copy, design, data). R
 <li>⟦Anything solid from a handful of cases.¦Nada firme a partir de un puñado de casos.⟧</li>
 </ul>
 <p>⟦Many "fix" commits are about copy, design or data, which no code review can see. One data point from the author: on one real repo, eval caught 2 of 8 past fixes, and most of the misses were visual or content fixes. Read the ✘ lines one by one.¦Muchos commits "fix" son de textos, diseño o datos, y eso no lo ve ningún review de código. Un dato del autor: en un repo real, eval agarró 2 de 8 arreglos pasados, y la mayoría de los que se le escaparon eran arreglos visuales o de contenido. Mirá las líneas ✘ una por una.⟧</p>
+<p>⟦Real bugs tollbar caught, with what it printed at the time, are on the <a href="https://github.com/ernestojost/tollbar/blob/main/docs/caught.md">Caught for real</a> page.¦Los bugs reales que agarró tollbar, con lo que imprimió en su momento, están en la página <a href="https://github.com/ernestojost/tollbar/blob/main/docs/caught.md">Caught for real</a> (en inglés).⟧</p>
 </section>
 
 <section aria-labelledby="at-work-local-only-and-letting-an-agent-set-it-up">

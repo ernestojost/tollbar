@@ -229,6 +229,8 @@ tollbar eval --limit 10    # would tollbar have caught the bugs you already fixe
 
 Many "fix" commits are about design or copy, which no review can see, so read the misses one by one.
 
+Real bugs tollbar caught, with what it printed at the time: [Caught for real](docs/caught.md).
+
 ## Project rules
 
 The AI reads and follows `CLAUDE.md`, `AGENTS.md`, `.cursorrules`, `.github/copilot-instructions.md` and `.tollbar/rules.md`.
