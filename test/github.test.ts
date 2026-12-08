@@ -179,10 +179,19 @@ test('PR flow: post, dedupe, resolve fixed threads, update summary', async () =>
     assert.match(readFileSync(join(parent, 'summary.md'), 'utf8'), /BLOQUEA|REVISAR/);
 
     // run 2: same commit again, nothing new is posted
-    out = await runGithub({ cwd: dir, ...quiet });
+    let logs: string[] = [];
+    out = await runGithub({ cwd: dir, ...quiet, log: (m) => logs.push(m) });
     assert.equal(state.reviews.length, 1);
     assert.equal(out.posted.summary, 'updated');
     assert.equal(state.issueComments.length, 1);
+    assert.ok(logs.some((m) => /ya se revisó/.test(m)));
+
+    // with SARIF (fullPr) the PR is always reviewed in full: code scanning closes what an upload leaves out
+    logs = [];
+    out = await runGithub({ cwd: dir, ...quiet, log: (m) => logs.push(m), fullPr: true });
+    assert.ok(!logs.some((m) => /ya se revisó|incremental/.test(m)), logs.join('\n'));
+    assert.equal(out.result!.findings.length, 2);
+    assert.equal(state.reviews.length, 1, 'still no repeated comments');
 
     // run 3: the debugger is fixed, its thread gets resolved; the SQL one stays open
     write('a.js', 'export const x = 1;\nexport function f() {\n  return 2;\n}\n');

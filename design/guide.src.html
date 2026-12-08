@@ -695,7 +695,7 @@ tollbar · uncommitted changes · 5 files, +30 −12
 <tr><td><span class="tl" aria-hidden="true">⟦Option¦Opción⟧</span><code>--require-ai</code></td><td><span class="tl" aria-hidden="true">⟦What it does¦Qué hace⟧</span>⟦Exit with code 4 if the AI didn't review the whole change (it failed, hit the monthly cap, or the change was too large). For gates that must never pass on rules alone.¦Sale con código 4 si la IA no revisó todo el cambio (falló, llegó al tope mensual o el cambio era demasiado grande). Para gates que nunca tienen que pasar solo con reglas.⟧</td></tr>
 <tr><td><span class="tl" aria-hidden="true">⟦Option¦Opción⟧</span><code>--no-cache</code></td><td><span class="tl" aria-hidden="true">⟦What it does¦Qué hace⟧</span>⟦Ask the AI again even if it already reviewed this exact change (by default its earlier answer is reused).¦Le pregunta de nuevo a la IA aunque ya haya revisado este mismo cambio (por defecto se reusa la respuesta anterior).⟧</td></tr>
 <tr><td><span class="tl" aria-hidden="true">⟦Option¦Opción⟧</span>⟦<code>--model &lt;model&gt;</code>¦<code>--model &lt;modelo&gt;</code>⟧</td><td><span class="tl" aria-hidden="true">⟦What it does¦Qué hace⟧</span>⟦Use another model just this time, e.g. <code>--model haiku</code> or <code>--model opus</code> with Claude Code.¦Usa otro modelo solo esta vez, por ejemplo <code>--model haiku</code> o <code>--model opus</code> con Claude Code.⟧</td></tr>
-<tr><td><span class="tl" aria-hidden="true">⟦Option¦Opción⟧</span><code>--format text|markdown|json</code></td><td><span class="tl" aria-hidden="true">⟦What it does¦Qué hace⟧</span>⟦Output format. Markdown is the same thing GitHub shows; JSON is for scripts.¦Formato de salida. Markdown es lo mismo que muestra GitHub; JSON es para scripts.⟧</td></tr>
+<tr><td><span class="tl" aria-hidden="true">⟦Option¦Opción⟧</span><code>--format text|markdown|json|sarif</code></td><td><span class="tl" aria-hidden="true">⟦What it does¦Qué hace⟧</span>⟦Output format. Markdown is the same thing GitHub shows; JSON is for scripts; SARIF is for <a href="#github-code-scanning-sarif">GitHub code scanning</a> and other tools.¦Formato de salida. Markdown es lo mismo que muestra GitHub; JSON es para scripts; SARIF es para <a href="#github-code-scanning-sarif">GitHub code scanning</a> y otras herramientas.⟧</td></tr>
 <tr><td><span class="tl" aria-hidden="true">⟦Option¦Opción⟧</span><code>--quiet</code></td><td><span class="tl" aria-hidden="true">⟦What it does¦Qué hace⟧</span>⟦No progress lines (<code>Reviewing 5 files…</code>).¦Sin líneas de progreso (<code>Reviewing 5 files…</code>).⟧</td></tr>
 <tr><td><span class="tl" aria-hidden="true">⟦Option¦Opción⟧</span><code>--notify</code></td><td><span class="tl" aria-hidden="true">⟦What it does¦Qué hace⟧</span>⟦Send the result to Telegram (<a href="#telegram-alerts">see below</a>).¦Manda el resultado por Telegram (<a href="#telegram-alerts">más abajo</a>).⟧</td></tr>
 </tbody>
@@ -1217,6 +1217,7 @@ on:
 permissions:
   contents: write           # comment on pushed commits and save learnings to .tollbar/learnings.md
   pull-requests: write      # comment on the PR
+  # security-events: write  # only for GitHub code scanning (see the last step)
 
 concurrency:
   group: tollbar-${{ github.event.comment.id || github.event.pull_request.number || github.sha }}
@@ -1237,6 +1238,7 @@ jobs:
         with:
           gate: major       # the job fails if something major or critical shows up
           # install-claude: 'true'   # for option B
+          # sarif-file: tollbar.sarif   # for GitHub code scanning (see the last step)
         env:
           # Option A: Anthropic API
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -1244,7 +1246,17 @@ jobs:
           # CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # Option C: another provider (set it up in .tollbar.yml)
           # OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          # With no key at all, tollbar reviews with rules only.</code></pre><button class="copy" type="button" data-copy-pre="c54" aria-label="Copy" data-es-aria-label="Copiar"><span class="lbl">⟦Copy¦Copiar⟧</span><span class="ok">⟦Copied¦Copiado⟧</span></button></div>
+          # With no key at all, tollbar reviews with rules only.
+
+      # Optional: findings in the repo's Security tab and on the PR diff (GitHub code scanning).
+      # Free on public repos; private ones need GitHub Code Security. Upload from PRs only:
+      # on a push, tollbar reviews just the pushed commits, and code scanning would close
+      # every alert they don't touch.
+      # - uses: github/codeql-action/upload-sarif@v4
+      #   if: always() &amp;&amp; github.event_name == 'pull_request' &amp;&amp; hashFiles('tollbar.sarif') != ''
+      #   with:
+      #     sarif_file: tollbar.sarif
+      #     category: tollbar</code></pre><button class="copy" type="button" data-copy-pre="c54" aria-label="Copy" data-es-aria-label="Copiar"><span class="lbl">⟦Copy¦Copiar⟧</span><span class="ok">⟦Copied¦Copiado⟧</span></button></div>
 <h3 id="the-ai-secret">⟦The AI secret¦El secreto de la IA⟧<a class="hl" href="#the-ai-secret" aria-label="Link to this section" data-es-aria-label="Enlace a esta sección">#</a></h3>
 <p>⟦Add it in <strong>Settings → Secrets and variables → Actions</strong>. Pick one:¦Cargalo en <strong>Settings → Secrets and variables → Actions</strong>. Elegí uno:⟧</p>
 <ul>
@@ -1262,6 +1274,7 @@ jobs:
 <tr><td><span class="tl" aria-hidden="true">Input</span><code>args</code></td><td><span class="tl" aria-hidden="true">⟦Default¦Por defecto⟧</span>⟦empty¦vacío⟧</td><td><span class="tl" aria-hidden="true">⟦What it does¦Qué hace⟧</span>⟦More options for <code>tollbar github</code>, e.g. <code>--no-ai --max-findings 10</code>.¦Más opciones para <code>tollbar github</code>, por ejemplo <code>--no-ai --max-findings 10</code>.⟧</td></tr>
 <tr><td><span class="tl" aria-hidden="true">Input</span><code>github-token</code></td><td><span class="tl" aria-hidden="true">⟦Default¦Por defecto⟧</span><code>${{ github.token }}</code></td><td><span class="tl" aria-hidden="true">⟦What it does¦Qué hace⟧</span>⟦Token for posting comments.¦El token para publicar comentarios.⟧</td></tr>
 <tr><td><span class="tl" aria-hidden="true">Input</span><code>install-claude</code></td><td><span class="tl" aria-hidden="true">⟦Default¦Por defecto⟧</span><code>'false'</code></td><td><span class="tl" aria-hidden="true">⟦What it does¦Qué hace⟧</span>⟦Install Claude Code, for option B.¦Instala Claude Code, para la opción B.⟧</td></tr>
+<tr><td><span class="tl" aria-hidden="true">Input</span><code>sarif-file</code></td><td><span class="tl" aria-hidden="true">⟦Default¦Por defecto⟧</span>⟦empty¦vacío⟧</td><td><span class="tl" aria-hidden="true">⟦What it does¦Qué hace⟧</span>⟦Also write the findings as SARIF to this path, for <a href="#github-code-scanning-sarif">GitHub code scanning</a>.¦Además escribe los hallazgos en SARIF en esa ruta, para <a href="#github-code-scanning-sarif">GitHub code scanning</a>.⟧</td></tr>
 </tbody>
 </table></div>
 <h3 id="what-shows-up-on-a-pull-request">⟦What shows up on a pull request¦Qué aparece en un pull request⟧<a class="hl" href="#what-shows-up-on-a-pull-request" aria-label="Link to this section" data-es-aria-label="Enlace a esta sección">#</a></h3>
@@ -1307,6 +1320,21 @@ GitHub: 0 new comments · 1 threads resolved · summary updated</code></pre></di
 <div class="code"><pre><code>::error file=api/orders.php,line=4,title=tollbar%3A SQL query with user input (SQL injection)::What the visitor sends goes straight to the database. With that they can read, change or delete everything.%0AFix: Use prepared statements (prepare + bind) and never put $_GET/$_POST into SQL.</code></pre></div>
 <h3 id="on-a-push-without-a-pull-request">⟦On a push without a pull request¦En un push sin pull request⟧<a class="hl" href="#on-a-push-without-a-pull-request" aria-label="Link to this section" data-es-aria-label="Enlace a esta sección">#</a></h3>
 <p>⟦If the push has findings, tollbar leaves one comment on the pushed commit with the same summary. (That needs <code>contents: write</code>.)¦Si el push tiene hallazgos, tollbar deja un comentario en el commit pusheado con el mismo resumen. (Para eso hace falta <code>contents: write</code>.)⟧</p>
+<h3 id="github-code-scanning-sarif">⟦GitHub code scanning (SARIF)¦GitHub code scanning (SARIF)⟧<a class="hl" href="#github-code-scanning-sarif" aria-label="Link to this section" data-es-aria-label="Enlace a esta sección">#</a></h3>
+<p>⟦Code scanning is GitHub's own place for findings: the repo's <strong>Security</strong> tab, plus annotations on the PR diff. tollbar can send its findings there too, as a SARIF file. It works on public repos; private ones need GitHub Code Security.¦Code scanning es el lugar propio de GitHub para los hallazgos: la pestaña <strong>Security</strong> del repo, más anotaciones en el diff del PR. tollbar también puede mandar sus hallazgos ahí, como un archivo SARIF. Funciona en repos públicos; los privados necesitan GitHub Code Security.⟧</p>
+<p>⟦The workflow above has the lines, commented out. Uncomment three things:¦El workflow de arriba tiene las líneas, comentadas. Descomentá tres cosas:⟧</p>
+<ol>
+<li>⟦<code>security-events: write</code> under <code>permissions</code>;¦<code>security-events: write</code> en <code>permissions</code>;⟧</li>
+<li>⟦<code>sarif-file: tollbar.sarif</code> in the tollbar step;¦<code>sarif-file: tollbar.sarif</code> en el paso de tollbar;⟧</li>
+<li>⟦the <code>upload-sarif</code> step at the end.¦el paso <code>upload-sarif</code> del final.⟧</li>
+</ol>
+<p>⟦Code scanning takes each upload as the whole picture and closes, as fixed, any alert missing from it. Two things follow:¦Code scanning toma cada subida como el panorama completo y cierra, como arreglada, cualquier alerta que no esté. De ahí salen dos cosas:⟧</p>
+<ul>
+<li>⟦With <code>sarif-file</code>, every push to a PR is reviewed in full, not just what changed since the last review. With an AI, that costs more per push.¦Con <code>sarif-file</code>, cada push a un PR se revisa entero, no solo lo que cambió desde la revisión anterior. Con IA, eso cuesta más por push.⟧</li>
+<li>⟦Upload from PRs only. On a push, tollbar reviews just the pushed commits, so the alerts from everything else would close. The <code>if:</code> in the example takes care of it.¦Subilo solo desde PRs. En un push, tollbar revisa solo los commits pusheados, así que se cerrarían las alertas de todo lo demás. El <code>if:</code> del ejemplo se encarga.⟧</li>
+</ul>
+<p>⟦Each rule is its own rule in code scanning (<code>secret</code>, <code>js-inner-html</code>…). AI findings are grouped by category (<code>ai/bug</code>, <code>ai/security</code>…), so an alert keeps its identity when the AI words it differently next time; the alert's message starts with the finding's title. Critical and major are errors, minor are warnings, and security findings also get GitHub's security severity (critical, high, medium or low).¦Cada regla es su propia regla en code scanning (<code>secret</code>, <code>js-inner-html</code>…). Los hallazgos de la IA van agrupados por categoría (<code>ai/bug</code>, <code>ai/security</code>…), así una alerta mantiene su identidad cuando la IA la redacta distinto la próxima vez; el mensaje de la alerta empieza con el título del hallazgo. Crítico e importante son errores, menor son avisos, y los de seguridad además llevan la severidad de seguridad de GitHub (critical, high, medium o low).⟧</p>
+<p>⟦Outside GitHub Actions, <code>tollbar review --format sarif &gt; tollbar.sarif</code> writes the same file for any tool that reads SARIF.¦Fuera de GitHub Actions, <code>tollbar review --format sarif &gt; tollbar.sarif</code> escribe el mismo archivo para cualquier herramienta que lea SARIF.⟧</p>
 <h3 id="block-merges-make-it-a-required-check">⟦Block merges: make it a required check¦Frenar merges: hacelo un check obligatorio⟧<a class="hl" href="#block-merges-make-it-a-required-check" aria-label="Link to this section" data-es-aria-label="Enlace a esta sección">#</a></h3>
 <p>⟦With <code>gate: major</code>, the job fails (exit code 2) when something serious shows up. To block merging, go to <strong>Settings → Branches</strong> (or Rules), protect your main branch, and require the status check from this workflow (the job is called <code>review</code>).¦Con <code>gate: major</code>, el job falla (código 2) cuando aparece algo grave. Para que eso frene el merge, andá a <strong>Settings → Branches</strong> (o Rules), protegé tu rama principal y marcá como obligatorio el check de este workflow (el job se llama <code>review</code>).⟧</p>
 <h3 id="replies-teach-tollbar">⟦Replies teach tollbar¦Las respuestas le enseñan a tollbar⟧<a class="hl" href="#replies-teach-tollbar" aria-label="Link to this section" data-es-aria-label="Enlace a esta sección">#</a></h3>
@@ -1902,7 +1930,9 @@ Usage:
   tollbar ignore &lt;n&gt; [--reason "why"] [--rule [--path glob]]
                               False alarm: record it in .tollbar/learnings.md so it isn't flagged again
                               (n = number in the last review; --rule = the whole rule in that file or glob)
-  tollbar github              Inside GitHub Actions: review the PR or push and post the comments
+  tollbar github [--sarif &lt;file&gt;]
+                              Inside GitHub Actions: review the PR or push and post the comments
+                              (--sarif: also write the findings for GitHub code scanning)
   tollbar hook install [--ai] [--local]
                               Hook tollbar into Claude Code: review when each task ends and hand
                               back to the agent whatever needs fixing
@@ -1938,7 +1968,8 @@ Options:
   --gate &lt;level&gt;              Exit with code 2 if something of that level or worse shows up (critical|major|minor)
   --no-ai                     Rules only, no AI
   --model &lt;model&gt;             Model for the AI (e.g. haiku, sonnet, opus)
-  --format &lt;text|markdown|json&gt;
+  --format &lt;text|markdown|json|sarif&gt;
+                              sarif: for GitHub code scanning and other tools
   --max-findings &lt;n&gt;          How many findings to show (default 7)
   --min-severity &lt;level&gt;      Hide what is below this level
   --offline                   Don't query npm to validate packages

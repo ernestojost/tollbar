@@ -197,6 +197,8 @@ export interface GithubOptions extends Omit<ReviewOptions, 'cwd' | 'base' | 'hea
   cwd: string;
   /** Where progress and workflow warnings go (default: stderr). */
   log?: (m: string) => void;
+  /** Review the whole PR on every push, never only what changed since the last review (SARIF needs the full picture). */
+  fullPr?: boolean;
 }
 
 export interface GithubOutcome {
@@ -339,7 +341,9 @@ export async function runGithub(opts: GithubOptions): Promise<GithubOutcome> {
     } catch (err) {
       warn(tx(`No pude leer los comentarios del PR: ${(err as Error).message}`, `Couldn't read the PR comments: ${(err as Error).message}`));
     }
-    const lastSha = /sha=([0-9a-f]{7,40})/.exec(summaryComment?.body ?? '')?.[1];
+    // With SARIF the review is never incremental: code scanning takes each upload as the whole
+    // picture, and an alert missing from it gets closed as fixed.
+    const lastSha = opts.fullPr ? undefined : /sha=([0-9a-f]{7,40})/.exec(summaryComment?.body ?? '')?.[1];
     if (lastSha === headSha) {
       log(tx('tollbar: este commit ya se revisó; no hay nada nuevo.', 'tollbar: this commit was already reviewed; nothing new.'));
     }
@@ -351,7 +355,8 @@ export async function runGithub(opts: GithubOptions): Promise<GithubOutcome> {
     }
   }
 
-  const result = await review({ ...opts, base: baseSha, head: headSha, label, aiFiles });
+  const { fullPr: _full, log: _log, ...reviewOpts } = opts;
+  const result = await review({ ...reviewOpts, base: baseSha, head: headSha, label, aiFiles });
 
   // Always: annotations on the diff and the job summary (no permissions needed).
   for (const f of result.findings.slice(0, 50)) console.log(annotation(f));

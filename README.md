@@ -66,6 +66,7 @@ tollbar review --all                         # the whole project (inherited site
 tollbar review --no-ai                       # rules only, instant
 tollbar review --staged                      # only what's staged for the next commit
 tollbar review --since <commit>              # everything after <commit>, committed or not
+tollbar review --format sarif > tollbar.sarif   # for GitHub code scanning and other SARIF tools
 tollbar init                                 # writes .tollbar.yml
 ```
 
@@ -177,6 +178,10 @@ Copy [examples/github-workflow.yml](examples/github-workflow.yml) to `.github/wo
 **Always, even without write permission:** annotations on the diff and a job summary.
 
 With `gate: major`, the job fails when something is serious. Make it a required check to block merges.
+
+**GitHub code scanning (optional):** findings in the repo's Security tab and on the PR diff, from a SARIF file. The example workflow has the lines, commented out: `security-events: write`, `sarif-file: tollbar.sarif` and an `upload-sarif` step. Free on public repos; private ones need GitHub Code Security. Code scanning closes any alert missing from the latest upload, so:
+- with `sarif-file`, every push to a PR is reviewed in full, not incrementally;
+- upload from PRs only (the example's `if:` does it), since a push review covers just the pushed commits.
 
 **Security:**
 - tollbar refuses to run on `pull_request_target`.

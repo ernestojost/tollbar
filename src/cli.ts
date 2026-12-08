@@ -9,7 +9,7 @@ import { review, type ReviewResult } from './review.ts';
 import { SEVERITIES, type Finding, type Severity } from './types.ts';
 import { t } from './i18n.ts';
 
-const VERSION = '0.3.13';
+const VERSION = '0.3.14';
 
 const HELP = `tollbar ${VERSION}: revisión de código con tu propia IA, antes de deployar.
 
@@ -30,7 +30,9 @@ Uso:
   tollbar ignore <n> [--reason "por qué"] [--rule [--path glob]]
                               Falsa alarma: la anota en .tollbar/learnings.md y no se vuelve a marcar
                               (n = número en la última revisión; --rule = la regla entera en ese archivo o glob)
-  tollbar github              Dentro de GitHub Actions: revisa el PR o el push y publica los comentarios
+  tollbar github [--sarif <archivo>]
+                              Dentro de GitHub Actions: revisa el PR o el push y publica los comentarios
+                              (--sarif: además escribe los hallazgos para GitHub code scanning)
   tollbar hook install [--ai] [--local]
                               Engancha tollbar a Claude Code: revisa al terminar cada tarea y le
                               devuelve al agente lo que haya que arreglar
@@ -67,7 +69,8 @@ Opciones:
   --gate <nivel>              Sale con código 2 si hay algo de ese nivel o peor (critical|major|minor)
   --no-ai                     Solo reglas, sin IA
   --model <modelo>            Modelo para la IA (ej. haiku, sonnet, opus)
-  --format <text|markdown|json>
+  --format <text|markdown|json|sarif>
+                              sarif: para GitHub code scanning y otras herramientas
   --max-findings <n>          Cuántos hallazgos mostrar (por defecto 7)
   --min-severity <nivel>      Ocultar lo que esté debajo de este nivel
   --offline                   No consultar npm para validar paquetes
@@ -100,7 +103,9 @@ Usage:
   tollbar ignore <n> [--reason "why"] [--rule [--path glob]]
                               False alarm: record it in .tollbar/learnings.md so it isn't flagged again
                               (n = number in the last review; --rule = the whole rule in that file or glob)
-  tollbar github              Inside GitHub Actions: review the PR or push and post the comments
+  tollbar github [--sarif <file>]
+                              Inside GitHub Actions: review the PR or push and post the comments
+                              (--sarif: also write the findings for GitHub code scanning)
   tollbar hook install [--ai] [--local]
                               Hook tollbar into Claude Code: review when each task ends and hand
                               back to the agent whatever needs fixing
@@ -136,7 +141,8 @@ Options:
   --gate <level>              Exit with code 2 if something of that level or worse shows up (critical|major|minor)
   --no-ai                     Rules only, no AI
   --model <model>             Model for the AI (e.g. haiku, sonnet, opus)
-  --format <text|markdown|json>
+  --format <text|markdown|json|sarif>
+                              sarif: for GitHub code scanning and other tools
   --max-findings <n>          How many findings to show (default 7)
   --min-severity <level>      Hide what is below this level
   --offline                   Don't query npm to validate packages
@@ -240,6 +246,7 @@ async function main(argv: string[]): Promise<number> {
       'no-ai': { type: 'boolean' },
       model: { type: 'string' },
       format: { type: 'string', default: 'text' },
+      sarif: { type: 'string' },
       'max-findings': { type: 'string' },
       'min-severity': { type: 'string' },
       offline: { type: 'boolean' },
@@ -283,7 +290,8 @@ async function main(argv: string[]): Promise<number> {
 
   const cwd = process.cwd();
   const format = values.format ?? 'text';
-  if (!['text', 'markdown', 'json'].includes(format)) throw new Error(t('--format tiene que ser text, markdown o json', '--format must be text, markdown or json'));
+  if (!['text', 'markdown', 'json', 'sarif'].includes(format)) throw new Error(t('--format tiene que ser text, markdown, json o sarif', '--format must be text, markdown, json or sarif'));
+  if (format === 'sarif' && cmd !== 'review') throw new Error(t('--format sarif es solo para tollbar review (en tollbar github: --sarif <archivo>)', '--format sarif only works with tollbar review (in tollbar github: --sarif <file>)'));
 
   if (cmd === 'status') {
     const { collectStatus, renderStatus } = await import('./status.ts');
@@ -600,7 +608,13 @@ async function main(argv: string[]): Promise<number> {
       minSeverity: sev(values['min-severity'], '--min-severity'),
       checkRegistry: values.offline ? false : undefined,
       onProgress: values.quiet ? undefined : (m) => console.error(m),
+      fullPr: Boolean(values.sarif),
     });
+    if (values.sarif && outcome.result) {
+      const { renderSarif } = await import('./sarif.ts');
+      mkdirSync(dirname(resolve(values.sarif)), { recursive: true });
+      writeFileSync(values.sarif, renderSarif(outcome.result, VERSION) + '\n', 'utf8');
+    }
     if (outcome.learned) console.error(t(`Aprendizaje anotado en ${outcome.learned.file}: ${outcome.learned.entry}`, `Learning recorded in ${outcome.learned.file}: ${outcome.learned.entry}`));
     const r = outcome.result;
     if (r) {
@@ -651,6 +665,7 @@ async function main(argv: string[]): Promise<number> {
   saveLastReview(result);
   appendHistory(result, 'cli');
   if (format === 'json') console.log(renderJson(result));
+  else if (format === 'sarif') console.log((await import('./sarif.ts')).renderSarif(result, VERSION));
   else if (format === 'markdown') console.log(renderMarkdown(result));
   else {
     const color = Boolean(process.stdout.isTTY) && !process.env.NO_COLOR;

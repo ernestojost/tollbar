@@ -55,7 +55,7 @@ It never looks up:
 
 ### 3. Only if your team turns them on
 
-- **GitHub Actions** (`tollbar github`): posts review comments through the GitHub API with the workflow's `GITHUB_TOKEN`. It refuses to run on `pull_request_target`. Pull requests from forks get no secrets, so they are reviewed with rules only.
+- **GitHub Actions** (`tollbar github`): posts review comments through the GitHub API with the workflow's `GITHUB_TOKEN`. It refuses to run on `pull_request_target`. Pull requests from forks get no secrets, so they are reviewed with rules only. With `sarif-file`, it also writes the findings to a SARIF file in the workflow's workspace; uploading that to GitHub code scanning is a separate step, done by GitHub's own `upload-sarif` action.
 - **Telegram** (`--notify`): sends a short result to the bot and chat in `TOLLBAR_TELEGRAM_TOKEN` / `TOLLBAR_TELEGRAM_CHAT`.
 - **`tollbar drift`**: connects over SSH to the server the developer names, to compare it with git.
 

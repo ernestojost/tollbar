@@ -21,6 +21,9 @@ inputs:
   install-claude:
     description: Install Claude Code so provider "claude-cli" can use CLAUDE_CODE_OAUTH_TOKEN (your own subscription).
     default: 'false'
+  sarif-file:
+    description: Also write the findings as SARIF to this path, for github/codeql-action/upload-sarif (GitHub code scanning). PRs are then reviewed in full on every push.
+    default: ''
 
 runs:
   using: composite
@@ -45,10 +48,12 @@ runs:
         TOLLBAR_GATE: ${{ inputs.gate }}
         TOLLBAR_MODEL: ${{ inputs.model }}
         TOLLBAR_ARGS: ${{ inputs.args }}
+        TOLLBAR_SARIF: ${{ inputs.sarif-file }}
       run: |
         set -o pipefail
         opts=()
         if [ -n "$TOLLBAR_GATE" ]; then opts+=(--gate "$TOLLBAR_GATE"); fi
         if [ -n "$TOLLBAR_MODEL" ]; then opts+=(--model "$TOLLBAR_MODEL"); fi
+        if [ -n "$TOLLBAR_SARIF" ]; then opts+=(--sarif "$TOLLBAR_SARIF"); fi
         # shellcheck disable=SC2086
         node "$GITHUB_ACTION_PATH/bin/tollbar.mjs" github "${opts[@]}" $TOLLBAR_ARGS
