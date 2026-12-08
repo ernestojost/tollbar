@@ -18,7 +18,7 @@ export function catLabel(c: string): string {
   return labels[c] ?? c;
 }
 
-interface Paint {
+export interface Paint {
   red(s: string): string;
   yellow(s: string): string;
   green(s: string): string;
@@ -27,7 +27,7 @@ interface Paint {
   badge(light: ReviewResult['light'], s: string): string;
 }
 
-function paint(enabled: boolean): Paint {
+export function paint(enabled: boolean): Paint {
   const c = (code: string) => (s: string) => (enabled ? `\x1b[${code}m${s}\x1b[0m` : s);
   return {
     red: c('31'),
@@ -60,7 +60,7 @@ export function shownLight(r: ReviewResult): ReviewResult['light'] {
   return r.light === 'green' && (r.aiStatus === 'failed' || r.aiStatus === 'budget') ? 'yellow' : r.light;
 }
 
-function headline(r: ReviewResult): { label: string; text: string } {
+export function headline(r: ReviewResult): { label: string; text: string } {
   const n = r.findings.length + r.hiddenCount;
   if (r.light === 'green') {
     const base = n ? t('Nada grave.', 'Nothing serious.') : t('No encontré problemas.', 'No problems found.');
@@ -82,7 +82,7 @@ function headline(r: ReviewResult): { label: string; text: string } {
   return { label: t('REVISAR', 'REVIEW'), text: t(`${n} ${n === 1 ? 'detalle menor' : 'detalles menores'}.`, `${n} minor ${n === 1 ? 'issue' : 'issues'}.`) };
 }
 
-function sevColor(p: Paint, s: Severity): (x: string) => string {
+export function sevColor(p: Paint, s: Severity): (x: string) => string {
   return s === 'critical' ? (x) => p.bold(p.red(x)) : s === 'major' ? p.red : s === 'minor' ? p.yellow : p.dim;
 }
 

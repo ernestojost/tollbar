@@ -320,8 +320,9 @@ footer span:first-child{margin-right:auto}
 <div class="code"><pre id="c1"><code>npm install -g @ernestojost/tollbar
 tollbar --version</code></pre><button class="copy" type="button" data-copy-pre="c1" aria-label="Copy" data-es-aria-label="Copiar"><span class="lbl">⟦Copy¦Copiar⟧</span><span class="ok">⟦Copied¦Copiado⟧</span></button></div>
 <p>⟦The npm package is <code>@ernestojost/tollbar</code>. The command is <code>tollbar</code>.¦El paquete de npm es <code>@ernestojost/tollbar</code>. El comando es <code>tollbar</code>.⟧</p>
-<p>⟦To try it once without installing:¦Para probarlo una vez sin instalar:⟧</p>
-<div class="code"><pre id="c2"><code>npx @ernestojost/tollbar review</code></pre><button class="copy" type="button" data-copy-pre="c2" aria-label="Copy" data-es-aria-label="Copiar"><span class="lbl">⟦Copy¦Copiar⟧</span><span class="ok">⟦Copied¦Copiado⟧</span></button></div>
+<p>⟦To try it without installing: first on a sample project with planted bugs (your repos aren't touched, see <a href="#tollbar-demo"><code>tollbar demo</code></a>), then once on your repo:¦Para probarlo sin instalar: primero en un proyecto de ejemplo con bugs plantados (no toca tus repos, ver <a href="#tollbar-demo"><code>tollbar demo</code></a>), después una vez en tu repo:⟧</p>
+<div class="code"><pre id="c2"><code>npx @ernestojost/tollbar demo
+npx @ernestojost/tollbar review</code></pre><button class="copy" type="button" data-copy-pre="c2" aria-label="Copy" data-es-aria-label="Copiar"><span class="lbl">⟦Copy¦Copiar⟧</span><span class="ok">⟦Copied¦Copiado⟧</span></button></div>
 <p>⟦The hooks need the global install, because they call <code>tollbar</code> from your PATH.¦Los hooks necesitan la instalación global, porque llaman a <code>tollbar</code> desde el PATH.⟧</p>
 <h3 id="tollbar-setup-three-questions">⟦<code>tollbar setup</code>: three questions¦<code>tollbar setup</code>: tres preguntas⟧<a class="hl" href="#tollbar-setup-three-questions" aria-label="Link to this section" data-es-aria-label="Enlace a esta sección">#</a></h3>
 <p>⟦Run it inside a repo. It asks at most three questions, shows what it will do, and waits for your OK before changing anything. Press Enter to accept what's in <code>[brackets]</code>.¦Corrélo adentro de un repo. Hace como mucho tres preguntas, te muestra lo que va a hacer y espera tu OK antes de tocar nada. Enter acepta lo que está entre <code>[corchetes]</code>.⟧</p>
@@ -1572,6 +1573,18 @@ Done: this repo is no longer trusted.</code></pre></div>
 
 <section aria-labelledby="does-it-help-measuring">
 <h2 id="does-it-help-measuring">⟦Does it help? Measuring¦¿Sirve? Medilo⟧<a class="hl" href="#does-it-help-measuring" aria-label="Link to this section" data-es-aria-label="Enlace a esta sección">#</a></h2>
+<h3 id="tollbar-demo"><code>tollbar demo</code><a class="hl" href="#tollbar-demo" aria-label="Link to this section" data-es-aria-label="Enlace a esta sección">#</a></h3>
+<p>⟦<strong>What it's for:</strong> seeing what tollbar catches before you point it at your own code.¦<strong>Para qué sirve:</strong> ver qué agarra tollbar antes de usarlo en tu código.⟧</p>
+<p>⟦It builds a small online shop in a temporary folder, with two commits: the project, then a change by an "AI agent" with 13 problems planted on purpose. It reviews that change like any other, with your settings and your AI, and says which of the 13 it caught. Then it deletes the folder.¦Arma una tienda online chica en una carpeta temporal, con dos commits: el proyecto, y después un cambio de un "agente de IA" con 13 problemas plantados a propósito. Revisa ese cambio como a cualquier otro, con tu configuración y tu IA, y te dice cuáles de los 13 encontró. Después borra la carpeta.⟧</p>
+<p>⟦This is a real run, with Claude Code as the AI:¦Esta es una corrida real, con Claude Code como IA:⟧</p>
+<p><img src="demo.png" width="872" alt="tollbar demo output: 13 of 13 planted problems caught, 9 by rules in 1 second and 4 by the AI in 16 seconds" style="max-width:100%;height:auto"></p>
+<ul>
+<li>⟦9 of the 13 are for the rules: a committed <code>.env</code>, a Stripe key in the code, SQL injection, XSS, CORS open with credentials, a reset token from <code>Math.random()</code>, a package that doesn't exist on npm, a file the agent cut short and a test that checks nothing. They take about a second and need no AI.¦9 de los 13 son para las reglas: un <code>.env</code> commiteado, una clave de Stripe en el código, inyección SQL, XSS, CORS abierto con credenciales, un token de reseteo hecho con <code>Math.random()</code>, un paquete que no existe en npm, un archivo que el agente cortó y un test que no comprueba nada. Tardan alrededor de un segundo y no necesitan IA.⟧</li>
+<li>⟦The other 4 are logic bugs only an AI can see: a login that accepts any password (a missing <code>await</code>), any user reading anyone's order, a cart total that skips the first item, and a coupon expiry check that's backwards. Without an AI, the demo lists them as "needs AI".¦Los otros 4 son errores de lógica que solo ve una IA: un login que acepta cualquier contraseña (falta un <code>await</code>), cualquier usuario viendo el pedido de otro, un total del carrito que se saltea el primer producto y un vencimiento de cupón al revés. Sin IA, el demo los muestra como "needs AI".⟧</li>
+<li>⟦Anything it flags that wasn't planted is listed apart, as is: it may well be fair.¦Lo que marque y no estaba plantado aparece aparte, tal cual: puede tener razón.⟧</li>
+<li>⟦<code>--no-ai</code> runs the rules only. <code>--keep</code> leaves the sample project on disk: inside it, <code>tollbar review --commit HEAD</code> shows the full report with explanations and fixes. <code>--format json</code> prints the score as JSON.¦<code>--no-ai</code> corre solo las reglas. <code>--keep</code> deja el proyecto de ejemplo en el disco: adentro, <code>tollbar review --commit HEAD</code> muestra el informe completo con explicaciones y arreglos. <code>--format json</code> imprime el puntaje en JSON.⟧</li>
+</ul>
+<p>⟦We planted these bugs ourselves, so a good score only shows the kind of thing tollbar catches. The number that matters comes from your own history: <a href="#tollbar-eval"><code>tollbar eval</code></a>. The sample project is in <a href="https://github.com/ernestojost/tollbar/tree/main/examples/demo">examples/demo</a>.¦Los bugs los plantamos nosotros, así que un buen puntaje solo muestra qué tipo de cosas agarra tollbar. El número que importa sale de tu propio historial: <a href="#tollbar-eval"><code>tollbar eval</code></a>. El proyecto de ejemplo está en <a href="https://github.com/ernestojost/tollbar/tree/main/examples/demo">examples/demo</a>.⟧</p>
 <h3 id="tollbar-stats"><code>tollbar stats</code><a class="hl" href="#tollbar-stats" aria-label="Link to this section" data-es-aria-label="Enlace a esta sección">#</a></h3>
 <p>⟦<strong>What it's for:</strong> of everything tollbar flagged in this clone, how much got fixed and how much was a false alarm.¦<strong>Para qué sirve:</strong> de todo lo que marcó tollbar en este clon, cuánto se arregló y cuánto fue falsa alarma.⟧</p>
 <div class="code"><pre><code>$ tollbar stats
@@ -1776,6 +1789,9 @@ Usage:
                               The same with no questions, for agents and scripts (--print: only show
                               what it would do; tollbar setup --help: every option)
   tollbar status [--check]    Which settings, AI and hooks apply in this repo (--check tests the AI)
+  tollbar demo [--no-ai] [--keep]
+                              Review a sample project with 13 planted bugs, in a temporary folder
+                              (your repos aren't touched): see what it catches
   tollbar review [options]    Review changes (default: uncommitted work, or the last commit)
   tollbar mark-deploy         Mark the current commit as deployed
   tollbar init                Write .tollbar.yml with the default settings

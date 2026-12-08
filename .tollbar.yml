@@ -1,0 +1,4 @@
+# tollbar reviewing its own code.
+ignore:
+  # The sample project for `tollbar demo`: its bugs are planted on purpose.
+  - examples/demo/**

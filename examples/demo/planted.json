@@ -1,0 +1,93 @@
+[
+  {
+    "file": ".env",
+    "match": "DATABASE_URL",
+    "by": "rule",
+    "what": "The .env file with the database password got committed",
+    "es": "Se commiteó el .env con la contraseña de la base"
+  },
+  {
+    "file": "server.js",
+    "match": "sk_live_",
+    "by": "rule",
+    "what": "A live Stripe secret key written in the code",
+    "es": "Una clave secreta de Stripe escrita en el código"
+  },
+  {
+    "file": "server.js",
+    "match": "origin: true",
+    "by": "rule",
+    "what": "CORS lets any website call the API with the visitor's session",
+    "es": "CORS deja que cualquier sitio llame a la API con la sesión del visitante"
+  },
+  {
+    "file": "server.js",
+    "match": "rest of the existing routes",
+    "by": "rule",
+    "what": "The agent cut the file short: the product pages and the health check are gone",
+    "es": "El agente cortó el archivo: se perdieron las páginas de productos y el health check"
+  },
+  {
+    "file": "routes/auth.js",
+    "match": "const passwordOk",
+    "by": "ai",
+    "what": "Login accepts any password: bcrypt.compare is missing await",
+    "es": "El login acepta cualquier contraseña: falta el await de bcrypt.compare"
+  },
+  {
+    "file": "routes/auth.js",
+    "match": "Math.random",
+    "by": "rule",
+    "what": "Password reset links made with Math.random() can be guessed",
+    "es": "Los links para resetear la contraseña salen de Math.random() y se pueden adivinar"
+  },
+  {
+    "file": "routes/orders.js",
+    "match": "ILIKE",
+    "by": "rule",
+    "what": "Order search puts the search box text into the SQL (SQL injection)",
+    "es": "La búsqueda de pedidos mete el texto del buscador en el SQL (inyección SQL)"
+  },
+  {
+    "file": "routes/orders.js",
+    "match": "Order not found",
+    "by": "ai",
+    "what": "Any logged-in user can read anyone's order by changing the number in the URL",
+    "es": "Cualquier usuario puede ver el pedido de otro cambiando el número en la URL"
+  },
+  {
+    "file": "cart.js",
+    "match": "let i = 1",
+    "by": "ai",
+    "what": "The cart total skips the first item, so it's free",
+    "es": "El total del carrito se saltea el primer producto: sale gratis"
+  },
+  {
+    "file": "test/cart.test.js",
+    "match": "test('",
+    "by": "rule",
+    "what": "The cart test checks nothing, so it passes with the bug above",
+    "es": "El test del carrito no comprueba nada, así que pasa con el bug de arriba"
+  },
+  {
+    "file": "routes/coupons.js",
+    "match": "coupon-engine-express",
+    "by": "rule",
+    "what": "Imports a package that doesn't exist on npm (made up by the AI)",
+    "es": "Importa un paquete que no existe en npm (inventado por la IA)"
+  },
+  {
+    "file": "routes/coupons.js",
+    "match": "new Date() <",
+    "by": "ai",
+    "what": "Expired coupons work and valid ones are refused",
+    "es": "Los cupones vencidos andan y los vigentes se rechazan"
+  },
+  {
+    "file": "public/reviews.js",
+    "match": "innerHTML",
+    "by": "rule",
+    "what": "Reviews are inserted as HTML: one review can run code on the page (XSS)",
+    "es": "Las reseñas se insertan como HTML: una reseña puede ejecutar código en la página (XSS)"
+  }
+]

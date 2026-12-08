@@ -4,6 +4,16 @@
 
 [Website](https://ernestojost.github.io/tollbar/) · [Full guide](https://ernestojost.github.io/tollbar/guide.html) · [npm](https://www.npmjs.com/package/@ernestojost/tollbar) · [Set it up with your agent](docs/setup.md)
 
+![tollbar demo output: 13 of 13 planted problems caught, 9 by rules in 1 second and 4 by the AI in 16 seconds](https://ernestojost.github.io/tollbar/demo.png)
+
+See it for yourself in a minute, on a sample project with 13 planted bugs (your repos aren't touched):
+
+```bash
+npx @ernestojost/tollbar demo
+```
+
+The rules catch 9 of them in about a second. The other 4 are logic bugs, so they need an AI: above it's Claude Code. Without one, the demo lists them as "needs AI". We planted these bugs ourselves; `tollbar eval` measures it on bugs you already fixed in your own repo.
+
 - **Free, no server.** Runs on your machine or in your GitHub Actions, with the AI you already have: your Claude Code, any API, or a local model. AI costs go to your own account.
 - **Rules first, AI on top.** Deterministic rules run instantly with no AI. They catch:
   - leaked keys and committed `.env` files, and secrets in browser-public variables (`NEXT_PUBLIC_`, `VITE_`);
@@ -46,6 +56,7 @@ Without questions (agents, scripts): `tollbar setup --yes --profile work --ai cl
 ## Usage
 
 ```bash
+tollbar demo                                 # a sample project with 13 planted bugs (--no-ai, --keep)
 tollbar status                               # settings, AI, hooks and deploy mark for this repo
 tollbar review                               # uncommitted changes, or the last commit
 tollbar review --since-deploy --gate major   # everything since the last deploy; exit 2 if serious

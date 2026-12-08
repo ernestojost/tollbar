@@ -9,7 +9,7 @@ import { review, type ReviewResult } from './review.ts';
 import { SEVERITIES, type Finding, type Severity } from './types.ts';
 import { t } from './i18n.ts';
 
-const VERSION = '0.3.8';
+const VERSION = '0.3.9';
 
 const HELP = `tollbar ${VERSION}: revisión de código con tu propia IA, antes de deployar.
 
@@ -19,6 +19,9 @@ Uso:
                               Lo mismo sin preguntas, para agentes y scripts (--print: solo muestra
                               lo que haría; tollbar setup --help: todas las opciones)
   tollbar status [--check]    Qué config, qué IA y qué hooks valen en este repo (--check prueba la IA)
+  tollbar demo [--no-ai] [--keep]
+                              Revisa un proyecto de ejemplo con 13 bugs plantados, en una carpeta
+                              temporal (no toca tus repos): para ver qué encuentra
   tollbar review [opciones]   Revisa cambios (por defecto: lo sin commitear, o el último commit)
   tollbar mark-deploy         Marca el commit actual como deployado
   tollbar init                Crea .tollbar.yml con la configuración por defecto
@@ -78,6 +81,9 @@ Usage:
                               The same with no questions, for agents and scripts (--print: only show
                               what it would do; tollbar setup --help: every option)
   tollbar status [--check]    Which settings, AI and hooks apply in this repo (--check tests the AI)
+  tollbar demo [--no-ai] [--keep]
+                              Review a sample project with 13 planted bugs, in a temporary folder
+                              (your repos aren't touched): see what it catches
   tollbar review [options]    Review changes (default: uncommitted work, or the last commit)
   tollbar mark-deploy         Mark the current commit as deployed
   tollbar init                Write .tollbar.yml with the default settings
@@ -234,6 +240,7 @@ async function main(argv: string[]): Promise<number> {
       global: { type: 'boolean' },
       revoke: { type: 'boolean' },
       limit: { type: 'string' },
+      keep: { type: 'boolean' },
       check: { type: 'boolean' },
       json: { type: 'boolean' },
       quiet: { type: 'boolean', short: 'q' },
@@ -261,6 +268,26 @@ async function main(argv: string[]): Promise<number> {
     const s = await collectStatus(cwd, { version: VERSION, check: Boolean(values.check) });
     console.log(values.json || format === 'json' ? JSON.stringify(s, null, 2) : renderStatus(s));
     return s.problems.length ? 1 : 0;
+  }
+
+  if (cmd === 'demo') {
+    const { demoIntro, demoJson, renderDemo, rulesLine, runDemo } = await import('./demo.ts');
+    const color = Boolean(process.stdout.isTTY) && !process.env.NO_COLOR;
+    const text = format !== 'json';
+    if (text) console.log(demoIntro().join('\n') + '\n');
+    const d = await runDemo({
+      ai: !values['no-ai'],
+      model: values.model,
+      checkRegistry: values.offline ? false : undefined,
+      keep: values.keep,
+      onRules: text ? (rules, planted, aiNext) => console.log(rulesLine(rules, planted, aiNext)) : undefined,
+      onProgress:
+        text && !values.quiet
+          ? (m) => process.stderr.write(process.stderr.isTTY && !process.env.NO_COLOR ? `\x1b[2m${m}\x1b[0m\n` : `${m}\n`)
+          : undefined,
+    });
+    console.log(text ? renderDemo(d, color) : demoJson(d));
+    return 0;
   }
 
   if (cmd === 'mark-deploy') {
