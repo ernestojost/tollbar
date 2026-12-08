@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { CONFIG_FILES, configTemplate, trustRepo, userConfigPath, userConfigTemplate } from './config.ts';
 import { gitDir, markDeploy, repoRoot } from './git.ts';
@@ -9,7 +9,7 @@ import { review, type ReviewResult } from './review.ts';
 import { SEVERITIES, type Finding, type Severity } from './types.ts';
 import { t } from './i18n.ts';
 
-const VERSION = '0.3.10';
+const VERSION = '0.3.11';
 
 const HELP = `tollbar ${VERSION}: revisión de código con tu propia IA, antes de deployar.
 
@@ -40,8 +40,11 @@ Uso:
   tollbar hook install --pre-commit
                               Revisa cada git commit con las reglas (menos de 1 s) y lo frena si hay
                               algo crítico, como una clave o un .env, antes de que quede en el historial
-  tollbar hook uninstall [--git | --pre-commit] [--local]
-                              Saca el hook de tollbar (de Claude Code, el pre-push con --git o el pre-commit);
+  tollbar hook install --agents [--ai] [--local] [--file CLAUDE.md] [--print]
+                              Agrega a AGENTS.md un bloque que le pide al agente (Codex, Cursor, Copilot...)
+                              correr tollbar antes de decir que terminó (--print: solo lo muestra)
+  tollbar hook uninstall [--git | --pre-commit | --agents] [--local]
+                              Saca el hook de tollbar (de Claude Code, el pre-push con --git, el pre-commit o el bloque de AGENTS.md);
                               los hooks que no son de tollbar quedan como estaban
   tollbar stats              Cuántos hallazgos se arreglaron, cuántos fueron falsas alarmas
   tollbar eval [--limit 10] [--no-ai]
@@ -57,6 +60,7 @@ Qué revisar:
   --commit <sha>              Un commit puntual
   --uncommitted               Solo lo que todavía no commiteaste
   --staged                    Solo lo que está en el stage para el próximo commit (git add)
+  --since <commit>            Todo lo posterior a <commit>, commiteado o no (ej. desde donde empezó una tarea)
   --all                       Todo el proyecto, como si fuera nuevo (auditoría de un proyecto heredado)
 
 Opciones:
@@ -106,8 +110,11 @@ Usage:
   tollbar hook install --pre-commit
                               Check every git commit with the rules (under 1 s) and stop it if something is
                               critical, like a key or a .env file, before it reaches the history
-  tollbar hook uninstall [--git | --pre-commit] [--local]
-                              Remove tollbar's hook (Claude Code's, the pre-push one with --git, or the pre-commit one);
+  tollbar hook install --agents [--ai] [--local] [--file CLAUDE.md] [--print]
+                              Add a block to AGENTS.md that asks coding agents (Codex, Cursor, Copilot...)
+                              to run tollbar before they say a task is done (--print: only show it)
+  tollbar hook uninstall [--git | --pre-commit | --agents] [--local]
+                              Remove tollbar's hook (Claude Code's, the pre-push one with --git, the pre-commit one or the AGENTS.md block);
                               hooks that aren't tollbar's stay as they were
   tollbar stats              How many findings got fixed, how many were false alarms
   tollbar eval [--limit 10] [--no-ai]
@@ -122,6 +129,7 @@ What to review:
   --commit <sha>              One commit
   --uncommitted               Only what you haven't committed yet
   --staged                    Only what's staged for the next commit (git add)
+  --since <commit>            Everything after <commit>, committed or not (e.g. where a task started)
   --all                       The whole project, as if it were new (audit of an inherited project)
 
 Options:
@@ -223,7 +231,11 @@ async function main(argv: string[]): Promise<number> {
       commit: { type: 'string' },
       uncommitted: { type: 'boolean' },
       staged: { type: 'boolean' },
+      since: { type: 'string' },
       'pre-commit': { type: 'boolean' },
+      agents: { type: 'boolean' },
+      file: { type: 'string' },
+      print: { type: 'boolean' },
       gate: { type: 'string' },
       'no-ai': { type: 'boolean' },
       model: { type: 'string' },
@@ -352,7 +364,41 @@ async function main(argv: string[]): Promise<number> {
 
   if (cmd === 'hook') {
     const sub = positionals[1];
-    const { claudeHookIn, claudeSettingsPath, claudeStop, installGitHook, installHook, preCommit, prePush, uninstallGitHook, uninstallHook } = await import('./hook.ts');
+    const { agentsBlock, claudeHookIn, claudeSettingsPath, claudeStop, installAgents, installGitHook, installHook, preCommit, prePush, uninstallAgents, uninstallGitHook, uninstallHook } = await import('./hook.ts');
+    const agentsFile = values.file ? resolve(cwd, values.file) : undefined;
+    if (sub === 'uninstall' && values.agents) {
+      const r = uninstallAgents(cwd, agentsFile);
+      if (r.deleted) console.log(t(`Saqué el bloque de tollbar y ${r.path} quedó vacío, así que lo borré.`, `Removed tollbar's block; ${r.path} was left empty, so it was deleted.`));
+      else if (r.removed) console.log(t(`Saqué el bloque de tollbar de ${r.path}. El resto del archivo queda como estaba.`, `Removed tollbar's block from ${r.path}. The rest of the file stays as it was.`));
+      else console.log(t(`No hay bloque de tollbar en ${r.path}.`, `There is no tollbar block in ${r.path}.`));
+      return 0;
+    }
+    if (sub === 'install' && values.agents) {
+      if (values.print) {
+        console.log(agentsBlock(Boolean(values.ai)));
+        return 0;
+      }
+      const r = installAgents(cwd, { ai: Boolean(values.ai), file: agentsFile, local: Boolean(values.local) });
+      const ignored = r.excluded ? t(' (git lo ignora: .git/info/exclude)', ' (git ignores it: .git/info/exclude)') : '';
+      const what = r.replaced
+        ? t(`Actualizado el bloque de tollbar en ${r.path}`, `Updated tollbar's block in ${r.path}`)
+        : r.created
+          ? t(`Creado ${r.path} con el bloque de tollbar`, `Created ${r.path} with tollbar's block`)
+          : t(`Agregado el bloque de tollbar en ${r.path}`, `Added tollbar's block to ${r.path}`);
+      console.log(
+        t(
+          `${what}${ignored}.\n\n` +
+            `Los agentes que leen ese archivo (Codex, Cursor, Copilot, Gemini CLI y otros) van a correr tollbar antes de decir que terminaron, y a arreglar lo grave.` +
+            ` Es una instrucción que el agente sigue, no algo que tollbar pueda forzar: para Claude Code está tollbar hook install, y para todos, los hooks de git.` +
+            (values.ai ? '' : '\nCon --ai también les pide revisar la lógica con tu IA (tarda más: 15-40 s por vez).'),
+          `${what}${ignored}.\n\n` +
+            `Agents that read that file (Codex, Cursor, Copilot, Gemini CLI and others) will run tollbar before saying they are done, and fix what is serious.` +
+            ` It is an instruction the agent follows, not something tollbar can enforce: for Claude Code there is tollbar hook install, and for everyone, the git hooks.` +
+            (values.ai ? '' : '\nWith --ai it also asks them to review the logic with your AI (slower: 15-40 s each time).'),
+        ),
+      );
+      return 0;
+    }
     if (sub === 'uninstall' && values['pre-commit']) {
       const r = uninstallGitHook(cwd, 'pre-commit');
       if (r.removed) console.log(t(`Saqué el hook pre-commit de tollbar (${r.path}). Los commits ya no pasan por tollbar.`, `Removed tollbar's pre-commit hook (${r.path}). Commits no longer go through tollbar.`));
@@ -487,8 +533,8 @@ async function main(argv: string[]): Promise<number> {
     }
     throw new Error(
       t(
-        'Uso: tollbar hook install [--ai] [--local]  ·  tollbar hook install --git [--ai]  ·  tollbar hook uninstall [--git] [--local]',
-        'Usage: tollbar hook install [--ai] [--local]  ·  tollbar hook install --git [--ai]  ·  tollbar hook uninstall [--git] [--local]',
+        'Uso: tollbar hook install [--ai] [--local]  ·  tollbar hook install --git | --pre-commit | --agents [--ai]  ·  tollbar hook uninstall [--git | --pre-commit | --agents] [--local]',
+        'Usage: tollbar hook install [--ai] [--local]  ·  tollbar hook install --git | --pre-commit | --agents [--ai]  ·  tollbar hook uninstall [--git | --pre-commit | --agents] [--local]',
       ),
     );
   }
@@ -585,6 +631,7 @@ async function main(argv: string[]): Promise<number> {
     commit: values.commit,
     uncommitted: values.uncommitted,
     staged: values.staged,
+    since: values.since,
     all: values.all,
     ai: !values['no-ai'],
     gate: gateRaw === 'none' ? 'none' : sev(gateRaw, '--gate'),

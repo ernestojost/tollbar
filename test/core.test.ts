@@ -107,6 +107,12 @@ test('code rules catch the classics and skip safe variants', async () => {
   assert.deepEqual(await ids('a.js', ["el.innerHTML = '';"]), []);
   assert.deepEqual(await ids('a.js', ["if (el.innerHTML === '') {}"]), []);
   assert.deepEqual(await ids('a.js', ['el.innerHTML = `<b>${name}</b>`;']), ['js-inner-html']);
+  // Escaped or sanitized values are not XSS; one raw value among escaped ones still is.
+  assert.deepEqual(await ids('a.js', ['el.innerHTML = `Hello, <b>${escapeHtml(name)}</b>`;']), []);
+  assert.deepEqual(await ids('a.js', ['el.innerHTML = `<i>${he.encode(a)}</i><b>${_.escape(b)}</b>`;']), []);
+  assert.deepEqual(await ids('a.js', ['el.innerHTML = DOMPurify.sanitize(html);']), []);
+  assert.deepEqual(await ids('a.js', ['el.innerHTML = `${escapeHtml(a)} ${b}`;']), ['js-inner-html']);
+  assert.deepEqual(await ids('a.js', ['el.innerHTML = `${description(a)}`;']), ['js-inner-html']);
   assert.deepEqual(await ids('a.js', ['// ... rest of the code']), ['ai-truncated']);
 });
 

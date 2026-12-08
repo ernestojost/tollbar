@@ -50,6 +50,7 @@ Ask in their language and wait for the answers.
    - `pre-push`: before every `git push` from this repo. If something serious shows up, the push stops. `pre-push:ai` also reviews the logic (15 to 40 seconds per push); `pre-push:rules` takes under a second.
    - `pre-commit`: on every `git commit`, rules only, under a second. It stops only what must never reach the history: a key, a `.env` file, SQL injection, a package that doesn't exist. Anything else is shown and the commit goes ahead.
    - `claude-stop`: when Claude Code finishes a task, so the agent fixes serious problems before saying "done". `claude-stop:rules` by default; `claude-stop:ai` also reviews the logic.
+   - `agents`: adds a short block to `AGENTS.md` asking coding agents that read it (Codex, Cursor, Copilot, Gemini CLI) to run tollbar before saying a task is done. It's an instruction, not a hook. With the `work` profile it never changes a tracked `AGENTS.md`; a new one is kept out of git.
    - `deploy`: prints the lines for the person's deploy script; it installs nothing.
    - `none`: only when the person runs `tollbar review`.
 
@@ -127,4 +128,4 @@ Tell the person:
 - **How to skip one push:** `git push --no-verify`.
 - **How to silence a false alarm:** `tollbar ignore <n> --reason "why"`. With the work profile it stays inside `.git`; otherwise it writes `.tollbar/learnings.md` inside the repo, and the person decides whether to commit it.
 - **How to change it:** run `tollbar setup` again (or `tollbar setup --yes` with other options). In another repo, the same command installs the hooks there.
-- **How to take the hooks out:** `tollbar hook uninstall --git` (pre-push), `tollbar hook uninstall --pre-commit` and `tollbar hook uninstall --local` (Claude Code; without `--local` for `.claude/settings.json`). Only tollbar's own hooks are removed.
+- **How to take the hooks out:** `tollbar hook uninstall --git` (pre-push), `tollbar hook uninstall --pre-commit`, `tollbar hook uninstall --agents` (the `AGENTS.md` block) and `tollbar hook uninstall --local` (Claude Code; without `--local` for `.claude/settings.json`). Only tollbar's own hooks are removed.

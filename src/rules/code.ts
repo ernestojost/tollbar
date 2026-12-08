@@ -332,6 +332,8 @@ const LINE_RULES: LineRule[] = [
     id: 'js-inner-html',
     exts: JS_EXT,
     re: /\.(innerHTML|outerHTML)\s*\+?=(?!=)\s*(?!\s*(['"])[^'"]*\2\s*;?\s*$)(?!\s*['"]\s*;?\s*$)/,
+    // Every ${...} goes through an escaping or sanitizing call, or the whole value does.
+    unless: /^(?=.*\$\{)(?!.*\$\{(?!\s*(?:[\w$]+\.)*(?:escape\w*|esc\w*Html|esc|htmlEscape|sanitize\w*|encode\w*|xss)\s*\())|\.(?:inner|outer)HTML\s*\+?=\s*(?:[\w$]+\.)*(?:escape\w*|esc\w*Html|esc|htmlEscape|sanitize\w*|encode\w*|xss)\s*\(/,
     severity: 'major',
     category: 'security',
     title: L('Se inserta HTML armado con variables (posible XSS)', 'HTML is built with variables (possible XSS)'),

@@ -65,6 +65,7 @@ tollbar review --base main                   # a branch against main
 tollbar review --all                         # the whole project (inherited site, first day)
 tollbar review --no-ai                       # rules only, instant
 tollbar review --staged                      # only what's staged for the next commit
+tollbar review --since <commit>              # everything after <commit>, committed or not
 tollbar init                                 # writes .tollbar.yml
 ```
 
@@ -125,6 +126,17 @@ When the agent finishes a task, tollbar reviews that session's work, including w
 - **Nothing serious:** you won't notice; rules only takes under 2 s.
 - **Loop protection:** it blocks at most once per task, and hands each problem back only once per session.
 - **False alarms:** you decide, not the agent.
+
+## Codex, Cursor and other agents
+
+```bash
+tollbar hook install --agents      # adds a short block to AGENTS.md
+```
+
+Agents that read `AGENTS.md` (Codex, Cursor, Copilot, Gemini CLI and others) then run `tollbar review --gate major` before they say a task is done, and fix what's serious. It's an instruction the agent follows, not a hook, so nothing forces it; the git hooks still apply to everyone.
+- `--file CLAUDE.md` (or `GEMINI.md`) puts it in another file.
+- `--print` only shows the block, so you can paste it yourself.
+- `tollbar hook uninstall --agents` takes it out and leaves the rest of the file as it was.
 
 ## At work: local only, with your company's Claude
 

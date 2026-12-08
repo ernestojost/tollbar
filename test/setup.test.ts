@@ -139,7 +139,7 @@ test('profiles decide npm lookups, where false alarms go and where the Claude Co
     } else {
       assert.deepEqual(cfg.ai, { provider: 'claude-cli', model: 'sonnet' });
       assert.deepEqual([a.prePush, a.preCommit, a.claudeStop], ['ai', 'rules', 'rules']);
-      assert.deepEqual(cfg.hooks, { pre_push: 'ai', pre_commit: 'rules', claude_stop: 'rules' });
+      assert.deepEqual(cfg.hooks, { pre_push: 'ai', pre_commit: 'rules', claude_stop: 'rules', agents: 'off' });
     }
     assert.match(pl.notes.join('\n'), /No estás dentro de un repo git/, 'outside a repo nothing is installed');
     assert.equal(pl.actions.length, 0);
@@ -285,7 +285,7 @@ test('re-run: the questions start from the current setup, an unticked hook is re
       const text = readFileSync(cfg, 'utf8');
       assert.match(text, /^# mi config\n/);
       assert.match(text, /budget_usd_month: 4 # mi tope/);
-      assert.deepEqual(parse(text).hooks, { pre_push: 'ai', pre_commit: 'off', claude_stop: 'off' });
+      assert.deepEqual(parse(text).hooks, { pre_push: 'ai', pre_commit: 'off', claude_stop: 'off', agents: 'off' });
 
       // Closing the terminal halfway: nothing is written.
       const before = readFileSync(cfg, 'utf8');

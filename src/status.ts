@@ -5,7 +5,7 @@ import { spentThisMonth } from './budget.ts';
 import { CONFIG_FILES, isCi, isTrusted, loadConfig, userConfigPath, type Config } from './config.ts';
 import { DEPLOY_REF, git, repoRoot, verify } from './git.ts';
 import { readHistory } from './history.ts';
-import { claudeHookIn, hookState, type PrePushState } from './hook.ts';
+import { agentsState, claudeHookIn, hookState, type PrePushState } from './hook.ts';
 import { destination, host } from './destination.ts';
 import { lang, t } from './i18n.ts';
 import { claudeVersion, gitIgnores, modeLabel, ollamaModels, profileLabel, readUserConfig, testAi, testLine, workflowPath, workflowState } from './setup.ts';
@@ -45,6 +45,8 @@ export interface Status {
     prePush: PrePushState & { hooksPath?: string };
     preCommit: PrePushState & { hooksPath?: string };
     claude: Array<{ path: string; local: boolean; ai: boolean; session: boolean; ignored: boolean }>;
+    /** Files with tollbar's block for other coding agents (AGENTS.md, or CLAUDE.md / GEMINI.md if put there). */
+    agents: Array<{ path: string; ai: boolean; tracked: boolean; ignored: boolean }>;
     /** tollbar's Stop hook in a folder above the repo, or in the user's Claude Code settings. */
     claudeElsewhere: Array<{ path: string; ai: boolean; user: boolean }>;
     workflow?: { path: string; state: 'tollbar' | 'foreign' };
@@ -119,6 +121,10 @@ function repoStatus(root: string): NonNullable<Status['repo']> {
     preCommit: { ...h.preCommit, hooksPath: h.hooksPath },
     claude: h.claude.map((c) => ({ ...c, ignored: gitIgnores(root, c.local ? '.claude/settings.local.json' : '.claude/settings.json') })),
     claudeElsewhere: claudeElsewhere(root),
+    agents: [undefined, 'CLAUDE.md', 'GEMINI.md']
+      .map((f) => agentsState(root, f))
+      .filter((a) => a.state === 'tollbar')
+      .map((a) => ({ path: a.path, ai: a.ai, tracked: a.tracked, ignored: a.ignored })),
     workflow: wf ? { path: workflowPath(root), state: wf } : undefined,
     deploy: deploySha ? { sha: deploySha.slice(0, 7), commitsSince: Number(git(root, ['rev-list', '--count', `${deploySha}..HEAD`], true).trim() || 0) } : undefined,
     last: last ? { at: last.at, light: last.light, blocked: last.blocked, durationMs: last.durationMs, source: last.source, ai: last.ai } : undefined,
@@ -169,7 +175,7 @@ export async function collectStatus(cwd: string, opts: { version: string; check?
   }
   if (root) {
     s.repo = repoStatus(root);
-    const hooked = s.repo.prePush.state === 'tollbar' || s.repo.preCommit.state === 'tollbar' || s.repo.claude.length > 0;
+    const hooked = s.repo.prePush.state === 'tollbar' || s.repo.preCommit.state === 'tollbar' || s.repo.claude.length > 0 || s.repo.agents.length > 0;
     if (hooked && !onPath('tollbar')) {
       problems.push(
         t(
@@ -269,6 +275,12 @@ export function renderStatus(s: Status): string {
     }
     if (r.claude.length > 1) claudeLines.push(t('está en los dos archivos y revisaría dos veces: tollbar setup lo ordena', 'it is in both files and would review twice: tollbar setup sorts it out'));
     for (const [i, l] of claudeLines.entries()) out.push(`${col('')}${sub(i ? '' : 'Claude Code Stop')}${l}`);
+    const agentLines = r.agents.map((a) => {
+      const git = a.ignored ? t('ignorado por git', 'ignored by git') : t('va con el repo si lo commiteás', 'goes with the repo if you commit it');
+      return `${t('activo', 'on')}, ${modeLabel(a.ai).padEnd(12)} (${rel(a.path)}, ${git})`;
+    });
+    if (!agentLines.length) agentLines.push(t('no instalado (bloque en AGENTS.md para Codex, Cursor y otros)', 'not installed (block in AGENTS.md for Codex, Cursor and others)'));
+    for (const [i, l] of agentLines.entries()) out.push(`${col('')}${sub(i ? '' : t('otros agentes', 'other agents'))}${l}`);
     if (r.workflow) out.push(`${col('')}${sub('GitHub Actions')}${r.workflow.state === 'tollbar' ? rel(r.workflow.path) : t(`${rel(r.workflow.path)} existe pero no es de tollbar`, `${rel(r.workflow.path)} exists but isn't tollbar's`)}`);
     const dep = r.deploy
       ? `${r.deploy.sha} (${r.deploy.commitsSince ? t(`${r.deploy.commitsSince} commits después`, `${r.deploy.commitsSince} commits since`) : t('es el commit actual', "it's the current commit")})`

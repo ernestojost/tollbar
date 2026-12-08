@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { git, hasLocalChanges, repoRoot, verify } from './git.ts';
 import { appendHistory } from './history.ts';
 import { agentPrompt, renderText, sevLabel } from './report.ts';
@@ -376,11 +376,13 @@ export function prePushState(root: string): GitHookState {
   return gitHookState(root, 'pre-push');
 }
 
-/** What tollbar has installed in this repo: the git hooks and the Claude Code Stop hook (and where). */
+/** What tollbar has installed in this repo: the git hooks, the Claude Code Stop hook (and where), the AGENTS.md block. */
 export interface HookState {
   prePush: GitHookState;
   preCommit: GitHookState;
   claude: Array<{ path: string; local: boolean; ai: boolean; session: boolean }>;
+  /** tollbar's block in AGENTS.md, for coding agents that read that file. */
+  agents: AgentsState;
   /** core.hooksPath, when the repo sends its hooks somewhere other than .git/hooks. */
   hooksPath?: string;
 }
@@ -393,7 +395,7 @@ export function hookState(root: string): HookState {
     if (h) claude.push({ path, local, ai: h.ai, session: h.session });
   }
   const hooksPath = git(root, ['config', '--get', 'core.hooksPath'], true).trim() || undefined;
-  return { prePush: gitHookState(root, 'pre-push'), preCommit: gitHookState(root, 'pre-commit'), claude, hooksPath };
+  return { prePush: gitHookState(root, 'pre-push'), preCommit: gitHookState(root, 'pre-commit'), claude, agents: agentsState(root), hooksPath };
 }
 
 /** Removes a git hook, only if it is tollbar's own file. */
@@ -472,4 +474,110 @@ export async function preCommit(opts: { cwd: string; ai: boolean; gate: Severity
     );
   }
   return { blocked: result.blocked, result };
+}
+
+// ---------------------------------------------------------------------------
+// AGENTS.md block: for coding agents without a hook tollbar can install (Codex, Cursor, Copilot,
+// Gemini CLI...). A few lines that ask the agent to run tollbar before it says a task is done. The
+// agent follows it like any other instruction in that file; nothing enforces it, unlike the hooks.
+
+export const AGENTS_FILE = 'AGENTS.md';
+const AGENTS_BLOCK = /<!-- tollbar:start[^\n]*-->[\s\S]*?<!-- tollbar:end -->/;
+
+/** The block tollbar keeps in AGENTS.md. Always in English: it is written for the agent. */
+export function agentsBlock(ai: boolean): string {
+  const cmd = `tollbar review --gate major${ai ? '' : ' --no-ai'}`;
+  return [
+    '<!-- tollbar:start (written by "tollbar hook install --agents"; "tollbar hook uninstall --agents" removes it) -->',
+    '## Before you say a task is done: tollbar',
+    '',
+    'Review your changes and fix anything serious before telling the user you are done:',
+    '',
+    '```sh',
+    cmd,
+    '```',
+    '',
+    `- It reviews uncommitted work (or the last commit, if there is none). If you committed during the task, review all of it: \`${cmd} --since <the commit you started from>\`.`,
+    '- Exit code 2 means something serious: fix it and run the review again, at most twice. Then mention anything still flagged.',
+    '- If you think a finding is a false alarm, tell the user and let them decide; never run `tollbar ignore` yourself.',
+    "- If the `tollbar` command isn't available or fails, say so in your summary; don't install it.",
+    '<!-- tollbar:end -->',
+  ].join('\n');
+}
+
+export interface AgentsState {
+  path: string;
+  exists: boolean;
+  /** tollbar: the file has tollbar's block. */
+  state: 'none' | 'tollbar';
+  ai: boolean;
+  /** git tracks the file: changing it changes the repo. */
+  tracked: boolean;
+  /** git ignores the file (or it is outside the repo). */
+  ignored: boolean;
+}
+
+/** `file`: AGENTS.md at the repo root by default; another file (CLAUDE.md, GEMINI.md...) if given. */
+export function agentsState(root: string, file?: string): AgentsState {
+  const path = file ? resolve(root, file) : join(root, AGENTS_FILE);
+  const rel = relative(resolve(root), path).replace(/\\/g, '/');
+  const inside = Boolean(rel) && !rel.startsWith('../') && !isAbsolute(rel);
+  const tracked = inside && git(root, ['ls-files', '--', rel], true).trim() !== '';
+  const ignored = !inside || git(root, ['check-ignore', '--', rel], true).trim() !== '';
+  if (!existsSync(path)) return { path, exists: false, state: 'none', ai: false, tracked, ignored };
+  const m = AGENTS_BLOCK.exec(readFileSync(path, 'utf8'));
+  return { path, exists: true, state: m ? 'tollbar' : 'none', ai: Boolean(m && !/--no-ai\b/.test(m[0])), tracked, ignored };
+}
+
+/**
+ * Adds tollbar's block to AGENTS.md (or replaces the one already there), creating the file if needed.
+ * `local` (work profile): never touches a file git tracks, and makes git ignore a new one through
+ * .git/info/exclude, so nothing is added to the repo.
+ */
+export function installAgents(cwd: string, opts: { ai: boolean; file?: string; local?: boolean }): { path: string; replaced: boolean; created: boolean; excluded: boolean } {
+  const root = repoRoot(cwd);
+  const s = agentsState(root, opts.file);
+  const rel = relative(resolve(root), s.path).replace(/\\/g, '/');
+  if (opts.local && s.tracked) {
+    throw new Error(
+      t(
+        `git sigue ${rel}: con --local tollbar no cambia archivos que van con el repo. Sacá --local, o pegá el bloque a mano (tollbar hook install --agents --print).`,
+        `git tracks ${rel}: with --local tollbar doesn't change files that go with the repo. Drop --local, or paste the block yourself (tollbar hook install --agents --print).`,
+      ),
+    );
+  }
+  const text = s.exists ? readFileSync(s.path, 'utf8') : '';
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const block = agentsBlock(opts.ai).replace(/\n/g, eol);
+  const next = s.state === 'tollbar' ? text.replace(AGENTS_BLOCK, () => block) : text.trim() ? `${text.replace(/\s+$/, '')}${eol}${eol}${block}${eol}` : `${block}${eol}`;
+  mkdirSync(dirname(s.path), { recursive: true });
+  writeFileSync(s.path, next, 'utf8');
+  let excluded = false;
+  if (opts.local && !s.ignored) {
+    const exclude = resolve(root, git(root, ['rev-parse', '--git-path', 'info/exclude']).trim());
+    const cur = existsSync(exclude) ? readFileSync(exclude, 'utf8') : '';
+    mkdirSync(dirname(exclude), { recursive: true });
+    writeFileSync(exclude, `${cur}${cur && !cur.endsWith('\n') ? '\n' : ''}/${rel}\n`, 'utf8');
+    excluded = true;
+  }
+  return { path: s.path, replaced: s.state === 'tollbar', created: !s.exists, excluded };
+}
+
+/** Takes tollbar's block out of AGENTS.md; the rest of the file stays. A file left empty is deleted. */
+export function uninstallAgents(cwd: string, file?: string): { path: string; removed: boolean; deleted: boolean } {
+  const root = repoRoot(cwd);
+  const s = agentsState(root, file);
+  if (s.state !== 'tollbar') return { path: s.path, removed: false, deleted: false };
+  const text = readFileSync(s.path, 'utf8');
+  const m = AGENTS_BLOCK.exec(text)!;
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const before = text.slice(0, m.index).replace(/\s+$/, '');
+  const after = text.slice(m.index + m[0].length).replace(/^\s+/, '');
+  const rest = before && after ? `${before}${eol}${eol}${after}` : before || after;
+  if (!rest.trim()) {
+    rmSync(s.path);
+    return { path: s.path, removed: true, deleted: true };
+  }
+  writeFileSync(s.path, rest.endsWith('\n') ? rest : rest + eol, 'utf8');
+  return { path: s.path, removed: true, deleted: false };
 }

@@ -196,7 +196,7 @@ footer span:first-child{margin-right:auto}
 <li><a href="#install-and-first-run"><span class="en">Install and first run</span><span class="es">Instalar y primer uso</span></a></li>
 <li><a href="#everyday-use"><span class="en">Everyday use</span><span class="es">El día a día</span></a></li>
 <li><a href="#choosing-your-ai"><span class="en">Choosing your AI</span><span class="es">Elegir tu IA</span></a></li>
-<li><a href="#hooks-claude-code-and-git-push"><span class="en">Hooks: Claude Code and git push</span><span class="es">Hooks: Claude Code y git push</span></a></li>
+<li><a href="#hooks-claude-code-and-git-push"><span class="en">Hooks: Claude Code, git and other agents</span><span class="es">Hooks: Claude Code, git y otros agentes</span></a></li>
 <li><a href="#deploys-without-pull-requests"><span class="en">Deploys without pull requests</span><span class="es">Deploys sin pull requests</span></a></li>
 <li><a href="#github-action">GitHub Action</a></li>
 <li><a href="#false-alarms-and-learnings"><span class="en">False alarms and learnings</span><span class="es">Falsas alarmas y aprendizajes</span></a></li>
@@ -225,7 +225,7 @@ footer span:first-child{margin-right:auto}
 <li><a href="#install-and-first-run"><span class="en">Install and first run</span><span class="es">Instalar y primer uso</span></a></li>
 <li><a href="#everyday-use"><span class="en">Everyday use</span><span class="es">El día a día</span></a></li>
 <li><a href="#choosing-your-ai"><span class="en">Choosing your AI</span><span class="es">Elegir tu IA</span></a></li>
-<li><a href="#hooks-claude-code-and-git-push"><span class="en">Hooks: Claude Code and git push</span><span class="es">Hooks: Claude Code y git push</span></a></li>
+<li><a href="#hooks-claude-code-and-git-push"><span class="en">Hooks: Claude Code, git and other agents</span><span class="es">Hooks: Claude Code, git y otros agentes</span></a></li>
 <li><a href="#deploys-without-pull-requests"><span class="en">Deploys without pull requests</span><span class="es">Deploys sin pull requests</span></a></li>
 <li><a href="#github-action">GitHub Action</a></li>
 <li><a href="#false-alarms-and-learnings"><span class="en">False alarms and learnings</span><span class="es">Falsas alarmas y aprendizajes</span></a></li>
@@ -351,8 +351,9 @@ Run this again any time to change something.
    1. Before every git push from this repo         [with AI]
    2. When Claude Code finishes a task             [rules only]
    3. On every git commit (keys, .env...)          [rules only]
-   4. Before deploying (I give you the line for your script)
-   5. Only when I ask
+   4. When Codex, Cursor & co. finish (AGENTS.md)  [rules only]
+   5. Before deploying (I give you the line for your script)
+   6. Only when I ask
    To change how one reviews: 1:rules or 2:ai
    [1,2,3] &gt;
 
@@ -381,8 +382,9 @@ Done. Try it: tollbar review   ·   See the setup: tollbar status   ·   Change 
 <li><span class="en"><code>1</code> before every <code>git push</code> from this repo (<a href="#git-pre-push-hook">pre-push hook</a>);</span><span class="es"><code>1</code> antes de cada <code>git push</code> de este repo (<a href="#git-pre-push-hook">hook pre-push</a>);</span></li>
 <li><span class="en"><code>2</code> when Claude Code finishes a task (<a href="#claude-code-stop-hook">Stop hook</a>);</span><span class="es"><code>2</code> cuando Claude Code termina una tarea (<a href="#claude-code-stop-hook">hook Stop</a>);</span></li>
 <li><span class="en"><code>3</code> on every <code>git commit</code>, rules only and under a second: it stops only what must never reach the history, like a key or a <code>.env</code> file (<a href="#git-pre-commit-hook">pre-commit hook</a>);</span><span class="es"><code>3</code> en cada <code>git commit</code>, solo reglas y en menos de un segundo: frena solo lo que nunca tiene que quedar en el historial, como una clave o un <code>.env</code> (<a href="#git-pre-commit-hook">hook pre-commit</a>);</span></li>
-<li><span class="en"><code>4</code> prints the lines for your deploy script (installs nothing);</span><span class="es"><code>4</code> te imprime las líneas para tu script de deploy (no instala nada);</span></li>
-<li><span class="en"><code>5</code> only when you run <code>tollbar review</code>.</span><span class="es"><code>5</code> solo cuando corrés <code>tollbar review</code>.</span></li>
+<li><span class="en"><code>4</code> adds a short block to <code>AGENTS.md</code> so Codex, Cursor and other agents that read it run tollbar before saying a task is done (<a href="#codex-cursor-and-other-agents-agentsmd">AGENTS.md</a>). It's ticked by default only when the repo already has an <code>AGENTS.md</code>;</span><span class="es"><code>4</code> agrega un bloque corto a <code>AGENTS.md</code> para que Codex, Cursor y otros agentes que lo leen corran tollbar antes de decir que terminaron (<a href="#codex-cursor-and-other-agents-agentsmd">AGENTS.md</a>). Viene marcado solo si el repo ya tiene un <code>AGENTS.md</code>;</span></li>
+<li><span class="en"><code>5</code> prints the lines for your deploy script (installs nothing);</span><span class="es"><code>5</code> te imprime las líneas para tu script de deploy (no instala nada);</span></li>
+<li><span class="en"><code>6</code> only when you run <code>tollbar review</code>.</span><span class="es"><code>6</code> solo cuando corrés <code>tollbar review</code>.</span></li>
 </ul>
 <p><span class="en">Add <code>:rules</code> or <code>:ai</code> to change how one of them reviews, e.g. <code>1:rules,2</code>. With AI, a push takes 15 to 40 seconds longer; rules only takes about a second.</span><span class="es">Agregale <code>:rules</code> o <code>:ai</code> para cambiar cómo revisa uno, por ejemplo <code>1:rules,2</code>. Con IA, cada push tarda entre 15 y 40 segundos más; solo con reglas, alrededor de un segundo.</span></p>
 </li>
@@ -403,6 +405,7 @@ hooks:
   pre_push: ai
   pre_commit: rules
   claude_stop: rules
+  agents: off
 
 # More options:
 # gate: major            # tollbar review exits 2 if something major or worse shows up
@@ -418,7 +421,7 @@ tollbar setup --yes   --profile work --hooks pre-push:ai,pre-commit,claude-stop:
                        work: nothing is added to the repo and npm is not queried
   2) Which AI         --ai claude-cli | anthropic | openai | openrouter | gemini | ollama | openai-compatible | cli | none
                        [--model &lt;model&gt;] [--api-key-env &lt;VARIABLE_NAME&gt;] [--base-url &lt;url&gt;] [--command "&lt;command&gt;"]
-  3) When             --hooks pre-push:ai,claude-stop:rules,pre-commit   (also: deploy, workflow, none)
+  3) When             --hooks pre-push:ai,claude-stop:rules,pre-commit   (also: agents, deploy, workflow, none)
                        --local: the Claude Code hook in .claude/settings.local.json (always with work)
 
   --yes, -y            asks nothing: what you don't pass stays as it is now, or as the profile suggests
@@ -446,6 +449,7 @@ This repo   ~\projects\shop
             pre-push          on, with AI      (.git\hooks\pre-push, never committed)
             pre-commit        on, rules only   (.git\hooks\pre-commit, never committed)
             Claude Code Stop  on, rules only   (.claude\settings.json, goes with the repo if you commit it)
+            other agents      not installed (block in AGENTS.md for Codex, Cursor and others)
             deploy marked     d11a7c9 (1 commits since)
 Spend       US$0.00 this month on this machine · no cap
 Last run    today 14:23 · REVIEW · 0 s · by hand · no AI
@@ -619,6 +623,8 @@ AI: claude-cli (sonnet) · 2 calls · 6k input tokens · cost ~US$0.031 · this 
 <tbody>
 <tr><td><span class="tl" aria-hidden="true"><span class="en">Command</span><span class="es">Comando</span></span><code>tollbar review</code></td><td><span class="tl" aria-hidden="true"><span class="en">Reviews</span><span class="es">Revisa</span></span><span class="en">Uncommitted changes (including new files); if there are none, the last commit</span><span class="es">Los cambios sin commitear (archivos nuevos incluidos); si no hay, el último commit</span></td><td><span class="tl" aria-hidden="true"><span class="en">Header label</span><span class="es">Etiqueta en el encabezado</span></span><code>uncommitted changes</code> / <code>last commit (sha)</code></td></tr>
 <tr><td><span class="tl" aria-hidden="true"><span class="en">Command</span><span class="es">Comando</span></span><code>tollbar review --uncommitted</code></td><td><span class="tl" aria-hidden="true"><span class="en">Reviews</span><span class="es">Revisa</span></span><span class="en">Only uncommitted changes</span><span class="es">Solo lo que no commiteaste</span></td><td><span class="tl" aria-hidden="true"><span class="en">Header label</span><span class="es">Etiqueta en el encabezado</span></span><code>uncommitted changes</code></td></tr>
+<tr><td><span class="tl" aria-hidden="true"><span class="en">Command</span><span class="es">Comando</span></span><code>tollbar review --staged</code></td><td><span class="tl" aria-hidden="true"><span class="en">Reviews</span><span class="es">Revisa</span></span><span class="en">Only what's staged for the next commit (<code>git add</code>), as the commit would record it</span><span class="es">Solo lo que está en el stage para el próximo commit (<code>git add</code>), tal como lo guardaría el commit</span></td><td><span class="tl" aria-hidden="true"><span class="en">Header label</span><span class="es">Etiqueta en el encabezado</span></span><code>staged changes</code></td></tr>
+<tr><td><span class="tl" aria-hidden="true"><span class="en">Command</span><span class="es">Comando</span></span><code>tollbar review --since &lt;sha&gt;</code></td><td><span class="tl" aria-hidden="true"><span class="en">Reviews</span><span class="es">Revisa</span></span><span class="en">Every commit after <code>&lt;sha&gt;</code> plus uncommitted work: what you did since a point, like the start of a task</span><span class="es">Todos los commits después de <code>&lt;sha&gt;</code> más lo no commiteado: lo que hiciste desde un punto, como el comienzo de una tarea</span></td><td><span class="tl" aria-hidden="true"><span class="en">Header label</span><span class="es">Etiqueta en el encabezado</span></span><code>changes since &lt;sha&gt;</code></td></tr>
 <tr><td><span class="tl" aria-hidden="true"><span class="en">Command</span><span class="es">Comando</span></span><code>tollbar review --commit &lt;sha&gt;</code></td><td><span class="tl" aria-hidden="true"><span class="en">Reviews</span><span class="es">Revisa</span></span><span class="en">One commit</span><span class="es">Un commit puntual</span></td><td><span class="tl" aria-hidden="true"><span class="en">Header label</span><span class="es">Etiqueta en el encabezado</span></span><code>commit &lt;sha&gt;</code></td></tr>
 <tr><td><span class="tl" aria-hidden="true"><span class="en">Command</span><span class="es">Comando</span></span><code>tollbar review --base main</code></td><td><span class="tl" aria-hidden="true"><span class="en">Reviews</span><span class="es">Revisa</span></span><span class="en">What this branch adds compared to <code>main</code> (from where it branched off)</span><span class="es">Lo que agrega esta rama comparada con <code>main</code> (desde donde se separó)</span></td><td><span class="tl" aria-hidden="true"><span class="en">Header label</span><span class="es">Etiqueta en el encabezado</span></span><code>changes against main</code></td></tr>
 <tr><td><span class="tl" aria-hidden="true"><span class="en">Command</span><span class="es">Comando</span></span><code>tollbar review --since-deploy</code></td><td><span class="tl" aria-hidden="true"><span class="en">Reviews</span><span class="es">Revisa</span></span><span class="en">Everything since the last <code>tollbar mark-deploy</code>, plus uncommitted work if any</span><span class="es">Todo desde el último <code>tollbar mark-deploy</code>, más lo que no commiteaste, si hay</span></td><td><span class="tl" aria-hidden="true"><span class="en">Header label</span><span class="es">Etiqueta en el encabezado</span></span><code>changes since the last deploy (sha)</code></td></tr>
@@ -888,7 +894,7 @@ $ echo $?
 </section>
 
 <section aria-labelledby="hooks-claude-code-and-git-push">
-<h2 id="hooks-claude-code-and-git-push"><span class="en">Hooks: Claude Code and git push</span><span class="es">Hooks: Claude Code y git push</span><a class="hl" href="#hooks-claude-code-and-git-push" aria-label="Link to this section" data-es-aria-label="Enlace a esta sección">#</a></h2>
+<h2 id="hooks-claude-code-and-git-push"><span class="en">Hooks: Claude Code, git and other agents</span><span class="es">Hooks: Claude Code, git y otros agentes</span><a class="hl" href="#hooks-claude-code-and-git-push" aria-label="Link to this section" data-es-aria-label="Enlace a esta sección">#</a></h2>
 <p><span class="en">Hooks make tollbar run on its own at the right moment. Both kinds are installed per repo (the Claude Code one can also cover a whole folder of repos), and both block only on major or worse.</span><span class="es">Los hooks hacen que tollbar corra solo en el momento justo. Los dos se instalan por repo (el de Claude Code también puede cubrir una carpeta con muchos repos), y los dos frenan solo en major o peor.</span></p>
 <h3 id="claude-code-stop-hook"><span class="en">Claude Code Stop hook</span><span class="es">Hook Stop de Claude Code</span><a class="hl" href="#claude-code-stop-hook" aria-label="Link to this section" data-es-aria-label="Enlace a esta sección">#</a></h3>
 <p><span class="en"><strong>What it's for:</strong> when Claude Code says it's done, tollbar reviews the work of that session: what the agent already committed and what it left uncommitted. If something is serious, it hands the list back, and the agent keeps working until it's fixed.</span><span class="es"><strong>Para qué sirve:</strong> cuando Claude Code dice que terminó, tollbar revisa el trabajo de esa sesión: lo que el agente ya commiteó y lo que dejó sin commitear. Si hay algo grave, le devuelve la lista, y el agente sigue trabajando hasta arreglarlo.</span></p>
@@ -1041,12 +1047,59 @@ tollbar: nothing serious in this commit (0.2 s)</code></pre></div>
 </ul>
 <div class="code"><pre><code>$ tollbar hook uninstall --pre-commit
 Removed tollbar's pre-commit hook (~\projects\shop\.git\hooks\pre-commit). Commits no longer go through tollbar.</code></pre></div>
+<h3 id="codex-cursor-and-other-agents-agentsmd"><span class="en">Codex, Cursor and other agents (<code>AGENTS.md</code>)</span><span class="es">Codex, Cursor y otros agentes (<code>AGENTS.md</code>)</span><a class="hl" href="#codex-cursor-and-other-agents-agentsmd" aria-label="Link to this section" data-es-aria-label="Enlace a esta sección">#</a></h3>
+<p><span class="en"><strong>What it's for:</strong> Claude Code has a hook tollbar can install; most other coding agents don't, but they read <code>AGENTS.md</code> (Codex, Cursor, GitHub Copilot, Gemini CLI if set to, and others). tollbar adds a short block there that asks the agent to run <code>tollbar review --gate major</code> before it says a task is done, and to fix what is serious. It's an instruction the agent follows, not a hook: nothing forces it. The git hooks still stop a commit or a push for everyone.</span><span class="es"><strong>Para qué sirve:</strong> Claude Code tiene un hook que tollbar puede instalar; la mayoría de los otros agentes no, pero leen <code>AGENTS.md</code> (Codex, Cursor, GitHub Copilot, Gemini CLI si lo configurás, y otros). tollbar agrega ahí un bloque corto que le pide al agente correr <code>tollbar review --gate major</code> antes de decir que terminó, y arreglar lo grave. Es una instrucción que el agente sigue, no un hook: nada lo obliga. Los hooks de git siguen frenando un commit o un push para todos.</span></p>
+<div class="code"><pre><code>$ tollbar hook install --agents
+Added tollbar's block to ~\projects\shop\AGENTS.md.
+
+Agents that read that file (Codex, Cursor, Copilot, Gemini CLI and others) will run tollbar before saying they are done, and fix what is serious. It is an instruction the agent follows, not something tollbar can enforce: for Claude Code there is tollbar hook install, and for everyone, the git hooks.
+With --ai it also asks them to review the logic with your AI (slower: 15-40 s each time).</code></pre></div>
+<p><span class="en">The block, at the end of the file (what was there stays as it was):</span><span class="es">El bloque, al final del archivo (lo que había queda como estaba):</span></p>
+<div class="code"><pre><code>&lt;!-- tollbar:start (written by "tollbar hook install --agents"; "tollbar hook uninstall --agents" removes it) --&gt;
+## Before you say a task is done: tollbar
+
+Review your changes and fix anything serious before telling the user you are done:
+
+```sh
+tollbar review --gate major --no-ai
+```
+
+- It reviews uncommitted work (or the last commit, if there is none). If you committed during the task, review all of it: `tollbar review --gate major --no-ai --since &lt;the commit you started from&gt;`.
+- Exit code 2 means something serious: fix it and run the review again, at most twice. Then mention anything still flagged.
+- If you think a finding is a false alarm, tell the user and let them decide; never run `tollbar ignore` yourself.
+- If the `tollbar` command isn't available or fails, say so in your summary; don't install it.
+&lt;!-- tollbar:end --&gt;</code></pre></div>
+<p><span class="en">A real run: an agent with this block, asked to put a name in bold with <code>innerHTML</code>. It ran the review, got exit code 2, escaped the name and ran it again:</span><span class="es">Una corrida real: un agente con este bloque, al que se le pidió poner un nombre en negrita con <code>innerHTML</code>. Corrió la revisión, recibió el código 2, escapó el nombre y la volvió a correr:</span></p>
+<div class="code"><pre><code>$ tollbar review --gate major --no-ai        (exit code 2)
+tollbar · uncommitted changes · 1 file, +4 −0
+
+[BLOCKED] 1 serious problem: don't ship this.
+
+1. [MAJOR] HTML is built with variables (possible XSS)
+   Security · ui.js:4 · rule js-inner-html
+   &gt; document.querySelector('#greeting').innerHTML = `Hello, &lt;b&gt;${name}&lt;/b&gt;`;
+...
+$ tollbar review --gate major --no-ai        (after the fix)
+tollbar · uncommitted changes · 1 file, +7 −0
+
+[OK] No problems found. Rules only: the logic wasn't reviewed.</code></pre></div>
+<p><span class="en">Details:</span><span class="es">Detalles:</span></p>
+<ul>
+<li><span class="en"><strong>Rules only by default</strong>, so it takes about a second. <code>--ai</code> drops <code>--no-ai</code> from the block, and the agent waits 15 to 40 seconds for your AI to review the logic.</span><span class="es"><strong>Solo reglas por defecto</strong>, así tarda alrededor de un segundo. <code>--ai</code> saca el <code>--no-ai</code> del bloque, y el agente espera 15 a 40 segundos a que tu IA revise la lógica.</span></li>
+<li><span class="en"><strong>Another file:</strong> <code>--file CLAUDE.md</code> or <code>--file GEMINI.md</code>. Claude Code doesn't need it: its hook is surer.</span><span class="es"><strong>Otro archivo:</strong> <code>--file CLAUDE.md</code> o <code>--file GEMINI.md</code>. Claude Code no lo necesita: su hook es más seguro.</span></li>
+<li><span class="en"><strong>Paste it yourself:</strong> <code>tollbar hook install --agents --print</code> only shows the block.</span><span class="es"><strong>Pegarlo vos:</strong> <code>tollbar hook install --agents --print</code> solo muestra el bloque.</span></li>
+<li><span class="en"><strong>At work</strong> (<code>--local</code>, or the <code>work</code> profile in setup): a new <code>AGENTS.md</code> is kept out of git through <code>.git/info/exclude</code>, and an <code>AGENTS.md</code> git already tracks is never changed.</span><span class="es"><strong>En el trabajo</strong> (<code>--local</code>, o el perfil <code>work</code> en setup): un <code>AGENTS.md</code> nuevo queda fuera de git con <code>.git/info/exclude</code>, y un <code>AGENTS.md</code> que git ya sigue nunca se cambia.</span></li>
+<li><span class="en"><strong>Running it again</strong> replaces the block instead of adding another one.</span><span class="es"><strong>Correrlo de nuevo</strong> reemplaza el bloque en vez de agregar otro.</span></li>
+</ul>
+<div class="code"><pre><code>$ tollbar hook uninstall --agents
+Removed tollbar's block from ~\projects\shop\AGENTS.md. The rest of the file stays as it was.</code></pre></div>
 <h3 id="hooks-through-tollbar-setup"><span class="en">Hooks through <code>tollbar setup</code></span><span class="es">Hooks con <code>tollbar setup</code></span><a class="hl" href="#hooks-through-tollbar-setup" aria-label="Link to this section" data-es-aria-label="Enlace a esta sección">#</a></h3>
 <p><span class="en"><code>tollbar setup</code> installs, changes and removes the hooks for you, from question 3 or <code>--hooks</code>:</span><span class="es"><code>tollbar setup</code> instala, cambia y saca los hooks por vos, desde la pregunta 3 o con <code>--hooks</code>:</span></p>
 <ul>
 <li><code>pre-push:ai</code>, <code>pre-push:rules</code>;</li>
 <li><span class="en"><code>pre-commit</code> (rules only; <code>pre-commit:ai</code> also exists);</span><span class="es"><code>pre-commit</code> (solo reglas; también existe <code>pre-commit:ai</code>);</span></li>
 <li><code>claude-stop:rules</code>, <code>claude-stop:ai</code>;</li>
+<li><span class="en"><code>agents</code> (the <code>AGENTS.md</code> block, rules only; <code>agents:ai</code> also exists);</span><span class="es"><code>agents</code> (el bloque de <code>AGENTS.md</code>, solo reglas; también existe <code>agents:ai</code>);</span></li>
 <li><span class="en"><code>deploy</code> (prints the lines for your deploy script);</span><span class="es"><code>deploy</code> (te imprime las líneas para tu script de deploy);</span></li>
 <li><code>workflow</code> (GitHub Actions);</li>
 <li><code>none</code>.</li>
@@ -1542,6 +1595,7 @@ Done: this repo is no longer trusted.</code></pre></div>
 <tr><td><span class="tl" aria-hidden="true"><span class="en">File</span><span class="es">Archivo</span></span><code>.tollbar/learnings.md</code></td><td><span class="tl" aria-hidden="true"><span class="en">What</span><span class="es">Qué</span></span><span class="en">Learnings</span><span class="es">Aprendizajes</span></td><td><span class="tl" aria-hidden="true"><span class="en">Committed?</span><span class="es">¿Se commitea?</span></span><span class="en">Yes, if you commit it</span><span class="es">Sí, si lo commiteás</span></td></tr>
 <tr><td><span class="tl" aria-hidden="true"><span class="en">File</span><span class="es">Archivo</span></span><code>.git/hooks/pre-push</code></td><td><span class="tl" aria-hidden="true"><span class="en">What</span><span class="es">Qué</span></span><span class="en">The pre-push hook</span><span class="es">El hook pre-push</span></td><td><span class="tl" aria-hidden="true"><span class="en">Committed?</span><span class="es">¿Se commitea?</span></span>No</td></tr>
 <tr><td><span class="tl" aria-hidden="true"><span class="en">File</span><span class="es">Archivo</span></span><code>.git/hooks/pre-commit</code></td><td><span class="tl" aria-hidden="true"><span class="en">What</span><span class="es">Qué</span></span><span class="en">The pre-commit hook</span><span class="es">El hook pre-commit</span></td><td><span class="tl" aria-hidden="true"><span class="en">Committed?</span><span class="es">¿Se commitea?</span></span>No</td></tr>
+<tr><td><span class="tl" aria-hidden="true"><span class="en">File</span><span class="es">Archivo</span></span><code>AGENTS.md</code></td><td><span class="tl" aria-hidden="true"><span class="en">What</span><span class="es">Qué</span></span><span class="en">A block for other coding agents, between <code>&lt;!-- tollbar:start --&gt;</code> and <code>&lt;!-- tollbar:end --&gt;</code></span><span class="es">Un bloque para otros agentes, entre <code>&lt;!-- tollbar:start --&gt;</code> y <code>&lt;!-- tollbar:end --&gt;</code></span></td><td><span class="tl" aria-hidden="true"><span class="en">Committed?</span><span class="es">¿Se commitea?</span></span><span class="en">Yes, if you commit it (with <code>--local</code>, git ignores a new one)</span><span class="es">Sí, si lo commiteás (con <code>--local</code>, git ignora uno nuevo)</span></td></tr>
 <tr><td><span class="tl" aria-hidden="true"><span class="en">File</span><span class="es">Archivo</span></span><code>.claude/settings.json</code> / <code>.claude/settings.local.json</code></td><td><span class="tl" aria-hidden="true"><span class="en">What</span><span class="es">Qué</span></span><span class="en">The Claude Code hook</span><span class="es">El hook de Claude Code</span></td><td><span class="tl" aria-hidden="true"><span class="en">Committed?</span><span class="es">¿Se commitea?</span></span><span class="en"><code>settings.json</code> only if you commit it</span><span class="es"><code>settings.json</code> solo si lo commiteás</span></td></tr>
 </tbody>
 </table></div>
@@ -1728,7 +1782,9 @@ Privacy     code only goes to: Claude Code, with whatever account it's logged in
 Gate        none: tollbar review never fails by itself (use --gate) · hooks stop major or worse
 This repo   ~\work\acme-portal
             pre-push          on, with AI      (.git\hooks\pre-push, never committed)
+            pre-commit        not installed
             Claude Code Stop  on, rules only   (.claude\settings.local.json, ignored by git)
+            other agents      not installed (block in AGENTS.md for Codex, Cursor and others)
             deploy marked     no (tollbar mark-deploy after deploying)
 Spend       US$0.00 this month on this machine · no cap
 To change something: tollbar setup</code></pre></div>
@@ -1855,8 +1911,11 @@ Usage:
   tollbar hook install --pre-commit
                               Check every git commit with the rules (under 1 s) and stop it if something is
                               critical, like a key or a .env file, before it reaches the history
-  tollbar hook uninstall [--git | --pre-commit] [--local]
-                              Remove tollbar's hook (Claude Code's, the pre-push one with --git, or the pre-commit one);
+  tollbar hook install --agents [--ai] [--local] [--file CLAUDE.md] [--print]
+                              Add a block to AGENTS.md that asks coding agents (Codex, Cursor, Copilot...)
+                              to run tollbar before they say a task is done (--print: only show it)
+  tollbar hook uninstall [--git | --pre-commit | --agents] [--local]
+                              Remove tollbar's hook (Claude Code's, the pre-push one with --git, the pre-commit one or the AGENTS.md block);
                               hooks that aren't tollbar's stay as they were
   tollbar stats              How many findings got fixed, how many were false alarms
   tollbar eval [--limit 10] [--no-ai]
@@ -1871,6 +1930,7 @@ What to review:
   --commit &lt;sha&gt;              One commit
   --uncommitted               Only what you haven't committed yet
   --staged                    Only what's staged for the next commit (git add)
+  --since &lt;commit&gt;            Everything after &lt;commit&gt;, committed or not (e.g. where a task started)
   --all                       The whole project, as if it were new (audit of an inherited project)
 
 Options:

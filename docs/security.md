@@ -70,6 +70,7 @@ It never looks up:
 | `.git/tollbar/` (inside each clone, never committed) | Review history, the last review, the AI's answers per file for 14 days (`cache/`, so the same change isn't sent twice; `cache: false` turns it off), and the false alarms when `learnings: local` (the `work` profile) |
 | `~/.tollbar/sessions/` | Only with the Claude Code hook: per session, the commit it started from and the findings already handed back to the agent. No code. Deleted after 7 days |
 | `.git/hooks/pre-push`, `.git/hooks/pre-commit` | Only if the developer installs those hooks |
+| A block in `AGENTS.md` | Only if the developer adds it (`tollbar hook install --agents`): plain instructions for coding agents, between `<!-- tollbar:start -->` and `<!-- tollbar:end -->`. The `work` profile never changes a tracked `AGENTS.md`, and a new one is kept out of git |
 | `.claude/settings.local.json` (or `settings.json`) | Only if the developer installs the Claude Code hook; the `work` profile uses the local file and makes sure git ignores it |
 | `.tollbar/learnings.md` | Only when someone records a false alarm with `tollbar ignore` and learnings aren't local |
 
