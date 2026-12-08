@@ -185,7 +185,7 @@ const FALLBACK_MODELS = /^claude-(opus-5|fable-5|mythos-5|sonnet-5-5)/;
 const NO_EFFORT_MODELS = /^claude-(haiku-4-5|sonnet-4-5|opus-4-[01]|3)/;
 
 function anthropicApi(cfg: AiConfig): LlmDriver {
-  const model = cfg.model ?? 'claude-opus-5-5';
+  const model = cfg.model ?? 'claude-sonnet-5-5';
   const apiKey = cfg.apiKeyEnv ? process.env[cfg.apiKeyEnv] : undefined;
   if (cfg.apiKeyEnv && cfg.apiKeyEnv !== 'ANTHROPIC_API_KEY' && !apiKey) {
     throw new Error(t(`La variable ${cfg.apiKeyEnv} está vacía: ahí tiene que estar tu API key de Anthropic.`, `The variable ${cfg.apiKeyEnv} is empty: it must hold your Anthropic API key.`));

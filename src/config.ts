@@ -34,7 +34,7 @@ export interface Price {
 
 export interface AiConfig {
   provider: ProviderName;
-  /** Model name passed to the provider (e.g. "sonnet" for claude-cli, "claude-opus-5-5" for anthropic). */
+  /** Model name passed to the provider (e.g. "sonnet" for claude-cli, "claude-sonnet-5-5" for anthropic). */
   model?: string;
   /** For provider "cli": the command that reads the prompt on stdin and prints the answer. */
   command?: string;
@@ -117,7 +117,7 @@ export const CONFIG_FILES = ['.tollbar.yml', '.tollbar.yaml'];
 /** Default model and key variable per provider. Providers without a default model require `ai.model`. */
 export const PROVIDER_DEFAULTS: Partial<Record<ProviderName, { model?: string; apiKeyEnv?: string; baseUrl?: string }>> = {
   'claude-cli': { model: 'sonnet' },
-  anthropic: { model: 'claude-opus-5-5', apiKeyEnv: 'ANTHROPIC_API_KEY' },
+  anthropic: { model: 'claude-sonnet-5-5', apiKeyEnv: 'ANTHROPIC_API_KEY' },
   openai: { apiKeyEnv: 'OPENAI_API_KEY', baseUrl: 'https://api.openai.com/v1' },
   openrouter: { apiKeyEnv: 'OPENROUTER_API_KEY', baseUrl: 'https://openrouter.ai/api/v1' },
   gemini: { apiKeyEnv: 'GEMINI_API_KEY', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai' },
@@ -390,7 +390,7 @@ ai:
   #   none         solo reglas, sin IA
   provider: claude-cli
   model: sonnet
-  # anthropic: claude-opus-5-5 (por defecto, revisa mejor) · claude-sonnet-5-5 (más barato) · claude-haiku-5-5 (el más barato)
+  # anthropic: claude-sonnet-5-5 (por defecto) · claude-opus-5-5 (revisa mejor, el doble de caro) · claude-haiku-5-5 (el más barato)
   # effort: high          # anthropic and claude-cli: low | medium | high | xhigh | max
   # api_key_env: MI_CLAVE # nombre de la variable de entorno con la clave
   # base_url: https://api.deepseek.com/v1
@@ -434,7 +434,7 @@ ai:
   #   none         rules only, no AI
   provider: claude-cli
   model: sonnet
-  # anthropic: claude-opus-5-5 (default, reviews best) · claude-sonnet-5-5 (cheaper) · claude-haiku-5-5 (cheapest)
+  # anthropic: claude-sonnet-5-5 (default) · claude-opus-5-5 (reviews best, twice the price) · claude-haiku-5-5 (cheapest)
   # effort: high          # anthropic and claude-cli: low | medium | high | xhigh | max
   # api_key_env: MY_KEY   # name of the environment variable holding the key
   # base_url: https://api.deepseek.com/v1

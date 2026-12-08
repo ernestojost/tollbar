@@ -84,7 +84,7 @@ The verdict says what was actually reviewed. If the AI is off, fails or hits the
 |---|---|---|
 | `claude-cli` | Your Claude Code, with your subscription or API key | `model: sonnet` (or `haiku` / `opus`) |
 | `cli` | Any command that reads the prompt on stdin | `command: "gemini -p"`, `"codex exec"`, `"ollama run qwen2.5-coder"` |
-| `anthropic` | Anthropic API (official SDK) | `ANTHROPIC_API_KEY`; default `claude-opus-5-5` |
+| `anthropic` | Anthropic API (official SDK) | `ANTHROPIC_API_KEY`; default `claude-sonnet-5-5` |
 | `openai` | OpenAI API | `OPENAI_API_KEY` and `model` |
 | `openrouter` | OpenRouter (hundreds of models) | `OPENROUTER_API_KEY` and `model` |
 | `gemini` | Google API | `GEMINI_API_KEY` and `model` |
@@ -95,7 +95,7 @@ The verdict says what was actually reviewed. If the AI is off, fails or hits the
 ```yaml
 ai:
   provider: anthropic
-  model: claude-sonnet-5-5   # claude-opus-5-5 reviews best; claude-haiku-5-5 is the cheapest
+  model: claude-sonnet-5-5   # the default; claude-opus-5-5 reviews best (twice the price); claude-haiku-5-5 is the cheapest
 budget_usd_month: 5          # monthly cap; once reached, reviews run with rules only
 ```
 
