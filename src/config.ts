@@ -78,6 +78,11 @@ export interface Config {
   requireAi: boolean;
   /** Reuse the AI's answer for a file it already reviewed exactly like this (kept in .git/tollbar/cache). */
   cache: boolean;
+  /**
+   * Compare what was asked in the Claude Code conversation with the change (request_check). auto: only
+   * when the AI is Claude Code itself or a local model; on: with any AI; off: the conversation is never read.
+   */
+  requestCheck: 'auto' | 'on' | 'off';
   /** Where the config was loaded from, if anywhere. */
   source?: string;
   /** Settings from the repo's file that were not applied, explained for the person. */
@@ -254,6 +259,11 @@ export function restrictRepoConfig(repo: Record<string, any>, user: Record<strin
     dropped.push('check_registry: true');
     delete out.check_registry;
   }
+  // Reading the conversation with the agent is the person's call: a repo may turn it off, never on.
+  if (repo.request_check === true && user?.request_check !== true) {
+    dropped.push('request_check: true');
+    delete out.request_check;
+  }
   // Learnings kept out of the repo (work profile): the repo's file can't move them back in.
   if (user?.learnings === 'local' && repo.learnings !== undefined && repo.learnings !== 'local') {
     dropped.push(`learnings: ${repo.learnings}`);
@@ -371,6 +381,7 @@ export function loadConfig(root: string): Config {
     checkRegistry: raw.check_registry ?? true,
     requireAi: raw.require_ai === true,
     cache: raw.cache !== false,
+    requestCheck: raw.request_check === true ? 'on' : raw.request_check === false ? 'off' : 'auto',
     source,
     warnings,
   };
@@ -418,6 +429,7 @@ rules_files:
 
 learnings_file: .tollbar/learnings.md
 check_registry: true     # busca en npm los paquetes importados para detectar nombres inventados
+# request_check: false   # hook de Claude Code con IA: no leer la conversación para comparar lo pedido con lo hecho
 `;
 
 export const CONFIG_TEMPLATE_EN = `# tollbar: code review with your own AI. AI costs go to your own account.
@@ -462,6 +474,7 @@ rules_files:
 
 learnings_file: .tollbar/learnings.md
 check_registry: true     # look up imported packages on npm to catch invented names
+# request_check: false   # Claude Code hook with AI: don't read the conversation to compare what was asked with what changed
 `;
 
 export function configTemplate(): string {

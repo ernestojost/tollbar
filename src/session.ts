@@ -13,10 +13,12 @@ import { git, repoRoot, verify } from './git.ts';
 export interface SessionState {
   /** When the session began (ms). Missing when the SessionStart hook wasn't installed. */
   startedAt?: number;
-  /** Per repo root: the commit the last Stop review covered up to, and when (ms). */
-  repos: Record<string, { reviewedHead: string; at?: number }>;
+  /** Per repo root: the commit the last Stop review covered up to, and when (ms); and the change last compared with the request. */
+  repos: Record<string, { reviewedHead: string; at?: number; requestHash?: string }>;
   /** Findings already handed back to the agent in this session: they don't block again. */
   handedBack: string[];
+  /** The newest message the last completed request check covered (ms). Later messages are "current". No text is kept. */
+  requestAt?: number;
 }
 
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
@@ -41,6 +43,7 @@ export function loadSession(id: string | undefined): SessionState | undefined {
       startedAt: typeof data.startedAt === 'number' ? data.startedAt : undefined,
       repos: data.repos && typeof data.repos === 'object' ? data.repos : {},
       handedBack: Array.isArray(data.handedBack) ? data.handedBack.filter((x: unknown) => typeof x === 'string') : [],
+      requestAt: typeof data.requestAt === 'number' ? data.requestAt : undefined,
     };
   } catch {
     return { repos: {}, handedBack: [] };

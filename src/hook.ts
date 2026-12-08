@@ -2,10 +2,12 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, wri
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { git, hasLocalChanges, repoRoot, verify } from './git.ts';
 import { appendHistory } from './history.ts';
-import { agentPrompt, renderText, sevLabel } from './report.ts';
+import { codePrompt, notDonePrompt, renderText, requestNotice, sevLabel } from './report.ts';
 import { review, type ReviewResult } from './review.ts';
 import { loadSession, saveSession, sessionBase } from './session.ts';
-import { SEVERITY_RANK, type Severity } from './types.ts';
+import { loadConfig } from './config.ts';
+import { isRequestFinding, requestAllowed, requestFromTranscript, type RequestInput } from './request.ts';
+import { SEVERITY_RANK, type Finding, type Severity } from './types.ts';
 import { t } from './i18n.ts';
 import { hookManager, managerCalls, managerFile, managerSnippet } from './managers.ts';
 
@@ -19,12 +21,23 @@ export interface HookInput {
   session_id?: string;
   stop_hook_active?: boolean;
   hook_event_name?: string;
+  /** The session's conversation (JSONL): what the person asked, for the request check (hook with AI). */
+  transcript_path?: string;
+  /** The agent's final message: the transcript may not have it yet when Stop fires. */
+  last_assistant_message?: string;
+  background_tasks?: unknown[];
+  permission_mode?: string;
 }
 
 export interface HookDecision {
   block: boolean;
+  /** For the agent: what to fix, and what looks asked for and not done. */
   reason?: string;
+  /** For the person, never the agent (systemMessage): changes nobody asked for. */
+  notice?: string;
   result?: ReviewResult;
+  /** One per repo reviewed, findings in the order the numbers above use (for "tollbar ignore <n>"). */
+  saved?: ReviewResult[];
   skipped?: string;
 }
 
@@ -102,9 +115,23 @@ export async function claudeStop(input: HookInput, opts: { ai: boolean; gate: Se
     return { block: false, skipped: 'no hay cambios sin commitear' };
   }
 
+  // What the person asked, read once from the conversation: only with the AI hook, and only where
+  // the settings allow reading it (request_check; by default only when the AI is Claude Code itself).
+  let request: RequestInput | undefined;
+  if (opts.ai) {
+    try {
+      if (requestAllowed(loadConfig(plans[0].root), 'transcript')) request = requestFromTranscript(input, session, { repos: plans.length, root: plans[0].root });
+    } catch {
+      // a broken config: the review below reports it; the request check just doesn't happen
+    }
+  }
+
   const blocking: ReviewResult[] = [];
+  const notices: Array<{ root: string; findings: Finding[]; number: (f: Finding) => number }> = [];
+  const saved: ReviewResult[] = [];
   let last: ReviewResult | undefined;
   const handedBack = new Set(session?.handedBack ?? []);
+  let requestChecked = Boolean(request);
   for (const { root, since } of plans) {
     const head = verify(root, 'HEAD');
     const reviewedAt = Date.now();
@@ -117,34 +144,86 @@ export async function claudeStop(input: HookInput, opts: { ai: boolean; gate: Se
           ),
         }
       : { uncommitted: true };
-    const result = await review({ cwd: root, ...range, ai: opts.ai, gate: opts.gate, maxFindings: 10 });
+    const prior = session?.repos[root];
+    const result = await review({
+      cwd: root,
+      ...range,
+      ai: opts.ai,
+      gate: opts.gate,
+      maxFindings: 10,
+      request: request && { ...request, lastHash: prior?.requestHash },
+    });
     appendHistory(result, 'hook');
     last = result;
-    if (session && head) session.repos[root] = { reviewedHead: head, at: reviewedAt };
-    if (!result.blocked) continue;
+    const checked = result.request?.status === 'checked';
+    if (request && !checked) requestChecked = false;
+    if (session && head) session.repos[root] = { reviewedHead: head, at: reviewedAt, requestHash: checked ? result.request!.hash : prior?.requestHash };
+
     // Each problem is handed back once per session: if the agent explained it away, it doesn't come back every turn.
-    const fresh = result.findings.filter((f) => !handedBack.has(f.id));
-    if (!fresh.some((f) => SEVERITY_RANK[f.severity] >= SEVERITY_RANK[opts.gate])) continue;
-    for (const f of fresh) handedBack.add(f.id);
-    blocking.push({ ...result, findings: fresh });
+    const fresh = [...result.findings, ...result.hidden.filter((f) => f.category === 'unrequested')].filter((f) => !handedBack.has(f.id));
+    // Changes nobody asked for never go to the agent: it would undo them on its own, and whether they
+    // stay is the person's call. Everything else goes back when something reaches the gate.
+    const toAgent = [...fresh.filter((f) => !isRequestFinding(f)), ...fresh.filter((f) => f.category === 'not-done')];
+    const blocks = toAgent.some((f) => SEVERITY_RANK[f.severity] >= SEVERITY_RANK[opts.gate]);
+    const forPerson = fresh.filter((f) => f.category === 'unrequested' || (f.category === 'not-done' && !blocks));
+    const first = [...(blocks ? toAgent : []), ...forPerson];
+    const order = [...first, ...result.findings.filter((f) => !first.includes(f))];
+    const kept = { ...result, findings: order };
+    saved.push(kept);
+    if (blocks) {
+      for (const f of toAgent) handedBack.add(f.id);
+      blocking.push({ ...result, findings: toAgent });
+    }
+    if (forPerson.length) {
+      for (const f of forPerson) handedBack.add(f.id);
+      notices.push({ root, findings: forPerson, number: (f) => order.indexOf(f) + 1 });
+    }
   }
-  if (session) saveSession(input.session_id, { ...session, handedBack: [...handedBack] });
-  if (!blocking.length) return { block: false, result: last };
+  if (session) {
+    const next = { ...session, handedBack: [...handedBack] };
+    // Messages up to here have been compared: from now on only newer ones are "current".
+    if (request && requestChecked && request.newestAt) next.requestAt = request.newestAt;
+    saveSession(input.session_id, next);
+  }
 
   const many = plans.length > 1;
+  const notice =
+    notices
+      .map((n) => {
+        const text = requestNotice(n.findings, n.number);
+        return many && text ? `${t(`En ${n.root}:`, `In ${n.root}:`)}\n${text}` : text;
+      })
+      .filter(Boolean)
+      .join('\n\n') || undefined;
+  if (!blocking.length) return { block: false, notice, result: saved[0] ?? last, saved };
+
   const committed = plans.some((p) => p.since);
+  const anyCode = blocking.some((r) => r.findings.some((f) => !isRequestFinding(f)));
+  const body = (r: ReviewResult) => {
+    const code = r.findings.filter((f) => !isRequestFinding(f));
+    const notDone = r.findings.filter((f) => f.category === 'not-done');
+    const parts = [codePrompt(code)];
+    if (notDone.length) {
+      const lead = code.length ? t('También comparó lo que pidió el usuario con los cambios. ', 'It also compared what the user asked with the changes. ') : '';
+      parts.push(lead + notDonePrompt(notDone, code.length));
+    }
+    return parts.filter(Boolean).join('\n\n');
+  };
   const reason = [
-    committed
-      ? t(`tollbar revisó el trabajo de esta sesión (lo commiteado y lo que no) y encontró problemas que hay que resolver antes de terminar:`, `tollbar reviewed this session's work (committed and not) and found problems to fix before finishing:`)
-      : t(`tollbar revisó los cambios sin commitear y encontró problemas que hay que resolver antes de terminar:`, `tollbar reviewed the uncommitted changes and found problems to fix before finishing:`),
-    ...blocking.flatMap((r) => ['', ...(many ? [t(`En ${r.root}:`, `In ${r.root}:`)] : []), agentPrompt(r)]),
+    !anyCode
+      ? t('tollbar comparó lo que pidió el usuario con los cambios de esta sesión.', "tollbar compared what the user asked with this session's changes.")
+      : committed
+        ? t(`tollbar revisó el trabajo de esta sesión (lo commiteado y lo que no) y encontró problemas que hay que resolver antes de terminar:`, `tollbar reviewed this session's work (committed and not) and found problems to fix before finishing:`)
+        : t(`tollbar revisó los cambios sin commitear y encontró problemas que hay que resolver antes de terminar:`, `tollbar reviewed the uncommitted changes and found problems to fix before finishing:`),
+    ...blocking.flatMap((r) => ['', ...(many ? [t(`En ${r.root}:`, `In ${r.root}:`)] : []), body(r)]),
     '',
     t(
       'Arreglá los que sean reales. Si alguno te parece una falsa alarma, no lo ignores por tu cuenta: explicale al usuario por qué en tu respuesta, y él decide si lo anota con "tollbar ignore".',
       'Fix the real ones. If one looks like a false alarm, do not ignore it on your own: explain why to the user in your reply, and they decide whether to record it with "tollbar ignore".',
     ),
   ].join('\n');
-  return { block: true, reason, result: blocking[0] };
+  const firstBlocking = saved.find((r) => r.root === blocking[0].root) ?? blocking[0];
+  return { block: true, reason, notice, result: firstBlocking, saved };
 }
 
 const HOOK_MARK = 'tollbar hook claude-stop';

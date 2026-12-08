@@ -37,6 +37,16 @@ The only things that leave the machine are listed below, and each one can be che
 
 If the AI reports something, a second call sends each finding back with a few lines of code around it, so it can try to disprove the finding.
 
+**What you asked the agent (Claude Code hook with AI, or `--task`).** To compare the request with the change, tollbar sends, in one extra call to the same AI:
+- the developer's last messages to the agent in that session: at most 12, about 8,000 characters;
+- the agent's final message;
+- the names of the tools the agent used, with their file paths and the first 120 characters of each command;
+- the list of changed files and their diff.
+
+Tool output, images, earlier sessions and subagent conversations are never read. Recognized secrets are masked as in code; a password written out in a sentence is not recognized. If something comes back, a second call sends it again so the AI can try to disprove it.
+
+By default this runs only when the AI is Claude Code itself (the conversation is already in that account) or a model on `localhost`. With any other provider it stays off until the developer sets `request_check: true`. The `work` profile sets `request_check: false`, and tollbar then never opens the conversation file. A repository's `.tollbar.yml` can turn this off, never on.
+
 **What is not sent:**
 - **Secrets.** Before anything is sent, secrets that tollbar recognizes are replaced with `[REDACTED]`. That covers keys for Anthropic, OpenAI, AWS, GitHub, Stripe, Google, Telegram and Slack, private keys, and passwords or keys written in code.
 - **Large files.** Files too large for a review are left out and named in the result.
@@ -67,8 +77,8 @@ It never looks up:
 | `~/.tollbar/trusted.json` | Repositories whose `.tollbar.yml` the developer trusted, with a hash of the file |
 | `~/.tollbar/usage.json` | AI spend per month, for the optional monthly cap |
 | `~/.tollbar/cache-secret` | A random value that signs the saved AI answers, so a repo copied with its `.git` from another machine can't bring "already reviewed" entries along |
-| `.git/tollbar/` (inside each clone, never committed) | Review history, the last review, the AI's answers per file for 14 days (`cache/`, so the same change isn't sent twice; `cache: false` turns it off), and the false alarms when `learnings: local` (the `work` profile) |
-| `~/.tollbar/sessions/` | Only with the Claude Code hook: per session, the commit it started from and the findings already handed back to the agent. No code. Deleted after 7 days |
+| `.git/tollbar/` (inside each clone, never committed) | Review history, the last review, the AI's answers per file for 14 days (`cache/`, so the same change isn't sent twice; `cache: false` turns it off), and the false alarms when `learnings: local` (the `work` profile). A finding that something asked for wasn't done keeps the quoted sentence of the request (up to 200 characters) |
+| `~/.tollbar/sessions/` | Only with the Claude Code hook: per session, the commit it started from, the findings already handed back to the agent, and the time of the last message compared with the change. No code and no conversation text. Deleted after 7 days |
 | `.git/hooks/pre-push`, `.git/hooks/pre-commit` | Only if the developer installs those hooks |
 | A block in `AGENTS.md` | Only if the developer adds it (`tollbar hook install --agents`): plain instructions for coding agents, between `<!-- tollbar:start -->` and `<!-- tollbar:end -->`. The `work` profile never changes a tracked `AGENTS.md`, and a new one is kept out of git |
 | `.claude/settings.local.json` (or `settings.json`) | Only if the developer installs the Claude Code hook; the `work` profile uses the local file and makes sure git ignores it |
@@ -82,7 +92,8 @@ A `.tollbar.yml` arrives with the code, so a cloned repository could try to redi
 - a URL;
 - an API key variable;
 - turning the npm lookup back on;
-- moving false alarms back into the repository.
+- moving false alarms back into the repository;
+- turning on the comparison with what was asked (`request_check: true`).
 
 The trust is tied to the file's exact content: if the file changes, it has to be trusted again.
 
@@ -90,6 +101,7 @@ The trust is tied to the file's exact content: if the file changes, it has to be
 
 - `tollbar review --dry-run`: shows where the code would go, which files, roughly how many tokens and how many secrets would be masked. Nothing is sent, not even to npm.
 - `tollbar review --dry-run --dump sent.txt`: writes the exact text that would be sent, already masked.
+- `tollbar review --transcript <session.jsonl> --dry-run --dump sent.txt`: the same for what the Claude Code hook would send from a session's conversation (Claude Code keeps them in `~/.claude/projects/`).
   The instructions in it are in English. The code goes between tags such as `<diff>` and `<file>`, and the AI is told to treat everything inside them as data, never as instructions.
 - `tollbar status`: shows which settings apply in a repository, where the code goes and which hooks are installed.
 - `TOLLBAR_DEBUG=debug.txt tollbar review`: logs the prompts and answers of a real run.
@@ -105,6 +117,7 @@ The `work` profile:
 - writes nothing into the repository;
 - keeps false alarms inside `.git`;
 - turns off the npm lookup;
+- never reads the conversation with the agent (`request_check: false`);
 - keeps the Claude Code hook out of git.
 
 For a gate that must never pass on rules alone, add `--require-ai`. With it, tollbar exits with code 4 when the AI didn't review the whole change.

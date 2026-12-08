@@ -384,20 +384,25 @@ export interface Plan {
   configChanged: boolean;
   checkRegistry: boolean;
   learnings: 'repo' | 'local';
+  /** false: the Claude Code hook never reads the conversation (work profile). */
+  requestCheck?: boolean;
   actions: Action[];
   /** What the person should know: hooks left alone and why, a missing key variable... */
   notes: string[];
 }
 
 /** What the profile decides on its own (not asked; shown in the summary). */
-function profileSettings(a: Answers, det: Detected): { checkRegistry: boolean; learnings: 'repo' | 'local' } {
+function profileSettings(a: Answers, det: Detected): { checkRegistry: boolean; learnings: 'repo' | 'local'; requestCheck?: boolean } {
   const wasWork = currentProfile(det) === 'work';
   const cr = det.config.check_registry;
   const ln = det.config.learnings;
-  if (a.profile === 'work') return { checkRegistry: false, learnings: 'local' };
+  const rc = det.config.request_check;
+  // At work the conversation with the agent is never read (no request check) unless turned on by hand.
+  if (a.profile === 'work') return { checkRegistry: false, learnings: 'local', requestCheck: false };
   return {
     checkRegistry: wasWork || typeof cr !== 'boolean' ? true : cr,
     learnings: wasWork || (ln !== 'repo' && ln !== 'local') ? 'repo' : ln,
+    requestCheck: wasWork || typeof rc !== 'boolean' ? undefined : rc,
   };
 }
 
@@ -453,6 +458,14 @@ export function configEdits(a: Answers, det: Detected): ConfigEdit[] {
         s.learnings === 'local'
           ? t('las falsas alarmas se anotan dentro de .git de cada clon, fuera del repo', "false alarms are recorded inside each clone's .git, out of the repo")
           : t('las falsas alarmas se anotan en .tollbar/learnings.md del repo', "false alarms are recorded in the repo's .tollbar/learnings.md"),
+    },
+    {
+      path: ['request_check'],
+      value: s.requestCheck,
+      comment:
+        s.requestCheck === false
+          ? t('el hook de Claude Code no lee la conversación para comparar lo pedido con lo hecho', "the Claude Code hook doesn't read the conversation to compare what was asked with what changed")
+          : t('el hook de Claude Code compara lo pedido con lo hecho con cualquier IA', 'the Claude Code hook compares what was asked with what changed, with any AI'),
     },
     { path: ['hooks', 'pre_push'], value: a.prePush },
     { path: ['hooks', 'pre_commit'], value: a.preCommit },
@@ -601,6 +614,7 @@ export function plan(a: Answers, det: Detected): Plan {
     configChanged: text !== (det.configText ?? ''),
     checkRegistry: s.checkRegistry,
     learnings: s.learnings,
+    requestCheck: s.requestCheck,
     actions,
     notes,
   };
@@ -645,6 +659,7 @@ export function renderPlan(pl: Plan): string {
     `${t('IA', 'AI')}: ${aiLabel(a.ai)}`,
     pl.checkRegistry ? t('consulta npm por paquetes inventados', 'checks npm for invented packages') : t('no consulta npm', "doesn't query npm"),
     pl.learnings === 'local' ? t('falsas alarmas fuera del repo', 'false alarms kept out of the repo') : t('falsas alarmas en .tollbar/learnings.md', 'false alarms in .tollbar/learnings.md'),
+    ...(pl.requestCheck === false ? [t('no lee la conversación con el agente', "doesn't read the conversation with the agent")] : []),
   ];
   rows.push(['', details.join(' · '), '']);
   for (const x of pl.actions) {

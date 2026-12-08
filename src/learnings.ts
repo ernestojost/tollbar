@@ -49,7 +49,7 @@ function oneLine(s: string): string {
 
 export function findingEntry(f: Finding, reason: string, who?: string): string {
   const by = who ? ` (${who})` : '';
-  return `- \`${f.file}\`: "${oneLine(f.title)}". ${oneLine(reason) || t('No es un problema.', 'Not a problem.')}${by} <!-- fp:${f.id} -->`;
+  return `- ${f.file ? `\`${f.file}\`` : t('(pedido)', '(request)')}: "${oneLine(f.title)}". ${oneLine(reason) || t('No es un problema.', 'Not a problem.')}${by} <!-- fp:${f.id} -->`;
 }
 
 export function ruleEntry(rule: string, glob: string | undefined, reason: string): string {

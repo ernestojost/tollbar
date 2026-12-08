@@ -34,7 +34,8 @@ Uso:
                               (--sarif: además escribe los hallazgos para GitHub code scanning)
   tollbar hook install [--ai] [--local]
                               Engancha tollbar a Claude Code: revisa al terminar cada tarea y le
-                              devuelve al agente lo que haya que arreglar
+                              devuelve al agente lo que haya que arreglar (con --ai también compara
+                              lo que le pediste con lo que cambió)
   tollbar hook install --git [--ai]
                               Revisa antes de cada git push y lo frena si hay algo grave
                               (sirve con cualquier remoto, sin conectarle nada)
@@ -74,6 +75,9 @@ Opciones:
   --min-severity <nivel>      Ocultar lo que esté debajo de este nivel
   --offline                   No consultar npm para validar paquetes
   --require-ai                Código 4 si la IA no revisó todo (falló, tope mensual, cambio muy grande)
+  --task "<texto>"            Lo que se pidió: la IA marca además lo pedido que no se hizo y lo que se
+                              cambió sin que nadie lo pida (revisá la tarea entera: --since <commit>)
+  --task-file <ruta>          Lo mismo, leído de un archivo (- lo lee de la entrada de la terminal)
   --dry-run [--dump archivo]  Muestra qué se mandaría a la IA y a dónde, sin mandar nada
   --no-cache                  Volver a preguntarle a la IA aunque ya haya revisado ese mismo cambio
   --notify                    Mandar el resultado por Telegram (TOLLBAR_TELEGRAM_TOKEN y TOLLBAR_TELEGRAM_CHAT)
@@ -107,7 +111,8 @@ Usage:
                               (--sarif: also write the findings for GitHub code scanning)
   tollbar hook install [--ai] [--local]
                               Hook tollbar into Claude Code: review when each task ends and hand
-                              back to the agent whatever needs fixing
+                              back to the agent whatever needs fixing (with --ai it also compares
+                              what you asked with what changed)
   tollbar hook install --git [--ai]
                               Review before every git push and stop it if something is serious
                               (works with any remote, nothing to connect)
@@ -146,6 +151,9 @@ Options:
   --min-severity <level>      Hide what is below this level
   --offline                   Don't query npm to validate packages
   --require-ai                Exit 4 if the AI didn't review everything (it failed, monthly cap, change too large)
+  --task "<text>"             What was asked for: the AI also flags what was asked and not done, and what
+                              was changed without anyone asking (review the whole task: --since <commit>)
+  --task-file <path>          The same, read from a file (- reads it from the terminal input)
   --dry-run [--dump file]     Show what would be sent to the AI and where, and send nothing
   --no-cache                  Ask the AI again even if it already reviewed this exact change
   --notify                    Send the result to Telegram (TOLLBAR_TELEGRAM_TOKEN and TOLLBAR_TELEGRAM_CHAT)
@@ -250,6 +258,9 @@ async function main(argv: string[]): Promise<number> {
       'min-severity': { type: 'string' },
       offline: { type: 'boolean' },
       'require-ai': { type: 'boolean' },
+      task: { type: 'string' },
+      'task-file': { type: 'string' },
+      transcript: { type: 'string' },
       'dry-run': { type: 'boolean' },
       'no-cache': { type: 'boolean' },
       dump: { type: 'string' },
@@ -496,11 +507,15 @@ async function main(argv: string[]): Promise<number> {
           `${r.replaced ? 'Actualizado' : 'Agregado'} el hook Stop en ${r.path}:\n  ${r.command}\n\n` +
             `Desde ahora, cuando Claude Code termine una tarea en este repo, tollbar revisa el trabajo de la sesión (lo que commiteó y lo que quedó sin commitear)` +
             ` y, si hay algo importante, se lo devuelve para que lo arregle antes de decir "listo".` +
-            (values.ai ? '' : '\nCon --ai también revisa la lógica (tarda más: 15-40 s por vez).'),
+            (values.ai
+              ? '\nTambién compara lo que le pediste al agente con lo que cambió: lo pedido y no hecho vuelve al agente; lo que cambió sin que nadie lo pida te llega a vos.'
+              : '\nCon --ai también revisa la lógica y compara lo que le pediste al agente con lo que cambió (tarda más: 15-40 s por vez).'),
           `${r.replaced ? 'Updated' : 'Added'} the Stop hook in ${r.path}:\n  ${r.command}\n\n` +
             `From now on, when Claude Code finishes a task here, tollbar reviews the session's work (what the agent committed and what's left uncommitted)` +
             ` and, if something is serious, hands it back so the agent fixes it before saying "done".` +
-            (values.ai ? '' : '\nWith --ai it also reviews the logic (slower: 15-40 s each time).'),
+            (values.ai
+              ? '\nIt also compares what you asked the agent with what it changed: what was asked and not done goes back to the agent; what changed without anyone asking is shown to you.'
+              : '\nWith --ai it also reviews the logic and compares what you asked the agent with what it changed (slower: 15-40 s each time).'),
         ),
       );
       return 0;
@@ -534,8 +549,10 @@ async function main(argv: string[]): Promise<number> {
         } catch {}
       }
       const d = await claudeStop(input, { ai: Boolean(values.ai), gate: sev(values.gate, '--gate') ?? 'major' });
-      if (d.result) saveLastReview(d.result);
-      if (d.block) process.stdout.write(JSON.stringify({ decision: 'block', reason: d.reason }) + '\n');
+      for (const r of d.saved ?? (d.result ? [d.result] : [])) saveLastReview(r);
+      // reason goes to the agent; systemMessage is shown to the person (changes nobody asked for).
+      const out = { ...(d.block ? { decision: 'block', reason: d.reason } : {}), ...(d.notice ? { systemMessage: d.notice } : {}) };
+      if (Object.keys(out).length) process.stdout.write(JSON.stringify(out) + '\n');
       return 0;
     }
     throw new Error(
@@ -637,6 +654,33 @@ async function main(argv: string[]): Promise<number> {
   const gateRaw = values.gate;
   const showProgress = !values.quiet && format === 'text';
 
+  // What was asked, to compare with the change: --task, --task-file, or a Claude Code transcript
+  // (--transcript: to audit what the hook would send, or to measure it on real sessions).
+  let request: import('./request.ts').RequestInput | undefined;
+  const sources = [values.task, values['task-file'], values.transcript].filter((x) => x !== undefined);
+  if (sources.length > 1) throw new Error(t('Usá una sola: --task, --task-file o --transcript.', 'Use only one of --task, --task-file or --transcript.'));
+  if (sources.length) {
+    if (values.all) throw new Error(t('--task no va con --all: una auditoría no tiene un pedido con qué comparar.', '--task does not go with --all: an audit has no request to compare with.'));
+    const { requestFromTask, requestFromTranscript } = await import('./request.ts');
+    if (values.transcript !== undefined) {
+      if (!existsSync(values.transcript)) throw new Error(t(`No existe ${values.transcript}.`, `${values.transcript} does not exist.`));
+      // Every message read counts as current: the range given (--since) is the whole task.
+      request = requestFromTranscript({ transcript_path: resolve(values.transcript) }, { startedAt: 0, repos: {}, handedBack: [] }, { repos: 1, root: repoRoot(cwd) });
+      if (!request) throw new Error(t('No encontré mensajes escritos por una persona en ese archivo.', 'No messages typed by a person found in that file.'));
+    } else {
+      let text = values.task;
+      if (text === undefined) {
+        const file = values['task-file']!;
+        if (file === '-') {
+          text = '';
+          for await (const chunk of process.stdin) text += chunk;
+        } else text = readFileSync(file, 'utf8');
+      }
+      request = requestFromTask(text, values.task !== undefined ? 'task' : 'task-file');
+      if (!request) throw new Error(t('El pedido está vacío.', 'The request is empty.'));
+    }
+  }
+
   const result = await review({
     cwd,
     sinceDeploy: values['since-deploy'],
@@ -656,6 +700,7 @@ async function main(argv: string[]): Promise<number> {
     dryRun: values['dry-run'] || undefined,
     cache: values['no-cache'] ? false : undefined,
     dumpFile: values['dry-run'] ? values.dump : undefined,
+    request,
     onProgress: showProgress
       ? (m) => process.stderr.write(process.stderr.isTTY && !process.env.NO_COLOR ? `\x1b[2m${m}\x1b[0m\n` : `${m}\n`)
       : undefined,

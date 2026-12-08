@@ -1,6 +1,6 @@
 import type { ReviewResult } from './review.ts';
 import { t } from './i18n.ts';
-import { sevLabel, shownLight } from './report.ts';
+import { sevLabel, shownLight, where } from './report.ts';
 
 
 export function telegramText(r: ReviewResult, project: string): string {
@@ -10,7 +10,7 @@ export function telegramText(r: ReviewResult, project: string): string {
   const lines = [`${icon} ${state} · ${project}`, `${r.range.label} · ${r.files.length} ${t('archivos', 'files')}, +${r.added} −${r.removed}`];
   if (!r.findings.length) lines.push('', t('No encontré problemas.', 'No problems found.'));
   for (const [i, f] of r.findings.slice(0, 8).entries()) {
-    lines.push('', `${i + 1}. [${sevLabel(f.severity)}] ${f.title}`, `   ${f.file}:${f.line}`);
+    lines.push('', `${i + 1}. [${sevLabel(f.severity)}] ${f.title}`, `   ${where(f)}`);
   }
   if (r.findings.length > 8) lines.push('', t(`… y ${r.findings.length - 8} más.`, `… and ${r.findings.length - 8} more.`));
   for (const n of r.notes) lines.push('', n);

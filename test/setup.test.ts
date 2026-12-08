@@ -131,6 +131,7 @@ test('profiles decide npm lookups, where false alarms go and where the Claude Co
     assert.equal(cfg.profile, profile);
     assert.equal(cfg.check_registry, checkRegistry, profile);
     assert.equal(cfg.learnings, learnings, profile);
+    assert.equal(cfg.request_check, profile === 'work' ? false : undefined, 'at work the conversation with the agent is never read');
     assert.equal(a.claudeLocal, local, profile);
     if (profile === 'ci') {
       assert.equal(cfg.ai, undefined, 'ci: the AI comes from the workflow secret, the personal ai section is left alone');
@@ -146,12 +147,13 @@ test('profiles decide npm lookups, where false alarms go and where the Claude Co
   }
 
   // Leaving the work profile turns npm back on; a personal choice made by hand stays.
-  const wasWork = fakeDet({ config: { profile: 'work', check_registry: false, learnings: 'local' } });
+  const wasWork = fakeDet({ config: { profile: 'work', check_registry: false, learnings: 'local', request_check: false } });
   const back = plan(answersFromFlags({ profile: 'personal' }, wasWork), wasWork);
-  assert.deepEqual([back.checkRegistry, back.learnings], [true, 'repo']);
-  const byHand = fakeDet({ config: { profile: 'personal', check_registry: false, learnings: 'local' } });
+  assert.deepEqual([back.checkRegistry, back.learnings, back.requestCheck], [true, 'repo', undefined]);
+  assert.equal(parse(back.configText).request_check, undefined);
+  const byHand = fakeDet({ config: { profile: 'personal', check_registry: false, learnings: 'local', request_check: true } });
   const kept = plan(answersFromFlags({}, byHand), byHand);
-  assert.deepEqual([kept.checkRegistry, kept.learnings], [false, 'local']);
+  assert.deepEqual([kept.checkRegistry, kept.learnings, kept.requestCheck], [false, 'local', true]);
 
   // Nothing found on the machine: rules only, and no Claude Code hook.
   const bare = fakeDet({ claude: undefined });

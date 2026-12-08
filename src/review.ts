@@ -14,9 +14,24 @@ import { removedStillUsed } from './rules/removed.ts';
 import { fingerprint } from './rules/common.ts';
 import { redactSecrets } from './rules/secrets.ts';
 import { isSuppressed, loadLearnings } from './learnings.ts';
+import {
+  beforeRequest,
+  changeSummary,
+  isRequestFinding,
+  MIN_REQUEST_CHARS,
+  requestAllowed,
+  requestCheck,
+  requestChars,
+  requestPrompt,
+  type ChangeSummary,
+  type RequestCheckResult,
+  type RequestInput,
+  type RequestOutcome,
+} from './request.ts';
+import { requestSystem } from './prompts.ts';
 import { t } from './i18n.ts';
 import {
-  CATEGORIES,
+  REVIEW_CATEGORIES,
   SEVERITY_RANK,
   type Category,
   type FileDiff,
@@ -44,6 +59,8 @@ export interface ReviewOptions extends RangeOptions {
   aiFiles?: Set<string>;
   /** false: ignore the AI answers saved from earlier reviews and ask again (--no-cache). */
   cache?: boolean;
+  /** What was asked (--task, or the Claude Code conversation): also compared with the change. */
+  request?: RequestInput;
   onProgress?: (msg: string) => void;
 }
 
@@ -71,6 +88,8 @@ export interface DryRun {
   extras: string[];
   /** Whether undeclared imports would be looked up on the public npm registry (skipped in the dry run). */
   npmLookups: boolean;
+  /** What was asked, sent in one extra call to compare it with the change. */
+  request?: { source: RequestInput['source']; messages: number; chars: number; tokens: number };
 }
 
 export interface ReviewResult {
@@ -99,6 +118,8 @@ export interface ReviewResult {
   aiMissing: boolean;
   /** --dry-run: what would have been sent, and where. Nothing was. */
   dryRun?: DryRun;
+  /** What was asked vs. what changed: whether it was compared, and why not. */
+  request?: RequestOutcome;
   /** Files the AI looked at (empty when the AI did not run). */
   aiFiles: string[];
   /** Of those, the ones whose answer came from an earlier review of the exact same change (no call made). */
@@ -198,7 +219,7 @@ function validate(raw: any, batch: Batch, read: (p: string) => string | null): {
   const file = batch.files.find((f) => f.path === raw?.file) ?? batch.files.find((f) => String(raw?.file ?? '').endsWith(f.path));
   if (!file) return { reason: t(`archivo "${raw?.file}" no está en el cambio`, `file "${raw?.file}" is not in the change`) };
   const severity: Severity = ['critical', 'major', 'minor', 'info'].includes(raw.severity) ? raw.severity : 'minor';
-  const category: Category = (CATEGORIES as string[]).includes(raw.category) ? raw.category : 'bug';
+  const category: Category = (REVIEW_CATEGORIES as string[]).includes(raw.category) ? raw.category : 'bug';
   const evidence = (
     String(raw.evidence ?? '')
       .split('\n')
@@ -331,14 +352,27 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
     blocked: false,
   };
 
+  const request = opts.request;
+  const wantRequest = Boolean(request && opts.ai !== false && config.ai.provider !== 'none' && requestAllowed(config, request.source));
+  if (request) {
+    result.request = { source: request.source, messages: request.messages.length, chars: requestChars(request), status: 'skipped', judgedMissing: request.judgeMissing, newestAt: request.newestAt };
+    if (!wantRequest) {
+      result.request.why = opts.ai === false || config.ai.provider === 'none' ? 'no ai' : 'off';
+      if (request.source !== 'transcript' && result.request.why === 'no ai') {
+        result.notes.push(t('--task necesita una IA: no se comparó con lo pedido.', '--task needs an AI: the request was not compared.'));
+      }
+    }
+  }
+
   let driver: LlmDriver | null = null;
   const aiTargets = opts.aiFiles ? files.filter((f) => opts.aiFiles!.has(f.path)) : files;
-  if (opts.ai !== false && aiTargets.length) {
+  if (opts.ai !== false && (aiTargets.length || (wantRequest && all.length))) {
     try {
       driver = makeDriver(config.ai);
     } catch (err) {
       result.aiErrors.push((err as Error).message);
       result.aiStatus = 'failed';
+      if (result.request && wantRequest) result.request.why = 'no ai';
     }
   }
 
@@ -350,6 +384,7 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
       result.notes.push(t(`Tope mensual de US$${budget} alcanzado (llevás US$${spent.toFixed(2)}): esta revisión va solo con reglas.`, `Monthly cap of US$${budget} reached (US$${spent.toFixed(2)} so far): this review runs with rules only.`));
       driver = null;
       result.aiStatus = 'budget';
+      if (result.request && wantRequest) result.request.why = 'budget';
     }
   }
 
@@ -414,9 +449,31 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
       );
     }
 
+    // What was asked vs. what changed: one separate call over the whole change (src/request.ts). It is
+    // not part of the per-file parts, so their cache keeps working when the request changes each turn.
+    let ask: { system: string; prompt: string; key: string; summary: ChangeSummary; before: Set<string> } | undefined;
+    if (wantRequest && request && result.request) {
+      const before = beforeRequest(root, range, all, request.since);
+      const summary = changeSummary(all, config.ignore, before);
+      result.request.hash = summary.hash;
+      if (result.request.chars < MIN_REQUEST_CHARS) result.request.why = 'too short';
+      else if (request.lastHash === summary.hash) result.request.why = 'unchanged';
+      else {
+        const askSystem = requestSystem(config.language, { missing: request.judgeMissing });
+        const prompt = requestPrompt(request, summary);
+        ask = {
+          system: askSystem,
+          prompt,
+          summary,
+          before,
+          key: cacheKey(['request', llm.name, config.ai.command, config.ai.baseUrl, config.ai.effort, config.ai.verify, askSystem, prompt]),
+        };
+      }
+    }
+
     const price = knownPrice(config.ai.model, config.ai.price);
     if (budget !== undefined && price) {
-      const tokens = batches.reduce((s, b) => s + estimateTokens(prefix + b.body) + 2500, 0);
+      const tokens = batches.reduce((s, b) => s + estimateTokens(prefix + b.body) + 2500, 0) + (ask ? estimateTokens(ask.prompt) + 2500 : 0);
       const estimate = estimateCost(price, { input: tokens * (config.ai.verify ? 1.3 : 1), output: 4000 * batches.length });
       const left = budget - (result.monthSpentUsd ?? 0);
       if (estimate > left) {
@@ -426,6 +483,8 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
         batches = [];
         result.ai = null;
         result.aiStatus = 'budget';
+        if (ask && result.request) result.request.why = 'budget';
+        ask = undefined;
       }
     }
     let batchesOk = 0;
@@ -446,9 +505,10 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
 
     if (opts.dryRun) {
       const prompts = batches.map(promptFor);
-      const inputTokens = prompts.reduce((s, p) => s + estimateTokens(system + prefix + p), 0);
+      const askTokens = ask ? estimateTokens(ask.system + ask.prompt) : 0;
+      const inputTokens = prompts.reduce((s, p) => s + estimateTokens(system + prefix + p), 0) + askTokens;
       const dryPrice = knownPrice(config.ai.model, config.ai.price);
-      const sent = prefix + prompts.join('');
+      const sent = prefix + prompts.join('') + (ask?.prompt ?? '');
       result.dryRun = {
         destination: destination(config),
         provider: config.ai.provider,
@@ -458,20 +518,44 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
         left,
         cached: result.cachedFiles,
         inputTokens,
-        costUsd: dryPrice ? estimateCost(dryPrice, { input: inputTokens, output: 4000 * batches.length }) : undefined,
+        costUsd: dryPrice ? estimateCost(dryPrice, { input: inputTokens, output: 4000 * batches.length + (ask ? 1500 : 0) }) : undefined,
         redacted: (sent.match(/\[REDACTED\]/g) ?? []).length,
         extras: [...(rulesText ? config.rulesFiles.filter((f) => existsSync(join(root, f))) : []), ...(learnings ? [config.learningsFile] : [])],
         npmLookups: config.checkRegistry,
+        request: ask && request ? { source: request.source, messages: request.messages.length, chars: requestChars(request), tokens: askTokens } : undefined,
       };
       if (opts.dumpFile) {
         writeFileSync(
           opts.dumpFile,
-          [`===== SYSTEM =====\n${system}`, `===== PREFIX (project rules and learnings) =====\n${prefix}`, ...prompts.map((p, i) => `===== PART ${i + 1} of ${prompts.length} =====\n${p}`)].join('\n\n') + '\n',
+          [
+            `===== SYSTEM =====\n${system}`,
+            `===== PREFIX (project rules and learnings) =====\n${prefix}`,
+            ...prompts.map((p, i) => `===== PART ${i + 1} of ${prompts.length} =====\n${p}`),
+            ...(ask ? [`===== REQUEST CHECK: SYSTEM =====\n${ask.system}`, `===== REQUEST CHECK: PROMPT =====\n${ask.prompt}`] : []),
+          ].join('\n\n') + '\n',
           'utf8',
         );
       }
       batches = [];
       result.ai = null;
+      ask = undefined;
+    }
+
+    // The request check goes out together with the parts (after them when the AI takes one call at a time).
+    let askCached: Finding[] | undefined;
+    let askJob: Promise<RequestCheckResult | { error: string }> | undefined;
+    let askLater: (() => Promise<RequestCheckResult | { error: string }>) | undefined;
+    if (ask && request) {
+      const a = ask;
+      if (cacheAt) askCached = cacheGet(cacheAt, a.key);
+      if (!askCached) {
+        const start = () => {
+          progress(t('Comparando el cambio con lo pedido…', 'Comparing the change with what was asked…'));
+          return requestCheck({ call, request, summary: a.summary, all, before: a.before, language: config.language, verify: config.ai.verify }).catch((err: Error) => ({ error: err.message }));
+        };
+        if (config.ai.concurrency > 1 || !batches.length) askJob = start();
+        else askLater = start;
+      }
     }
 
     if (batches.length) {
@@ -562,6 +646,38 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
       if (batches.length) cachePrune(cacheAt);
     }
     if (!opts.dryRun) for (const found of reused.values()) aiFindings.push(...found);
+
+    // The request findings join after the code review's own verification and cache (they have their own).
+    if (ask && request && result.request) {
+      if (askCached) {
+        aiFindings.push(...askCached);
+        result.request.status = 'checked';
+      } else {
+        const out = await (askJob ?? askLater!());
+        if ('error' in out) {
+          result.request.status = 'failed';
+          result.request.why = out.error;
+          const e = out.error.trim().replace(/\.$/, '');
+          result.notes.push(t(`No se pudo comparar con lo pedido (${e}): el cambio se revisó igual.`, `Request check failed (${e}): the change was reviewed, but not compared with what was asked.`));
+        } else {
+          result.request.status = 'checked';
+          aiFindings.push(...out.findings);
+          result.dropped.push(...out.dropped);
+          if (cacheAt && out.verified) cachePut(cacheAt, ask.key, out.findings);
+          for (const e of out.errors) result.notes.push(t(`Verificación de lo pedido: ${e}`, `Request check verification failed: ${e}`));
+        }
+      }
+      const why = request.whyNoMissing;
+      if (result.request.status === 'checked' && why && why !== 'nothing-new') {
+        const reason = {
+          background: t('el agente todavía tiene trabajo corriendo', 'the agent still has work running'),
+          plan: t('la sesión está en modo plan', 'the session is in plan mode'),
+          'many-repos': t('la sesión cambió varios repos', 'the session changed several repos'),
+          partial: t('la conversación es demasiado larga para leerla entera', 'the conversation was too long to read back'),
+        }[why];
+        result.notes.push(t(`Lo pedido se comparó solo para cambios no pedidos: ${reason}.`, `The request was compared only for unrequested changes: ${reason}.`));
+      }
+    }
   }
 
   // merge + dedupe: a rule finding beats an AI finding on the same spot
@@ -571,6 +687,7 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
     if (seen.has(f.id)) continue;
     if (
       f.source === 'ai' &&
+      !isRequestFinding(f) &&
       merged.some((m) => m.source === 'rule' && m.file === f.file && Math.abs(m.line - f.line) <= 1 && (m.category === f.category || m.severity === f.severity))
     ) {
       result.dropped.push({ finding: f, reason: t('ya lo reporta una regla', 'a rule already reports it') });

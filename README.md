@@ -66,6 +66,7 @@ tollbar review --all                         # the whole project (inherited site
 tollbar review --no-ai                       # rules only, instant
 tollbar review --staged                      # only what's staged for the next commit
 tollbar review --since <commit>              # everything after <commit>, committed or not
+tollbar review --since <commit> --task "what you asked"   # also: asked and not done, changed without asking
 tollbar review --format sarif > tollbar.sarif   # for GitHub code scanning and other SARIF tools
 tollbar init                                 # writes .tollbar.yml
 ```
@@ -128,6 +129,13 @@ When the agent finishes a task, tollbar reviews that session's work, including w
 - **Loop protection:** it blocks at most once per task, and hands each problem back only once per session.
 - **False alarms:** you decide, not the agent.
 
+**With `--ai`, it also compares what you asked with what changed.** tollbar reads your last messages to the agent in that session and makes one extra AI call:
+- **Asked for and not done:** goes back to the agent, which either does it or tells you plainly that it isn't done.
+- **Changed without anyone asking** (a config value, a deleted test, a new dependency): shown to you, not to the agent. Want it undone? Tell the agent. Fine as it is? `tollbar ignore <n>`.
+- **Where the conversation goes:** by default this only runs when the AI is Claude Code itself (the conversation is already in that account) or a local model. `request_check: false` turns it off; `request_check: true` allows any AI. [What is sent](docs/security.md).
+
+Outside the hook, pass the request yourself: `tollbar review --since <commit> --task "what you asked"` (or `--task-file`). On 14 made-up cases, run 3 times with Sonnet, it caught 12 of 12 things asked and not done and 9 of 9 changes nobody asked for, with no false "not done" ([how it was measured](https://ernestojost.github.io/tollbar/guide.html#what-you-asked-vs-what-changed)).
+
 ## Codex, Cursor and other agents
 
 ```bash
@@ -155,6 +163,7 @@ The work profile adds nothing to the repo:
 - **husky, lefthook or pre-commit:** tollbar notices the hook manager and prints what to add to its config instead (`tollbar hook pre-commit` / `tollbar hook pre-push`). For the pre-commit framework, the hook ids are `tollbar` and `tollbar-pre-push` ([details](https://ernestojost.github.io/tollbar/guide.html#husky-lefthook-and-pre-commit)).
 - **When Claude Code finishes:** the hook goes in `.claude/settings.local.json`, and setup makes git ignore it (through `.git/info/exclude`, without touching `.gitignore`).
 - **Internal package names stay inside:** `check_registry: false`, so imports are never looked up on the public npm registry.
+- **The conversation with the agent is never read:** `request_check: false`, so the Claude Code hook doesn't compare what was asked with what changed. Turn it on by hand if you want it.
 - **False alarms** you mark with `tollbar ignore` are kept inside `.git` (`learnings: local`), not in the repo.
 
 More:

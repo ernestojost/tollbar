@@ -17,6 +17,8 @@ export interface HistoryEntry {
   durationMs: number;
   light: ReviewResult['light'];
   blocked: boolean;
+  /** Whether what was asked was compared with the change (no conversation text is kept). */
+  request?: { source: string; status: string; why?: string };
   findings: Array<Pick<Finding, 'id' | 'file' | 'line' | 'severity' | 'category' | 'source' | 'rule' | 'title' | 'evidence'>>;
 }
 
@@ -40,6 +42,7 @@ export function appendHistory(r: ReviewResult, source: HistoryEntry['source']): 
       durationMs: r.durationMs,
       light: r.light,
       blocked: r.blocked,
+      ...(r.request ? { request: { source: r.request.source, status: r.request.status, ...(r.request.why ? { why: r.request.why.slice(0, 120) } : {}) } } : {}),
       findings: [...r.findings, ...r.hidden].map(({ id, file, line, severity, category, source: s, rule, title, evidence }) => ({
         id, file, line, severity, category, source: s, rule, title, evidence,
       })),

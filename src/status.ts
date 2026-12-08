@@ -7,6 +7,7 @@ import { DEPLOY_REF, git, repoRoot, verify } from './git.ts';
 import { readHistory } from './history.ts';
 import { agentsState, claudeHookIn, hookState, type PrePushState } from './hook.ts';
 import { destination, host } from './destination.ts';
+import { requestAllowed } from './request.ts';
 import { lang, t } from './i18n.ts';
 import { claudeVersion, gitIgnores, modeLabel, ollamaModels, profileLabel, readUserConfig, testAi, testLine, workflowPath, workflowState } from './setup.ts';
 import { onPath } from './which.ts';
@@ -52,6 +53,11 @@ export interface Status {
     workflow?: { path: string; state: 'tollbar' | 'foreign' };
     deploy?: { sha: string; commitsSince: number };
     last?: { at: string; light: string; blocked: boolean; durationMs: number; source: string; ai: string | null };
+    /**
+     * Whether the Claude Code hook compares what was asked with what changed: on; rules (the hook has
+     * no AI); setting (request_check: false); provider (auto, and the AI isn't Claude Code or local).
+     */
+    request?: 'on' | 'rules' | 'setting' | 'provider';
   };
   /** Anything broken. Non-empty means exit code 1. */
   problems: string[];
@@ -175,6 +181,16 @@ export async function collectStatus(cwd: string, opts: { version: string; check?
   }
   if (root) {
     s.repo = repoStatus(root);
+    const claudeHooks = [...s.repo.claude, ...s.repo.claudeElsewhere];
+    if (claudeHooks.length && cfg) {
+      s.repo.request = !claudeHooks.some((c) => c.ai)
+        ? 'rules'
+        : cfg.requestCheck === 'off'
+          ? 'setting'
+          : requestAllowed(cfg, 'transcript')
+            ? 'on'
+            : 'provider';
+    }
     const hooked = s.repo.prePush.state === 'tollbar' || s.repo.preCommit.state === 'tollbar' || s.repo.prePush.manual || s.repo.preCommit.manual || s.repo.claude.length > 0 || s.repo.agents.length > 0;
     if (hooked && !onPath('tollbar')) {
       problems.push(
@@ -277,6 +293,21 @@ export function renderStatus(s: Status): string {
     }
     if (r.claude.length > 1) claudeLines.push(t('está en los dos archivos y revisaría dos veces: tollbar setup lo ordena', 'it is in both files and would review twice: tollbar setup sorts it out'));
     for (const [i, l] of claudeLines.entries()) out.push(`${col('')}${sub(i ? '' : 'Claude Code Stop')}${l}`);
+    if (r.request) {
+      const text = {
+        on: t(
+          `activo (hook con IA; la conversación va solo a ${s.ai?.destination ?? 'tu IA'})`,
+          `on (Stop hook with AI; the conversation only goes to ${s.ai?.destination ?? 'your AI'})`,
+        ),
+        rules: t('apagado (el hook corre solo reglas: tollbar hook install --ai)', 'off (the Stop hook runs rules only: tollbar hook install --ai)'),
+        setting: t('apagado (request_check: false)', 'off (request_check: false)'),
+        provider: t(
+          'apagado (la IA no es Claude Code ni un modelo local: request_check: true lo prende)',
+          "off (the AI isn't Claude Code or a local model: request_check: true turns it on)",
+        ),
+      }[r.request];
+      out.push(`${col('')}${sub(t('lo pedido', 'request check'))}${text}`);
+    }
     const agentLines = r.agents.map((a) => {
       const git = a.ignored ? t('ignorado por git', 'ignored by git') : t('va con el repo si lo commiteás', 'goes with the repo if you commit it');
       return `${t('activo', 'on')}, ${modeLabel(a.ai).padEnd(12)} (${rel(a.path)}, ${git})`;

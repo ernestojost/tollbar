@@ -17,6 +17,8 @@ const norm = (s: string) => s.replace(/\s+/g, ' ').trim();
  */
 export function outcomeOf(f: HistoryEntry['findings'][number], root: string, learned: ReturnType<typeof loadLearnings>): Outcome {
   if (isSuppressed(f as Finding, learned)) return 'false-alarm';
+  // "Asked for and not done" has no file to look at: only a false-alarm mark says anything about it.
+  if (f.category === 'not-done') return 'unknown';
   const path = join(root, f.file);
   if (!existsSync(path)) return 'fixed';
   const ev = (f.evidence ?? '').replace(/…$/, '');
@@ -43,6 +45,8 @@ export interface Stats {
   outcomes: Record<Outcome, number>;
   bySource: Record<'rule' | 'ai', Record<Outcome, number>>;
   topRules: Array<{ rule: string; count: number; falseAlarms: number }>;
+  /** What was asked vs. what changed: how many comparisons ran, and what came of each kind of finding. */
+  request: { checks: number; notDone: Record<Outcome, number>; unrequested: Record<Outcome, number> };
   first?: string;
   last?: string;
 }
@@ -59,10 +63,13 @@ export function computeStats(cwd: string): Stats {
   const outcomes = empty();
   const bySource = { rule: empty(), ai: empty() };
   const rules = new Map<string, { count: number; falseAlarms: number }>();
+  const request = { checks: history.filter((e) => e.request?.status === 'checked').length, notDone: empty(), unrequested: empty() };
   for (const f of latest.values()) {
     const o = outcomeOf(f, root, learned);
     outcomes[o]++;
     bySource[f.source][o]++;
+    if (f.category === 'not-done') request.notDone[o]++;
+    if (f.category === 'unrequested') request.unrequested[o]++;
     if (f.rule) {
       const r = rules.get(f.rule) ?? { count: 0, falseAlarms: 0 };
       r.count++;
@@ -82,6 +89,7 @@ export function computeStats(cwd: string): Stats {
     outcomes,
     bySource,
     topRules: [...rules.entries()].map(([rule, v]) => ({ rule, ...v })).sort((a, b) => b.count - a.count).slice(0, 8),
+    request,
     first: history[0]?.at,
     last: history.at(-1)?.at,
   };
@@ -112,6 +120,17 @@ export function renderStats(s: Stats): string {
     const b = s.bySource[src];
     const n = b.fixed + b['false-alarm'] + b.open + b.unknown;
     if (n) out.push(t(`  ${src === 'rule' ? 'reglas' : 'IA    '}: ${pct(b.fixed, b.fixed + b['false-alarm'])} de ${n} hallazgos`, `  ${src === 'rule' ? 'rules' : 'AI   '}: ${pct(b.fixed, b.fixed + b['false-alarm'])} of ${n} findings`));
+  }
+  const rq = s.request;
+  if (rq && rq.checks) {
+    const total = (x: Record<Outcome, number>) => x.fixed + x['false-alarm'] + x.open + x.unknown;
+    out.push(
+      '',
+      t(
+        `Lo pedido contra lo hecho: ${rq.checks} ${rq.checks === 1 ? 'comparación' : 'comparaciones'} · pedido sin hacer: ${total(rq.notDone)} (${rq.notDone['false-alarm']} falsas alarmas) · no pedido: ${total(rq.unrequested)} (${rq.unrequested['false-alarm']} falsas alarmas)`,
+        `Asked vs. changed: ${rq.checks} ${rq.checks === 1 ? 'comparison' : 'comparisons'} · asked, not done: ${total(rq.notDone)} (${rq.notDone['false-alarm']} false alarms) · not asked for: ${total(rq.unrequested)} (${rq.unrequested['false-alarm']} false alarms)`,
+      ),
+    );
   }
   if (s.topRules.length) {
     out.push('', t('Reglas que más saltan:', 'Rules that fire most:'));

@@ -67,7 +67,11 @@ function message(f: Finding): string {
 }
 
 export function renderSarif(r: ReviewResult, version: string): string {
-  const findings = [...r.findings, ...r.hidden];
+  // "Asked for and not done" has no file or line, and code scanning needs a location: it goes in the
+  // run's notifications instead of inventing one.
+  const all = [...r.findings, ...r.hidden];
+  const findings = all.filter((f) => f.category !== 'not-done');
+  const notDone = all.filter((f) => f.category === 'not-done');
   const rules: SarifRule[] = [];
   const index = new Map<string, number>();
   const worst = new Map<string, Severity>();
@@ -104,6 +108,7 @@ export function renderSarif(r: ReviewResult, version: string): string {
   });
 
   const notifications = [
+    ...notDone.map((f) => ({ level: 'warning', message: { text: plain(`${f.title} ("${f.evidence ?? ''}"). ${f.explanation}`.trim()) } })),
     ...r.aiErrors.map((text) => ({ level: 'warning', message: { text: plain(text) } })),
     ...r.notes.map((text) => ({ level: 'note', message: { text: plain(text) } })),
   ];

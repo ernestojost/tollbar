@@ -11,16 +11,24 @@ export type Category =
   | 'performance'
   | 'maintainability'
   | 'deploy'
-  | 'ai-slop';
+  | 'ai-slop'
+  // What was asked vs. what changed (src/request.ts): never from the code review itself.
+  | 'not-done'
+  | 'unrequested';
 
-export const CATEGORIES: Category[] = ['security', 'bug', 'data', 'performance', 'maintainability', 'deploy', 'ai-slop'];
+/** What the code review may report. */
+export const REVIEW_CATEGORIES: Category[] = ['security', 'bug', 'data', 'performance', 'maintainability', 'deploy', 'ai-slop'];
+
+export const CATEGORIES: Category[] = [...REVIEW_CATEGORIES, 'not-done', 'unrequested'];
 
 export interface Finding {
   /** Stable fingerprint, used for dedupe across runs. */
   id: string;
   source: 'rule' | 'ai';
   rule?: string;
+  /** '' for a 'not-done' finding: it is about the request, not a file. */
   file: string;
+  /** 0 when there is no line: a 'not-done' finding, or a deleted file. */
   line: number;
   severity: Severity;
   category: Category;
