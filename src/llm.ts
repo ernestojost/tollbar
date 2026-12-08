@@ -61,7 +61,7 @@ function fullPrompt(req: LlmRequest): string {
 }
 
 function jsonInstruction(schema: Record<string, unknown>): string {
-  return `Respondé SOLO con un objeto JSON válido que cumpla este JSON Schema, sin texto antes ni después:\n${JSON.stringify(schema)}`;
+  return `Reply ONLY with a valid JSON object that matches this JSON Schema, with no text before or after:\n${JSON.stringify(schema)}`;
 }
 
 // ---------------------------------------------------------------------------

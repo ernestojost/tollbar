@@ -55,7 +55,7 @@ const LONG_LINE = 500;
 const EDGE = 120;
 
 function clipLine(text: string, max: number): string {
-  return text.length > max ? `${text.slice(0, max)}… [línea recortada: ${text.length} caracteres]` : text;
+  return text.length > max ? `${text.slice(0, max)}… [line clipped: ${text.length} characters]` : text;
 }
 
 /**
@@ -101,7 +101,7 @@ export function renderDiff(file: FileDiff): string {
         const pairs = added.map((a, k) => compactPair(removed[k], a));
         pairs.forEach((pr) => out.push(`-     │ ${redactSecrets(pr.before)}`));
         pairs.forEach((pr) => out.push(`+${String(n++).padStart(5)}│ ${redactSecrets(pr.after)}`));
-        if (out.length) out.push('       (⟦…⟧ marca solo la parte que cambió dentro de una línea muy larga)');
+        if (out.length) out.push('       (⟦…⟧ marks only the part that changed inside a very long line)');
       } else {
         for (const r of removed) out.push(`-     │ ${redactSecrets(clipLine(r, 400))}`);
         for (const a of added) out.push(`+${String(n++).padStart(5)}│ ${redactSecrets(clipLine(a, 3000))}`);
@@ -159,7 +159,7 @@ export function renderUsages(root: string, file: FileDiff, symbols: string[]): s
   for (const sym of symbols) {
     const hits = grepWord(root, sym, MAX_USAGES + 3).filter((h) => !(h.file === file.path)).slice(0, MAX_USAGES);
     if (!hits.length) continue;
-    out.push(`"${sym}" se usa en:`);
+    out.push(`"${sym}" is used in:`);
     for (const h of hits) out.push(`  ${h.file}:${h.line}: ${redactSecrets(h.text)}`);
   }
   return out.join('\n');

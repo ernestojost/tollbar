@@ -21,7 +21,7 @@ before(async () => {
     req.on('end', () => {
       const body = JSON.parse(raw);
       const text = body.messages.map((m: any) => (typeof m.content === 'string' ? m.content : JSON.stringify(m.content))).join('\n');
-      const files = [...text.matchAll(/<diff archivo="([^"]+)"/g)].map((m) => m[1]);
+      const files = [...text.matchAll(/<diff file="([^"]+)"/g)].map((m) => m[1]);
       sent.push(files);
       const findings = files.includes('a.js')
         ? [{ file: 'a.js', line: 2, severity: 'major', category: 'bug', title: 'Doubles instead of halving', explanation: 'e', fix: 'f', evidence: 'return x * 2;', confidence: 0.9 }]

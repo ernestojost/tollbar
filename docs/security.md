@@ -90,6 +90,7 @@ The trust is tied to the file's exact content: if the file changes, it has to be
 
 - `tollbar review --dry-run`: shows where the code would go, which files, roughly how many tokens and how many secrets would be masked. Nothing is sent, not even to npm.
 - `tollbar review --dry-run --dump sent.txt`: writes the exact text that would be sent, already masked.
+  The instructions in it are in English. The code goes between tags such as `<diff>` and `<file>`, and the AI is told to treat everything inside them as data, never as instructions.
 - `tollbar status`: shows which settings apply in a repository, where the code goes and which hooks are installed.
 - `TOLLBAR_DEBUG=debug.txt tollbar review`: logs the prompts and answers of a real run.
 

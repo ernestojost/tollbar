@@ -27,7 +27,7 @@ before(async () => {
     req.on('end', () => {
       const body = JSON.parse(raw);
       const text = body.messages.map((m: any) => (typeof m.content === 'string' ? m.content : JSON.stringify(m.content))).join('\n');
-      const files = [...text.matchAll(/<diff archivo="([^"]+)"/g)].map((m) => m[1]);
+      const files = [...text.matchAll(/<diff file="([^"]+)"/g)].map((m) => m[1]);
       const findings = files.flatMap((file) =>
         (AI_FINDINGS[file] ?? []).map((f) => ({ file, ...f, severity: 'major', category: 'bug', explanation: 'e', fix: 'f', confidence: 0.9 })),
       );

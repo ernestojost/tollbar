@@ -151,15 +151,15 @@ interface Block {
 /** What the AI gets for one file: its diff, the new version around the changes, and where the changed symbols are used. */
 function renderBlock(root: string, f: FileDiff, read: (p: string) => string | null): string {
   const content = read(f.path);
-  const block = `<diff archivo="${f.path}" estado="${f.status}">\n${renderDiff(f)}\n</diff>`;
+  const block = `<diff file="${f.path}" status="${f.status}">\n${renderDiff(f)}\n</diff>`;
   const ctxText = renderFileContext(f, content);
   const usages = renderUsages(root, f, changedSymbols(f, content));
   const withCtx =
     block +
-    (ctxText ? `\n<archivo ruta="${f.path}" version="nueva">\n${ctxText}\n</archivo>` : '') +
-    (usages ? `\n<usos>\n${usages}\n</usos>` : '');
+    (ctxText ? `\n<file path="${f.path}" version="new">\n${ctxText}\n</file>` : '') +
+    (usages ? `\n<usages>\n${usages}\n</usages>` : '');
   if (estimateTokens(withCtx) <= BATCH_TOKENS) return withCtx;
-  if (estimateTokens(block) > BATCH_TOKENS) return block.slice(0, BATCH_TOKENS * 3) + '\n[diff recortado: demasiado largo]\n</diff>';
+  if (estimateTokens(block) > BATCH_TOKENS) return block.slice(0, BATCH_TOKENS * 3) + '\n[diff clipped: too long]\n</diff>';
   return block;
 }
 
@@ -382,8 +382,8 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
     const description = commitMessages(root, range).slice(0, 3000);
     // Same for every call of this repo: sent first so providers can cache it.
     const prefix = [
-      rulesText && `<reglas_del_proyecto>\n${redactSecrets(rulesText)}\n</reglas_del_proyecto>`,
-      learnings && `<aprendizajes>\n${learnings}\n</aprendizajes>`,
+      rulesText && `<project_rules>\n${redactSecrets(rulesText)}\n</project_rules>`,
+      learnings && `<learnings>\n${learnings}\n</learnings>`,
     ]
       .filter(Boolean)
       .join('\n\n');
@@ -435,9 +435,9 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
         .map((f) => `- ${f.file}:${f.line} [${f.severity}] ${f.title}`)
         .join('\n');
       return [
-        description && `<descripcion>\n${redactSecrets(description)}\n</descripcion>`,
-        hints && `<hallazgos_de_reglas_automaticas>\n${hints}\n</hallazgos_de_reglas_automaticas>`,
-        `Revisá este cambio (${range.label}).`,
+        description && `<description>\n${redactSecrets(description)}\n</description>`,
+        hints && `<automatic_rule_findings>\n${hints}\n</automatic_rule_findings>`,
+        `Review this change (${range.label}).`,
         batch.body,
       ]
         .filter(Boolean)
@@ -531,7 +531,7 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
       const prompt = toVerify
         .map(
           (f, i) =>
-            `<hallazgo id="h${i}">\n${f.file}:${f.line} [${f.severity}/${f.category}] ${f.title}\n${f.explanation}\nCita: ${f.evidence ?? ''}\n</hallazgo>\n<codigo archivo="${f.file}">\n${codeWindow(read, f)}\n</codigo>`,
+            `<finding id="h${i}">\n${f.file}:${f.line} [${f.severity}/${f.category}] ${f.title}\n${f.explanation}\nQuote: ${f.evidence ?? ''}\n</finding>\n<code file="${f.file}">\n${codeWindow(read, f)}\n</code>`,
         )
         .join('\n\n');
       try {

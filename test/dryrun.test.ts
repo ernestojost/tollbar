@@ -46,6 +46,11 @@ test('--dry-run: says what would go where, sends nothing, the dump has no secret
     const sent = readFileSync(dump, 'utf8');
     assert.ok(sent.includes('export const a = 2;'));
     assert.ok(!sent.includes(KEY), 'the secret never reaches the dump');
+    // What goes to the AI is in English, whatever language the person reads (test/.env sets es).
+    assert.match(sent, /You are a senior code reviewer/);
+    assert.match(sent, /<diff file="a\.js" status="/);
+    assert.match(sent, /Review this change \(/);
+    assert.doesNotMatch(sent, /Revisá|Sos un|<archivo|<usos|hallazgo/);
     assert.match(dryRunLines(r).join('\n'), /SIMULACRO|DRY RUN/);
   } finally {
     globalThis.fetch = realFetch;
