@@ -64,6 +64,7 @@ tollbar mark-deploy                          # after deploying
 tollbar review --base main                   # a branch against main
 tollbar review --all                         # the whole project (inherited site, first day)
 tollbar review --no-ai                       # rules only, instant
+tollbar review --staged                      # only what's staged for the next commit
 tollbar init                                 # writes .tollbar.yml
 ```
 
@@ -137,7 +138,7 @@ tollbar review --base origin/main  # what your branch adds, like a PR review
 
 The work profile adds nothing to the repo:
 - **Settings:** in `~/.tollbar/config.yml`, outside every repo.
-- **Before every push:** a hook in `.git/hooks/pre-push`, which belongs to your clone and is never committed. If the repo sends its hooks elsewhere (`core.hooksPath`, e.g. husky), setup asks first, and it never overwrites a hook that isn't tollbar's.
+- **Before every push, and on every commit:** hooks in `.git/hooks/pre-push` and `.git/hooks/pre-commit`, which belong to your clone and are never committed. If the repo sends its hooks elsewhere (`core.hooksPath`, e.g. husky), setup asks first, and it never overwrites a hook that isn't tollbar's.
 - **When Claude Code finishes:** the hook goes in `.claude/settings.local.json`, and setup makes git ignore it (through `.git/info/exclude`, without touching `.gitignore`).
 - **Internal package names stay inside:** `check_registry: false`, so imports are never looked up on the public npm registry.
 - **False alarms** you mark with `tollbar ignore` are kept inside `.git` (`learnings: local`), not in the repo.
@@ -146,8 +147,8 @@ More:
 - **AI:** with `provider: claude-cli`, tollbar uses your Claude Code with whatever account it is logged into, including a company account.
   - If Claude Code reaches Claude through Bedrock, Vertex, an internal gateway or an API key helper set in `~/.claude/settings.json`, tollbar passes those settings along.
   - Company-wide (managed) settings always apply.
-- **Skip the check once:** `git push --no-verify`.
-- **Take it out:** `tollbar hook uninstall --git` and `tollbar hook uninstall --local` remove only tollbar's own hooks.
+- **Skip the check once:** `git push --no-verify` or `git commit --no-verify`.
+- **Take it out:** `tollbar hook uninstall --git`, `--pre-commit` and `--local` remove only tollbar's own hooks.
 
 ## On GitHub
 

@@ -138,8 +138,8 @@ test('profiles decide npm lookups, where false alarms go and where the Claude Co
       assert.match(pl.notes.join('\n'), /CLAUDE_CODE_OAUTH_TOKEN/);
     } else {
       assert.deepEqual(cfg.ai, { provider: 'claude-cli', model: 'sonnet' });
-      assert.deepEqual([a.prePush, a.claudeStop], ['ai', 'rules']);
-      assert.deepEqual(cfg.hooks, { pre_push: 'ai', claude_stop: 'rules' });
+      assert.deepEqual([a.prePush, a.preCommit, a.claudeStop], ['ai', 'rules', 'rules']);
+      assert.deepEqual(cfg.hooks, { pre_push: 'ai', pre_commit: 'rules', claude_stop: 'rules' });
     }
     assert.match(pl.notes.join('\n'), /No estás dentro de un repo git/, 'outside a repo nothing is installed');
     assert.equal(pl.actions.length, 0);
@@ -169,6 +169,10 @@ test('flags: every answer without questions, and choices that cannot work are re
   assert.equal(answersFromFlags({ hooks: 'claude:ia' }, det).claudeStop, 'ai');
   assert.equal(answersFromFlags({ hooks: 'none' }, det).prePush, 'off');
   assert.equal(answersFromFlags({ ai: 'none', hooks: 'pre-push:ai' }, det).prePush, 'rules', 'no AI: hooks run with rules');
+  assert.deepEqual(
+    (({ prePush, preCommit, claudeStop }) => ({ prePush, preCommit, claudeStop }))(answersFromFlags({ hooks: 'pre-commit' }, det)),
+    { prePush: 'off', preCommit: 'rules', claudeStop: 'off' },
+  );
 
   assert.throws(() => answersFromFlags({ ai: 'cli' }, det), /--command/);
   assert.throws(() => answersFromFlags({ ai: 'openai' }, det), /--model/);
@@ -259,6 +263,8 @@ test('re-run: the questions start from the current setup, an unticked hook is re
       assert.equal(await first.done, 0);
       assert.ok(first.s.said.some((l) => /Probando la IA\.\.\. ok \(1,2 s\)/.test(l)));
       assert.match(readFileSync(join(r.dir, '.git', 'hooks', 'pre-push'), 'utf8'), /--ai/);
+      assert.ok(first.s.asked.some((q) => q.includes('[1,2,3]')), 'a new setup suggests the commit hook too');
+      assert.equal(hookState(r.dir).preCommit.state, 'none', 'unticked: not installed');
       assert.deepEqual(claudeHookIn(join(r.dir, '.claude', 'settings.local.json')), { ai: false, session: true });
       assert.equal(existsSync(join(r.dir, '.claude', 'settings.json')), false);
 
@@ -279,7 +285,7 @@ test('re-run: the questions start from the current setup, an unticked hook is re
       const text = readFileSync(cfg, 'utf8');
       assert.match(text, /^# mi config\n/);
       assert.match(text, /budget_usd_month: 4 # mi tope/);
-      assert.deepEqual(parse(text).hooks, { pre_push: 'ai', claude_stop: 'off' });
+      assert.deepEqual(parse(text).hooks, { pre_push: 'ai', pre_commit: 'off', claude_stop: 'off' });
 
       // Closing the terminal halfway: nothing is written.
       const before = readFileSync(cfg, 'utf8');

@@ -350,21 +350,24 @@ Run this again any time to change something.
 3) When should it review? (several, separated by commas)
    1. Before every git push from this repo         [with AI]
    2. When Claude Code finishes a task             [rules only]
-   3. Before deploying (I give you the line for your script)
-   4. Only when I ask
+   3. On every git commit (keys, .env...)          [rules only]
+   4. Before deploying (I give you the line for your script)
+   5. Only when I ask
    To change how one reviews: 1:rules or 2:ai
-   [1,2] &gt;
+   [1,2,3] &gt;
 
 Here's what I'll do:
   write    ~/.tollbar/config.yml  (profile: personal)
            AI: claude-cli (sonnet) · checks npm for invented packages · false alarms in .tollbar/learnings.md
   install  .git\hooks\pre-push    (this clone, never committed) · with AI
+  install  .git\hooks\pre-commit  (this clone, never committed) · rules only
   install  .claude\settings.json  (goes with the repo if you commit it; --local keeps it out of git) · Claude Code, rules only
 
 Go ahead? [Y/n] &gt; y
 
 Wrote ~/.tollbar/config.yml
 Installed .git\hooks\pre-push
+Installed .git\hooks\pre-commit
 Installed .claude\settings.json
 
 Done. Try it: tollbar review   ·   See the setup: tollbar status   ·   Change it: tollbar setup</code></pre></div>
@@ -377,8 +380,9 @@ Done. Try it: tollbar review   ·   See the setup: tollbar status   ·   Change 
 <ul>
 <li>⟦<code>1</code> before every <code>git push</code> from this repo (<a href="#git-pre-push-hook">pre-push hook</a>);¦<code>1</code> antes de cada <code>git push</code> de este repo (<a href="#git-pre-push-hook">hook pre-push</a>);⟧</li>
 <li>⟦<code>2</code> when Claude Code finishes a task (<a href="#claude-code-stop-hook">Stop hook</a>);¦<code>2</code> cuando Claude Code termina una tarea (<a href="#claude-code-stop-hook">hook Stop</a>);⟧</li>
-<li>⟦<code>3</code> prints the lines for your deploy script (installs nothing);¦<code>3</code> te imprime las líneas para tu script de deploy (no instala nada);⟧</li>
-<li>⟦<code>4</code> only when you run <code>tollbar review</code>.¦<code>4</code> solo cuando corrés <code>tollbar review</code>.⟧</li>
+<li>⟦<code>3</code> on every <code>git commit</code>, rules only and under a second: it stops only what must never reach the history, like a key or a <code>.env</code> file (<a href="#git-pre-commit-hook">pre-commit hook</a>);¦<code>3</code> en cada <code>git commit</code>, solo reglas y en menos de un segundo: frena solo lo que nunca tiene que quedar en el historial, como una clave o un <code>.env</code> (<a href="#git-pre-commit-hook">hook pre-commit</a>);⟧</li>
+<li>⟦<code>4</code> prints the lines for your deploy script (installs nothing);¦<code>4</code> te imprime las líneas para tu script de deploy (no instala nada);⟧</li>
+<li>⟦<code>5</code> only when you run <code>tollbar review</code>.¦<code>5</code> solo cuando corrés <code>tollbar review</code>.⟧</li>
 </ul>
 <p>⟦Add <code>:rules</code> or <code>:ai</code> to change how one of them reviews, e.g. <code>1:rules,2</code>. With AI, a push takes 15 to 40 seconds longer; rules only takes about a second.¦Agregale <code>:rules</code> o <code>:ai</code> para cambiar cómo revisa uno, por ejemplo <code>1:rules,2</code>. Con IA, cada push tarda entre 15 y 40 segundos más; solo con reglas, alrededor de un segundo.⟧</p>
 </li>
@@ -397,6 +401,7 @@ learnings: repo # false alarms are recorded in the repo's .tollbar/learnings.md
 # What tollbar setup suggests in each repo: ai | rules | off (hooks are installed repo by repo)
 hooks:
   pre_push: ai
+  pre_commit: rules
   claude_stop: rules
 
 # More options:
@@ -404,8 +409,8 @@ hooks:
 # budget_usd_month: 5    # monthly cap in US$; once reached, reviews run with rules only</code></pre><button class="copy" type="button" data-copy-pre="c4" aria-label="Copy" data-es-aria-label="Copiar"><span class="lbl">⟦Copy¦Copiar⟧</span><span class="ok">⟦Copied¦Copiado⟧</span></button></div>
 <h4 id="without-questions-scripts-and-coding-agents">⟦Without questions (scripts and coding agents)¦Sin preguntas (scripts y agentes)⟧<a class="hl" href="#without-questions-scripts-and-coding-agents" aria-label="Link to this section" data-es-aria-label="Enlace a esta sección">#</a></h4>
 <p>⟦Pass the answers as options and add <code>--yes</code>. Use <code>--print</code> first to see the plan without writing anything.¦Pasale las respuestas como opciones y agregá <code>--yes</code>. Antes, usá <code>--print</code> para ver el plan sin escribir nada.⟧</p>
-<div class="code"><pre id="c5"><code>tollbar setup --print --profile work --hooks pre-push:ai,claude-stop:rules
-tollbar setup --yes   --profile work --hooks pre-push:ai,claude-stop:rules</code></pre><button class="copy" type="button" data-copy-pre="c5" aria-label="Copy" data-es-aria-label="Copiar"><span class="lbl">⟦Copy¦Copiar⟧</span><span class="ok">⟦Copied¦Copiado⟧</span></button></div>
+<div class="code"><pre id="c5"><code>tollbar setup --print --profile work --hooks pre-push:ai,pre-commit,claude-stop:rules
+tollbar setup --yes   --profile work --hooks pre-push:ai,pre-commit,claude-stop:rules</code></pre><button class="copy" type="button" data-copy-pre="c5" aria-label="Copy" data-es-aria-label="Copiar"><span class="lbl">⟦Copy¦Copiar⟧</span><span class="ok">⟦Copied¦Copiado⟧</span></button></div>
 <p>⟦Every option, from <code>tollbar setup --help</code>:¦Todas las opciones, según <code>tollbar setup --help</code>:⟧</p>
 <div class="code"><pre><code>tollbar setup: gets tollbar working on this machine and in this repo. With no options it asks; with --yes it asks nothing.
 
@@ -413,13 +418,13 @@ tollbar setup --yes   --profile work --hooks pre-push:ai,claude-stop:rules</code
                        work: nothing is added to the repo and npm is not queried
   2) Which AI         --ai claude-cli | anthropic | openai | openrouter | gemini | ollama | openai-compatible | cli | none
                        [--model &lt;model&gt;] [--api-key-env &lt;VARIABLE_NAME&gt;] [--base-url &lt;url&gt;] [--command "&lt;command&gt;"]
-  3) When             --hooks pre-push:ai,claude-stop:rules   (also: deploy, workflow, none)
+  3) When             --hooks pre-push:ai,claude-stop:rules,pre-commit   (also: deploy, workflow, none)
                        --local: the Claude Code hook in .claude/settings.local.json (always with work)
 
   --yes, -y            asks nothing: what you don't pass stays as it is now, or as the profile suggests
   --print              shows what it would do, without writing anything
   --check              tests the AI with one short call (spends a few tokens)
-  --allow-hooks-path   installs the pre-push hook even if the repo uses core.hooksPath
+  --allow-hooks-path   installs the git hooks even if the repo uses core.hooksPath
   --ask                asks even if the input doesn't look like a terminal (Git Bash with mintty)
 
 Example:
@@ -436,9 +441,10 @@ Config      ~/.tollbar/config.yml
 AI          claude-cli (sonnet) · Claude Code 2.1.292 found   [--check to test it]
 Privacy     code only goes to: Claude Code, with whatever account it's logged into (or your company's gateway)
             public npm: imported package names are looked up · false alarms: .tollbar/learnings.md (in the repo)
-Gate        none: tollbar review never fails by itself (use --gate) · hooks stop major or worse
+Gate        none: tollbar review never fails by itself (use --gate) · hooks stop major or worse (the commit one, critical only)
 This repo   ~\projects\shop
             pre-push          on, with AI      (.git\hooks\pre-push, never committed)
+            pre-commit        on, rules only   (.git\hooks\pre-commit, never committed)
             Claude Code Stop  on, rules only   (.claude\settings.json, goes with the repo if you commit it)
             deploy marked     d11a7c9 (1 commits since)
 Spend       US$0.00 this month on this machine · no cap
@@ -999,10 +1005,47 @@ tollbar: There is already a pre-push hook in ~\projects\shop\.git\hooks\pre-push
 Removed tollbar's pre-push hook (~\projects\shop\.git\hooks\pre-push). Pushes no longer go through tollbar.
 $ tollbar hook uninstall --git
 There is no tollbar pre-push hook in this repo.</code></pre></div>
+<h3 id="git-pre-commit-hook">⟦git pre-commit hook¦Hook pre-commit de git⟧<a class="hl" href="#git-pre-commit-hook" aria-label="Link to this section" data-es-aria-label="Enlace a esta sección">#</a></h3>
+<p>⟦<strong>What it's for:</strong> some things must never reach the history, because once they're in a commit, deleting them later doesn't remove them: a key, a <code>.env</code> file, SQL injection, a package that doesn't exist. This hook checks every <code>git commit</code> with the rules (no AI, under a second) and stops the commit only for those critical problems. Anything else is listed in three lines and the commit goes ahead; the pre-push hook and the Claude Code hook are there for the rest.¦<strong>Para qué sirve:</strong> hay cosas que nunca tienen que llegar al historial, porque una vez que están en un commit, borrarlas después no las saca: una clave, un <code>.env</code>, inyección SQL, un paquete que no existe. Este hook revisa cada <code>git commit</code> con las reglas (sin IA, en menos de un segundo) y frena el commit solo por esos problemas críticos. Lo demás lo lista en tres líneas y el commit sigue; para el resto están el hook pre-push y el de Claude Code.⟧</p>
+<div class="code"><pre><code>$ tollbar hook install --pre-commit
+Added the pre-commit hook in ~\projects\shop\.git\hooks\pre-commit.
+
+From now on, every git commit in this repo goes through tollbar (rules only, under a second): if what you are committing has something critical, like a key or a .env file, the commit stops before it reaches the history. Anything else is shown without stopping it. To skip it once: git commit --no-verify.</code></pre></div>
+<p>⟦A commit with a key in it:¦Un commit con una clave adentro:⟧</p>
+<div class="code"><pre><code>$ git commit -m "checkout"
+tollbar · staged changes · 2 files, +2 −0
+
+[BLOCKED] 2 serious problems: don't ship this.
+
+1. [CRITICAL] Secret in the code (Stripe secret key)
+   Security · pay.js:1 · rule secret
+   &gt; export const stripe = "[REDACTED]";
+   Anyone who sees the repository (or a copy, or the git history) can use it. Even if you delete it later, it stays in the history.
+...
+no AI (rules only) · 0.2 s
+
+Commit stopped by tollbar: this should never reach the history. Fix it and commit again; if it is a false alarm: tollbar ignore &lt;n&gt;. To commit anyway this once: git commit --no-verify</code></pre></div>
+<p>⟦Something that isn't critical doesn't stop the commit:¦Algo que no es crítico no frena el commit:⟧</p>
+<div class="code"><pre><code>$ git commit -m "greeting"
+tollbar: 1 thing to look at in this commit (it goes ahead):
+  1. [MAJOR] HTML is built with variables (possible XSS) · hello.js:1
+  Details: tollbar review --commit HEAD · false alarm: tollbar ignore &lt;n&gt;
+$ git commit -m "x"
+tollbar: nothing serious in this commit (0.2 s)</code></pre></div>
+<p>⟦Details:¦Detalles:⟧</p>
+<ul>
+<li>⟦<strong>It reviews what the commit records:</strong> the staged version of each file (<code>git add</code>), not what's in your editor. Files you didn't stage are left out. <code>tollbar review --staged</code> does the same by hand.¦<strong>Revisa lo que el commit guarda:</strong> la versión de cada archivo que está en el stage (<code>git add</code>), no lo que tenés en el editor. Los archivos que no agregaste quedan afuera. <code>tollbar review --staged</code> hace lo mismo a mano.⟧</li>
+<li>⟦<strong>Merge commits</strong> aren't reviewed: each side was reviewed on its own branch.¦<strong>Los commits de merge</strong> no se revisan: cada lado se revisó en su rama.⟧</li>
+<li>⟦<strong>How strict:</strong> it stops on <code>critical</code> only. <code>--gate major</code> in the hook file makes it stricter; <code>--ai</code> adds the AI (15-40 seconds per commit, not recommended).¦<strong>Qué tan estricto:</strong> frena solo con <code>critical</code>. <code>--gate major</code> en el archivo del hook lo hace más estricto; <code>--ai</code> le suma la IA (15-40 segundos por commit, no lo recomiendo).⟧</li>
+<li>⟦<strong>The hook file is tollbar's own</strong>, in <code>.git/hooks/pre-commit</code>, next to the pre-push one and with the same rules: never committed, never written over someone else's hook (it tells you the line to add instead), and if <code>tollbar</code> isn't on the PATH it lets the commit through.¦<strong>El archivo del hook es de tollbar</strong>, en <code>.git/hooks/pre-commit</code>, al lado del pre-push y con las mismas reglas: nunca se commitea, nunca pisa el hook de otro (te dice la línea a agregar) y si <code>tollbar</code> no está en el PATH deja pasar el commit.⟧</li>
+</ul>
+<div class="code"><pre><code>$ tollbar hook uninstall --pre-commit
+Removed tollbar's pre-commit hook (~\projects\shop\.git\hooks\pre-commit). Commits no longer go through tollbar.</code></pre></div>
 <h3 id="hooks-through-tollbar-setup">⟦Hooks through <code>tollbar setup</code>¦Hooks con <code>tollbar setup</code>⟧<a class="hl" href="#hooks-through-tollbar-setup" aria-label="Link to this section" data-es-aria-label="Enlace a esta sección">#</a></h3>
-<p>⟦<code>tollbar setup</code> installs, changes and removes both hooks for you, from question 3 or <code>--hooks</code>:¦<code>tollbar setup</code> instala, cambia y saca los dos hooks por vos, desde la pregunta 3 o con <code>--hooks</code>:⟧</p>
+<p>⟦<code>tollbar setup</code> installs, changes and removes the hooks for you, from question 3 or <code>--hooks</code>:¦<code>tollbar setup</code> instala, cambia y saca los hooks por vos, desde la pregunta 3 o con <code>--hooks</code>:⟧</p>
 <ul>
 <li><code>pre-push:ai</code>, <code>pre-push:rules</code>;</li>
+<li>⟦<code>pre-commit</code> (rules only; <code>pre-commit:ai</code> also exists);¦<code>pre-commit</code> (solo reglas; también existe <code>pre-commit:ai</code>);⟧</li>
 <li><code>claude-stop:rules</code>, <code>claude-stop:ai</code>;</li>
 <li>⟦<code>deploy</code> (prints the lines for your deploy script);¦<code>deploy</code> (te imprime las líneas para tu script de deploy);⟧</li>
 <li><code>workflow</code> (GitHub Actions);</li>
@@ -1419,6 +1462,7 @@ check_registry: true     # look up imported packages on npm to catch invented na
 <tr><td><code>learnings</code></td><td><span class="tl" aria-hidden="true"><code>personal</code></span>⟦<code>repo</code>, unless you set it to <code>local</code> yourself¦<code>repo</code>, salvo que vos lo hayas puesto en <code>local</code>⟧</td><td><span class="tl" aria-hidden="true">⟦<code>work</code>¦<code>work</code> (trabajo)⟧</span>⟦<code>local</code>: inside <code>.git</code>¦<code>local</code>: adentro de <code>.git</code>⟧</td><td><span class="tl" aria-hidden="true">⟦<code>ci</code> (GitHub only)¦<code>ci</code> (solo GitHub)⟧</span>⟦same as <code>personal</code>¦igual que <code>personal</code>⟧</td></tr>
 <tr><td>⟦Claude Code hook goes to¦El hook de Claude Code va en⟧</td><td><span class="tl" aria-hidden="true"><code>personal</code></span>⟦<code>.claude/settings.json</code> (or <code>--local</code>)¦<code>.claude/settings.json</code> (o <code>--local</code>)⟧</td><td><span class="tl" aria-hidden="true">⟦<code>work</code>¦<code>work</code> (trabajo)⟧</span>⟦always <code>.claude/settings.local.json</code>, plus an entry in <code>.git/info/exclude</code> so git ignores it¦siempre <code>.claude/settings.local.json</code>, más una línea en <code>.git/info/exclude</code> para que git lo ignore⟧</td><td><span class="tl" aria-hidden="true">⟦<code>ci</code> (GitHub only)¦<code>ci</code> (solo GitHub)⟧</span>⟦not installed¦no se instala⟧</td></tr>
 <tr><td>⟦pre-push hook¦Hook pre-push⟧</td><td><span class="tl" aria-hidden="true"><code>personal</code></span><code>.git/hooks/pre-push</code></td><td><span class="tl" aria-hidden="true">⟦<code>work</code>¦<code>work</code> (trabajo)⟧</span><code>.git/hooks/pre-push</code></td><td><span class="tl" aria-hidden="true">⟦<code>ci</code> (GitHub only)¦<code>ci</code> (solo GitHub)⟧</span>⟦not installed¦no se instala⟧</td></tr>
+<tr><td>⟦pre-commit hook¦Hook pre-commit⟧</td><td><span class="tl" aria-hidden="true"><code>personal</code></span><code>.git/hooks/pre-commit</code></td><td><span class="tl" aria-hidden="true">⟦<code>work</code>¦<code>work</code> (trabajo)⟧</span><code>.git/hooks/pre-commit</code></td><td><span class="tl" aria-hidden="true">⟦<code>ci</code> (GitHub only)¦<code>ci</code> (solo GitHub)⟧</span>⟦not installed¦no se instala⟧</td></tr>
 <tr><td>⟦Adds a file to the repo¦Agrega un archivo al repo⟧</td><td><span class="tl" aria-hidden="true"><code>personal</code></span>⟦no (unless you commit <code>.claude/settings.json</code>)¦no (salvo que commitees <code>.claude/settings.json</code>)⟧</td><td><span class="tl" aria-hidden="true">⟦<code>work</code>¦<code>work</code> (trabajo)⟧</span>no</td><td><span class="tl" aria-hidden="true">⟦<code>ci</code> (GitHub only)¦<code>ci</code> (solo GitHub)⟧</span>⟦<code>.github/workflows/tollbar.yml</code>, which you commit¦<code>.github/workflows/tollbar.yml</code>, que commiteás vos⟧</td></tr>
 <tr><td>⟦<code>ai</code> section¦Sección <code>ai</code>⟧</td><td><span class="tl" aria-hidden="true"><code>personal</code></span>⟦your choice¦la que elijas⟧</td><td><span class="tl" aria-hidden="true">⟦<code>work</code>¦<code>work</code> (trabajo)⟧</span>⟦your choice¦la que elijas⟧</td><td><span class="tl" aria-hidden="true">⟦<code>ci</code> (GitHub only)¦<code>ci</code> (solo GitHub)⟧</span>⟦left as it is (on GitHub the AI comes from the secret)¦queda como está (en GitHub la IA sale del secreto)⟧</td></tr>
 </tbody>
@@ -1497,6 +1541,7 @@ Done: this repo is no longer trusted.</code></pre></div>
 <tr><td><span class="tl" aria-hidden="true">⟦File¦Archivo⟧</span><code>refs/tollbar/last-deploy</code></td><td><span class="tl" aria-hidden="true">⟦What¦Qué⟧</span>⟦The deploy mark (a git ref)¦La marca de deploy (una referencia de git)⟧</td><td><span class="tl" aria-hidden="true">⟦Committed?¦¿Se commitea?⟧</span>⟦Not pushed¦No se pushea⟧</td></tr>
 <tr><td><span class="tl" aria-hidden="true">⟦File¦Archivo⟧</span><code>.tollbar/learnings.md</code></td><td><span class="tl" aria-hidden="true">⟦What¦Qué⟧</span>⟦Learnings¦Aprendizajes⟧</td><td><span class="tl" aria-hidden="true">⟦Committed?¦¿Se commitea?⟧</span>⟦Yes, if you commit it¦Sí, si lo commiteás⟧</td></tr>
 <tr><td><span class="tl" aria-hidden="true">⟦File¦Archivo⟧</span><code>.git/hooks/pre-push</code></td><td><span class="tl" aria-hidden="true">⟦What¦Qué⟧</span>⟦The pre-push hook¦El hook pre-push⟧</td><td><span class="tl" aria-hidden="true">⟦Committed?¦¿Se commitea?⟧</span>No</td></tr>
+<tr><td><span class="tl" aria-hidden="true">⟦File¦Archivo⟧</span><code>.git/hooks/pre-commit</code></td><td><span class="tl" aria-hidden="true">⟦What¦Qué⟧</span>⟦The pre-commit hook¦El hook pre-commit⟧</td><td><span class="tl" aria-hidden="true">⟦Committed?¦¿Se commitea?⟧</span>No</td></tr>
 <tr><td><span class="tl" aria-hidden="true">⟦File¦Archivo⟧</span><code>.claude/settings.json</code> / <code>.claude/settings.local.json</code></td><td><span class="tl" aria-hidden="true">⟦What¦Qué⟧</span>⟦The Claude Code hook¦El hook de Claude Code⟧</td><td><span class="tl" aria-hidden="true">⟦Committed?¦¿Se commitea?⟧</span>⟦<code>settings.json</code> only if you commit it¦<code>settings.json</code> solo si lo commiteás⟧</td></tr>
 </tbody>
 </table></div>
@@ -1690,7 +1735,7 @@ To change something: tollbar setup</code></pre></div>
 <p>⟦What the work profile does:¦Qué hace el perfil de trabajo:⟧</p>
 <ul>
 <li>⟦<strong>Settings:</strong> in <code>~/.tollbar/config.yml</code>, outside every repo.¦<strong>Configuración:</strong> en <code>~/.tollbar/config.yml</code>, fuera de todos los repos.⟧</li>
-<li>⟦<strong>Before every push:</strong> a hook in <code>.git/hooks/pre-push</code>, which belongs to your clone and is never committed. If the repo uses <code>core.hooksPath</code> (husky), setup asks first. It never overwrites a hook that isn't tollbar's.¦<strong>Antes de cada push:</strong> un hook en <code>.git/hooks/pre-push</code>, que es de tu clon y nunca se commitea. Si el repo usa <code>core.hooksPath</code> (husky), setup te pregunta antes. Nunca pisa un hook que no sea de tollbar.⟧</li>
+<li>⟦<strong>Before every push, and on every commit:</strong> hooks in <code>.git/hooks/pre-push</code> and <code>.git/hooks/pre-commit</code>, which belong to your clone and are never committed. If the repo uses <code>core.hooksPath</code> (husky), setup asks first. It never overwrites a hook that isn't tollbar's.¦<strong>Antes de cada push, y en cada commit:</strong> hooks en <code>.git/hooks/pre-push</code> y <code>.git/hooks/pre-commit</code>, que son de tu clon y nunca se commitean. Si el repo usa <code>core.hooksPath</code> (husky), setup te pregunta antes. Nunca pisa un hook que no sea de tollbar.⟧</li>
 <li>⟦<strong>When Claude Code finishes:</strong> the hook goes in <code>.claude/settings.local.json</code>, and setup makes git ignore it through <code>.git/info/exclude</code>, without touching <code>.gitignore</code>. Check it with <code>git check-ignore -q .claude/settings.local.json &amp;&amp; echo ignored</code>.¦<strong>Cuando Claude Code termina:</strong> el hook va en <code>.claude/settings.local.json</code>, y setup hace que git lo ignore a través de <code>.git/info/exclude</code>, sin tocar el <code>.gitignore</code>. Comprobalo con <code>git check-ignore -q .claude/settings.local.json &amp;&amp; echo ignored</code>.⟧</li>
 <li>⟦<strong>Internal package names stay inside:</strong> <code>check_registry: false</code>, so imports are never looked up on the public npm registry.¦<strong>Los nombres de paquetes internos no salen:</strong> <code>check_registry: false</code>, así que los imports nunca se consultan en el registro público de npm.⟧</li>
 <li>⟦<strong>False alarms</strong> you mark with <code>tollbar ignore</code> stay inside <code>.git</code> (<code>learnings: local</code>).¦<strong>Las falsas alarmas</strong> que marcás con <code>tollbar ignore</code> quedan adentro de <code>.git</code> (<code>learnings: local</code>).⟧</li>
@@ -1807,8 +1852,11 @@ Usage:
   tollbar hook install --git [--ai]
                               Review before every git push and stop it if something is serious
                               (works with any remote, nothing to connect)
-  tollbar hook uninstall [--git] [--local]
-                              Remove tollbar's hook (Claude Code's, or the pre-push one with --git);
+  tollbar hook install --pre-commit
+                              Check every git commit with the rules (under 1 s) and stop it if something is
+                              critical, like a key or a .env file, before it reaches the history
+  tollbar hook uninstall [--git | --pre-commit] [--local]
+                              Remove tollbar's hook (Claude Code's, the pre-push one with --git, or the pre-commit one);
                               hooks that aren't tollbar's stay as they were
   tollbar stats              How many findings got fixed, how many were false alarms
   tollbar eval [--limit 10] [--no-ai]
@@ -1822,6 +1870,7 @@ What to review:
   --base &lt;branch&gt;             This branch's changes against &lt;branch&gt; (e.g. main)
   --commit &lt;sha&gt;              One commit
   --uncommitted               Only what you haven't committed yet
+  --staged                    Only what's staged for the next commit (git add)
   --all                       The whole project, as if it were new (audit of an inherited project)
 
 Options:

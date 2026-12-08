@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, wri
 import { dirname, join, resolve } from 'node:path';
 import { git, hasLocalChanges, repoRoot, verify } from './git.ts';
 import { appendHistory } from './history.ts';
-import { agentPrompt, renderText } from './report.ts';
+import { agentPrompt, renderText, sevLabel } from './report.ts';
 import { review, type ReviewResult } from './review.ts';
 import { loadSession, saveSession, sessionBase } from './session.ts';
 import { SEVERITY_RANK, type Severity } from './types.ts';
@@ -338,33 +338,48 @@ export async function prePush(
   return { blocked, results };
 }
 
-/** The pre-push hook file git runs for this repo (honours core.hooksPath). */
-export function gitHookPath(root: string): string {
-  return join(resolve(root, git(root, ['rev-parse', '--git-path', 'hooks']).trim()), 'pre-push');
+/** The two git hooks tollbar can install. */
+export type GitHookName = 'pre-push' | 'pre-commit';
+
+const GIT_HOOK_MARKS: Record<GitHookName, string> = {
+  'pre-push': GIT_HOOK_MARK,
+  'pre-commit': '# tollbar pre-commit hook',
+};
+
+/** The hook file git runs for this repo (honours core.hooksPath). */
+export function gitHookPath(root: string, name: GitHookName = 'pre-push'): string {
+  return join(resolve(root, git(root, ['rev-parse', '--git-path', 'hooks']).trim()), name);
 }
 
-export interface PrePushState {
+export interface GitHookState {
   path: string;
   /** none: no hook · tollbar: ours · foreign: someone else's (maybe calling tollbar from a line they added). */
   state: 'none' | 'tollbar' | 'foreign';
   ai: boolean;
-  /** A foreign hook that runs `tollbar hook pre-push` from a line someone added by hand. */
+  /** A foreign hook that runs `tollbar hook <name>` from a line someone added by hand. */
   manual: boolean;
 }
 
-export function prePushState(root: string): PrePushState {
-  const path = gitHookPath(root);
+export type PrePushState = GitHookState;
+
+export function gitHookState(root: string, name: GitHookName): GitHookState {
+  const path = gitHookPath(root, name);
   if (!existsSync(path)) return { path, state: 'none', ai: false, manual: false };
   const text = readFileSync(path, 'utf8');
-  const call = /tollbar hook pre-push([^\n]*)/.exec(text);
+  const call = new RegExp(`tollbar hook ${name}([^\\n]*)`).exec(text);
   const ai = Boolean(call && /\s--ai\b/.test(call[1]));
-  if (text.includes(GIT_HOOK_MARK)) return { path, state: 'tollbar', ai, manual: false };
+  if (text.includes(GIT_HOOK_MARKS[name])) return { path, state: 'tollbar', ai, manual: false };
   return { path, state: 'foreign', ai, manual: Boolean(call) };
 }
 
-/** What tollbar has installed in this repo: the pre-push hook and the Claude Code Stop hook (and where). */
+export function prePushState(root: string): GitHookState {
+  return gitHookState(root, 'pre-push');
+}
+
+/** What tollbar has installed in this repo: the git hooks and the Claude Code Stop hook (and where). */
 export interface HookState {
-  prePush: PrePushState;
+  prePush: GitHookState;
+  preCommit: GitHookState;
   claude: Array<{ path: string; local: boolean; ai: boolean; session: boolean }>;
   /** core.hooksPath, when the repo sends its hooks somewhere other than .git/hooks. */
   hooksPath?: string;
@@ -378,44 +393,83 @@ export function hookState(root: string): HookState {
     if (h) claude.push({ path, local, ai: h.ai, session: h.session });
   }
   const hooksPath = git(root, ['config', '--get', 'core.hooksPath'], true).trim() || undefined;
-  return { prePush: prePushState(root), claude, hooksPath };
+  return { prePush: gitHookState(root, 'pre-push'), preCommit: gitHookState(root, 'pre-commit'), claude, hooksPath };
 }
 
-/** Removes the pre-push hook, only if it is tollbar's own file. */
-export function uninstallGitHook(cwd: string): { path: string; removed: boolean; foreign: boolean; manual: boolean } {
+/** Removes a git hook, only if it is tollbar's own file. */
+export function uninstallGitHook(cwd: string, name: GitHookName = 'pre-push'): { path: string; removed: boolean; foreign: boolean; manual: boolean } {
   const root = repoRoot(cwd);
-  const s = prePushState(root);
+  const s = gitHookState(root, name);
   if (s.state !== 'tollbar') return { path: s.path, removed: false, foreign: s.state === 'foreign', manual: s.manual };
   rmSync(s.path);
   return { path: s.path, removed: true, foreign: false, manual: false };
 }
 
-/** Writes .git/hooks/pre-push (honours core.hooksPath). Never overwrites a hook that isn't tollbar's. */
-export function installGitHook(cwd: string, opts: { ai: boolean }): { path: string; replaced: boolean } {
+/** Writes .git/hooks/pre-push or pre-commit (honours core.hooksPath). Never overwrites a hook that isn't tollbar's. */
+export function installGitHook(cwd: string, opts: { ai: boolean; hook?: GitHookName }): { path: string; replaced: boolean } {
+  const name = opts.hook ?? 'pre-push';
   const root = repoRoot(cwd);
-  const path = gitHookPath(root);
+  const path = gitHookPath(root, name);
   const hooksDir = dirname(path);
-  const command = `tollbar hook pre-push${opts.ai ? ' --ai' : ''}`;
+  const command = `tollbar hook ${name}${opts.ai ? ' --ai' : ''}`;
   let replaced = false;
   if (existsSync(path)) {
-    if (!readFileSync(path, 'utf8').includes(GIT_HOOK_MARK)) {
+    if (!readFileSync(path, 'utf8').includes(GIT_HOOK_MARKS[name])) {
       throw new Error(
         t(
-          `Ya hay un hook pre-push en ${path} que no es de tollbar; no lo piso. Para sumar tollbar, agregale esta línea:\n  ${command} || exit 1`,
-          `There is already a pre-push hook in ${path} that isn't tollbar's; leaving it alone. To add tollbar, append this line:\n  ${command} || exit 1`,
+          `Ya hay un hook ${name} en ${path} que no es de tollbar; no lo piso. Para sumar tollbar, agregale esta línea:\n  ${command} || exit 1`,
+          `There is already a ${name} hook in ${path} that isn't tollbar's; leaving it alone. To add tollbar, append this line:\n  ${command} || exit 1`,
         ),
       );
     }
     replaced = true;
   }
+  const push = name === 'pre-push';
   const script = [
     '#!/bin/sh',
-    `${GIT_HOOK_MARK} (tollbar hook install --git). To skip it once: git push --no-verify`,
-    'command -v tollbar >/dev/null 2>&1 || { echo "tollbar not found: pushing without review" >&2; exit 0; }',
+    `${GIT_HOOK_MARKS[name]} (tollbar hook install ${push ? '--git' : '--pre-commit'}). To skip it once: git ${push ? 'push' : 'commit'} --no-verify`,
+    `command -v tollbar >/dev/null 2>&1 || { echo "tollbar not found: ${push ? 'pushing' : 'committing'} without review" >&2; exit 0; }`,
     `exec ${command} "$@"`,
     '',
   ].join('\n');
   mkdirSync(hooksDir, { recursive: true });
   writeFileSync(path, script, { encoding: 'utf8', mode: 0o755 });
   return { path, replaced };
+}
+
+// ---------------------------------------------------------------------------
+// git pre-commit hook: rules only by default, under a second. It stops what must never reach the
+// history (a key, a .env file, SQL injection...) before it is in a commit, where removing it means
+// rewriting history. Everything else is left to the pre-push hook and the reviews after it.
+
+export async function preCommit(opts: { cwd: string; ai: boolean; gate: Severity }): Promise<{ blocked: boolean; result?: ReviewResult; skipped?: string }> {
+  const root = repoRoot(opts.cwd);
+  // A merge commit brings in work that was reviewed on its own branch: reviewing it again here would
+  // block on other people's code.
+  if (verify(root, 'MERGE_HEAD')) return { blocked: false, skipped: 'merge' };
+  const result = await review({ cwd: root, staged: true, ai: opts.ai, gate: opts.gate });
+  appendHistory(result, 'pre-commit');
+  const color = Boolean(process.stderr.isTTY) && !process.env.NO_COLOR;
+  const dim = (s: string) => (color ? `\x1b[2m${s}\x1b[0m` : s);
+  if (result.blocked) process.stderr.write(renderText(result, color) + '\n');
+  else if (result.findings.length) {
+    // The commit goes ahead: a short list, not the full report on every commit.
+    const n = result.findings.length;
+    const lines = [t(`tollbar: ${n} ${n === 1 ? 'cosa para mirar' : 'cosas para mirar'} en este commit (no lo frena):`, `tollbar: ${n} ${n === 1 ? 'thing' : 'things'} to look at in this commit (it goes ahead):`)];
+    result.findings.forEach((f, i) => lines.push(`  ${i + 1}. [${sevLabel(f.severity)}] ${f.title} · ${f.file}:${f.line}`));
+    if (result.hiddenCount) lines.push(t(`  (+${result.hiddenCount} detalles menores)`, `  (+${result.hiddenCount} minor issues)`));
+    lines.push(dim(t('  Detalle: tollbar review --commit HEAD · falsa alarma: tollbar ignore <n>', '  Details: tollbar review --commit HEAD · false alarm: tollbar ignore <n>')));
+    process.stderr.write(lines.join('\n') + '\n');
+  } else {
+    process.stderr.write(dim(t(`tollbar: nada grave en lo que vas a commitear (${(result.durationMs / 1000).toFixed(1)} s)`, `tollbar: nothing serious in this commit (${(result.durationMs / 1000).toFixed(1)} s)`)) + '\n');
+  }
+  if (result.blocked) {
+    process.stderr.write(
+      t(
+        '\nCommit frenado por tollbar: esto no tiene que quedar en el historial. Arreglalo y volvé a commitear; si es una falsa alarma: tollbar ignore <n>. Para commitear igual esta vez: git commit --no-verify\n',
+        '\nCommit stopped by tollbar: this should never reach the history. Fix it and commit again; if it is a false alarm: tollbar ignore <n>. To commit anyway this once: git commit --no-verify\n',
+      ),
+    );
+  }
+  return { blocked: result.blocked, result };
 }

@@ -62,7 +62,8 @@ export interface FileDiff {
 /** What to review: a base commit and either a commit or the working tree. */
 export interface Range {
   base: string;
-  head: string | 'WORKTREE';
+  /** A commit, the working tree, or the index (what `git commit` would record now). */
+  head: string | 'WORKTREE' | 'INDEX';
   label: string;
   includeUntracked: boolean;
   /** Something the person should know about how the range was chosen. */

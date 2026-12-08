@@ -48,6 +48,7 @@ Ask in their language and wait for the answers.
    - `ci`: only GitHub Actions. It adds `.github/workflows/tollbar.yml`, which the person commits.
 2. **When should it review?** Any combination:
    - `pre-push`: before every `git push` from this repo. If something serious shows up, the push stops. `pre-push:ai` also reviews the logic (15 to 40 seconds per push); `pre-push:rules` takes under a second.
+   - `pre-commit`: on every `git commit`, rules only, under a second. It stops only what must never reach the history: a key, a `.env` file, SQL injection, a package that doesn't exist. Anything else is shown and the commit goes ahead.
    - `claude-stop`: when Claude Code finishes a task, so the agent fixes serious problems before saying "done". `claude-stop:rules` by default; `claude-stop:ai` also reviews the logic.
    - `deploy`: prints the lines for the person's deploy script; it installs nothing.
    - `none`: only when the person runs `tollbar review`.
@@ -60,21 +61,21 @@ In the repo the person named, with their answers (example for a work machine):
 
 ```
 cd <repo>
-tollbar setup --print --profile work --hooks pre-push:ai,claude-stop:rules
+tollbar setup --print --profile work --hooks pre-push:ai,pre-commit,claude-stop:rules
 ```
 
 `--print` writes nothing: it shows what would change. Show it to the person. If they agree, run the same command with `--yes` instead of `--print`:
 
 ```
-tollbar setup --yes --profile work --hooks pre-push:ai,claude-stop:rules
+tollbar setup --yes --profile work --hooks pre-push:ai,pre-commit,claude-stop:rules
 ```
 
 `tollbar setup --help` lists every option. If `tollbar setup` answers "Unknown command", the installed tollbar is too old: `npm install -g @ernestojost/tollbar@latest`.
 
 Safety notes:
 
-- **`core.hooksPath`:** if the repo sends its hooks to another folder (for example `.husky`, which is usually committed), setup doesn't install the pre-push hook and says why. Ask the person before running it again with `--allow-hooks-path`, because the hook would become part of the repo.
-- **An existing pre-push hook:** setup never overwrites a hook that isn't tollbar's. It prints one line to add to that hook; ask the person before adding it.
+- **`core.hooksPath`:** if the repo sends its hooks to another folder (for example `.husky`, which is usually committed), setup doesn't install the git hooks and says why. Ask the person before running it again with `--allow-hooks-path`, because the hook would become part of the repo.
+- **An existing pre-push or pre-commit hook:** setup never overwrites a hook that isn't tollbar's. It prints one line to add to that hook; ask the person before adding it.
 - **`.claude/settings.local.json`:** with the work profile (or `--local`), setup adds it to `.git/info/exclude` if git doesn't ignore it already. Check it:
 
   ```
@@ -126,4 +127,4 @@ Tell the person:
 - **How to skip one push:** `git push --no-verify`.
 - **How to silence a false alarm:** `tollbar ignore <n> --reason "why"`. With the work profile it stays inside `.git`; otherwise it writes `.tollbar/learnings.md` inside the repo, and the person decides whether to commit it.
 - **How to change it:** run `tollbar setup` again (or `tollbar setup --yes` with other options). In another repo, the same command installs the hooks there.
-- **How to take the hooks out:** `tollbar hook uninstall --git` (pre-push) and `tollbar hook uninstall --local` (Claude Code; without `--local` for `.claude/settings.json`). Only tollbar's own hooks are removed.
+- **How to take the hooks out:** `tollbar hook uninstall --git` (pre-push), `tollbar hook uninstall --pre-commit` and `tollbar hook uninstall --local` (Claude Code; without `--local` for `.claude/settings.json`). Only tollbar's own hooks are removed.

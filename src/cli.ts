@@ -9,7 +9,7 @@ import { review, type ReviewResult } from './review.ts';
 import { SEVERITIES, type Finding, type Severity } from './types.ts';
 import { t } from './i18n.ts';
 
-const VERSION = '0.3.9';
+const VERSION = '0.3.10';
 
 const HELP = `tollbar ${VERSION}: revisión de código con tu propia IA, antes de deployar.
 
@@ -37,8 +37,11 @@ Uso:
   tollbar hook install --git [--ai]
                               Revisa antes de cada git push y lo frena si hay algo grave
                               (sirve con cualquier remoto, sin conectarle nada)
-  tollbar hook uninstall [--git] [--local]
-                              Saca el hook de tollbar (de Claude Code, o el pre-push con --git);
+  tollbar hook install --pre-commit
+                              Revisa cada git commit con las reglas (menos de 1 s) y lo frena si hay
+                              algo crítico, como una clave o un .env, antes de que quede en el historial
+  tollbar hook uninstall [--git | --pre-commit] [--local]
+                              Saca el hook de tollbar (de Claude Code, el pre-push con --git o el pre-commit);
                               los hooks que no son de tollbar quedan como estaban
   tollbar stats              Cuántos hallazgos se arreglaron, cuántos fueron falsas alarmas
   tollbar eval [--limit 10] [--no-ai]
@@ -53,6 +56,7 @@ Qué revisar:
   --base <rama>               Cambios de esta rama contra <rama> (ej. main)
   --commit <sha>              Un commit puntual
   --uncommitted               Solo lo que todavía no commiteaste
+  --staged                    Solo lo que está en el stage para el próximo commit (git add)
   --all                       Todo el proyecto, como si fuera nuevo (auditoría de un proyecto heredado)
 
 Opciones:
@@ -99,8 +103,11 @@ Usage:
   tollbar hook install --git [--ai]
                               Review before every git push and stop it if something is serious
                               (works with any remote, nothing to connect)
-  tollbar hook uninstall [--git] [--local]
-                              Remove tollbar's hook (Claude Code's, or the pre-push one with --git);
+  tollbar hook install --pre-commit
+                              Check every git commit with the rules (under 1 s) and stop it if something is
+                              critical, like a key or a .env file, before it reaches the history
+  tollbar hook uninstall [--git | --pre-commit] [--local]
+                              Remove tollbar's hook (Claude Code's, the pre-push one with --git, or the pre-commit one);
                               hooks that aren't tollbar's stay as they were
   tollbar stats              How many findings got fixed, how many were false alarms
   tollbar eval [--limit 10] [--no-ai]
@@ -114,6 +121,7 @@ What to review:
   --base <branch>             This branch's changes against <branch> (e.g. main)
   --commit <sha>              One commit
   --uncommitted               Only what you haven't committed yet
+  --staged                    Only what's staged for the next commit (git add)
   --all                       The whole project, as if it were new (audit of an inherited project)
 
 Options:
@@ -214,6 +222,8 @@ async function main(argv: string[]): Promise<number> {
       base: { type: 'string' },
       commit: { type: 'string' },
       uncommitted: { type: 'boolean' },
+      staged: { type: 'boolean' },
+      'pre-commit': { type: 'boolean' },
       gate: { type: 'string' },
       'no-ai': { type: 'boolean' },
       model: { type: 'string' },
@@ -342,7 +352,16 @@ async function main(argv: string[]): Promise<number> {
 
   if (cmd === 'hook') {
     const sub = positionals[1];
-    const { claudeHookIn, claudeSettingsPath, claudeStop, installGitHook, installHook, prePush, uninstallGitHook, uninstallHook } = await import('./hook.ts');
+    const { claudeHookIn, claudeSettingsPath, claudeStop, installGitHook, installHook, preCommit, prePush, uninstallGitHook, uninstallHook } = await import('./hook.ts');
+    if (sub === 'uninstall' && values['pre-commit']) {
+      const r = uninstallGitHook(cwd, 'pre-commit');
+      if (r.removed) console.log(t(`Saqué el hook pre-commit de tollbar (${r.path}). Los commits ya no pasan por tollbar.`, `Removed tollbar's pre-commit hook (${r.path}). Commits no longer go through tollbar.`));
+      else if (r.foreign) {
+        console.log(t(`El hook pre-commit de ${r.path} no es de tollbar: no lo toco.`, `The pre-commit hook in ${r.path} isn't tollbar's: leaving it alone.`));
+        if (r.manual) console.log(t('Tiene una línea que llama a tollbar: si no la querés, sacala a mano.', "It has a line that calls tollbar: remove it by hand if you don't want it."));
+      } else console.log(t('No hay hook pre-commit de tollbar en este repo.', 'There is no tollbar pre-commit hook in this repo.'));
+      return 0;
+    }
     if (sub === 'uninstall' && values.git) {
       const r = uninstallGitHook(cwd);
       if (r.removed) console.log(t(`Saqué el hook pre-push de tollbar (${r.path}). Los push ya no pasan por tollbar.`, `Removed tollbar's pre-push hook (${r.path}). Pushes no longer go through tollbar.`));
@@ -368,6 +387,26 @@ async function main(argv: string[]): Promise<number> {
       if (claudeHookIn(other)) console.log(t(`Está en ${other}: tollbar hook uninstall${local ? '' : ' --local'}`, `It is in ${other}: tollbar hook uninstall${local ? '' : ' --local'}`));
       return 0;
     }
+    if (sub === 'install' && values['pre-commit']) {
+      const r = installGitHook(cwd, { ai: Boolean(values.ai), hook: 'pre-commit' });
+      console.log(
+        t(
+          `${r.replaced ? 'Actualizado' : 'Agregado'} el hook pre-commit en ${r.path}.
+
+` +
+            `Desde ahora, cada git commit de este repo pasa por tollbar (solo reglas, menos de un segundo): si lo que vas a commitear tiene algo crítico,` +
+            ` como una clave o un .env, el commit se frena antes de que quede en el historial. Lo demás lo avisa sin frenar.` +
+            ` Para saltearlo una vez: git commit --no-verify.`,
+          `${r.replaced ? 'Updated' : 'Added'} the pre-commit hook in ${r.path}.
+
+` +
+            `From now on, every git commit in this repo goes through tollbar (rules only, under a second): if what you are committing has something critical,` +
+            ` like a key or a .env file, the commit stops before it reaches the history. Anything else is shown without stopping it.` +
+            ` To skip it once: git commit --no-verify.`,
+        ),
+      );
+      return 0;
+    }
     if (sub === 'install' && values.git) {
       const r = installGitHook(cwd, { ai: Boolean(values.ai) });
       console.log(
@@ -383,6 +422,12 @@ async function main(argv: string[]): Promise<number> {
         ),
       );
       return 0;
+    }
+    if (sub === 'pre-commit') {
+      if (process.env.TOLLBAR_INNER) return 0;
+      const r = await preCommit({ cwd, ai: Boolean(values.ai), gate: sev(values.gate, '--gate') ?? 'critical' });
+      if (r.result) saveLastReview(r.result);
+      return r.blocked ? 1 : 0;
     }
     if (sub === 'pre-push') {
       let raw = '';
@@ -539,6 +584,7 @@ async function main(argv: string[]): Promise<number> {
     base: values.base,
     commit: values.commit,
     uncommitted: values.uncommitted,
+    staged: values.staged,
     all: values.all,
     ai: !values['no-ai'],
     gate: gateRaw === 'none' ? 'none' : sev(gateRaw, '--gate'),

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 import { editYaml, PROVIDER_DEFAULTS, PROVIDERS, userConfigPath, type AiConfig, type ConfigEdit, type ProviderName } from './config.ts';
 import { git, repoRoot } from './git.ts';
-import { claudeSettingsPath, hookState, installGitHook, installHook, uninstallGitHook, uninstallHook, type HookState } from './hook.ts';
+import { claudeSettingsPath, hookState, installGitHook, installHook, uninstallGitHook, uninstallHook, type GitHookState, type HookState } from './hook.ts';
 import { lang, setLang, t, type Lang } from './i18n.ts';
 import { makeDriver } from './llm.ts';
 import { resolveCommand } from './which.ts';
@@ -41,6 +41,8 @@ export interface Answers {
   /** undefined: leave the personal `ai` section as it is (profile ci: in GitHub the AI comes from the secret). */
   ai?: AiChoice;
   prePush: HookMode;
+  /** git pre-commit hook: rules only by default, it stops what must never reach the history. */
+  preCommit: HookMode;
   claudeStop: HookMode;
   /** The Claude Code hook goes to .claude/settings.local.json (always with the work profile). */
   claudeLocal: boolean;
@@ -49,7 +51,7 @@ export interface Answers {
   /** Print the lines for a deploy script (nothing is installed). */
   deploy: boolean;
   lang: Lang;
-  /** Install the pre-push hook even though core.hooksPath sends it to a shared folder. */
+  /** Install the git hooks even though core.hooksPath sends them to a shared folder. */
   allowHooksPath: boolean;
 }
 
@@ -191,34 +193,40 @@ function asMode(v: unknown): HookMode | undefined {
 }
 
 /** The hooks tollbar has in this repo right now (undefined when there are none). */
-function installedHooks(det: Detected): { prePush: HookMode; claudeStop: HookMode; claudeLocal: boolean } | undefined {
+function installedHooks(det: Detected): { prePush: HookMode; preCommit: HookMode; claudeStop: HookMode; claudeLocal: boolean } | undefined {
   const h = det.hooks;
   if (!h) return undefined;
-  const prePush: HookMode = h.prePush.state === 'tollbar' ? (h.prePush.ai ? 'ai' : 'rules') : 'off';
+  const mode = (g: GitHookState): HookMode => (g.state === 'tollbar' ? (g.ai ? 'ai' : 'rules') : 'off');
+  const prePush = mode(h.prePush);
+  const preCommit = mode(h.preCommit);
   const c = h.claude.find((x) => x.local) ?? h.claude[0];
-  if (prePush === 'off' && !c) return undefined;
-  return { prePush, claudeStop: c ? (c.ai ? 'ai' : 'rules') : 'off', claudeLocal: Boolean(c?.local) };
+  if (prePush === 'off' && preCommit === 'off' && !c) return undefined;
+  return { prePush, preCommit, claudeStop: c ? (c.ai ? 'ai' : 'rules') : 'off', claudeLocal: Boolean(c?.local) };
 }
 
-type HookAnswers = Pick<Answers, 'prePush' | 'claudeStop' | 'claudeLocal' | 'workflow' | 'deploy'>;
+type HookAnswers = Pick<Answers, 'prePush' | 'preCommit' | 'claudeStop' | 'claudeLocal' | 'workflow' | 'deploy'>;
 
 export function defaultHooks(profile: Profile, ai: AiChoice | undefined, det: Detected): HookAnswers {
-  if (profile === 'ci') return { prePush: 'off', claudeStop: 'off', claudeLocal: false, workflow: true, deploy: false };
+  if (profile === 'ci') return { prePush: 'off', preCommit: 'off', claudeStop: 'off', claudeLocal: false, workflow: true, deploy: false };
   const withAi = Boolean(ai && ai.provider !== 'none');
   const installed = installedHooks(det);
   const pref = det.config.hooks && typeof det.config.hooks === 'object' && currentProfile(det) !== 'ci' ? det.config.hooks : undefined;
   let prePush: HookMode;
+  let preCommit: HookMode;
   let claudeStop: HookMode;
-  if (installed) ({ prePush, claudeStop } = installed);
+  if (installed) ({ prePush, preCommit, claudeStop } = installed);
   else if (pref) {
     prePush = asMode(pref.pre_push) ?? 'off';
+    preCommit = asMode(pref.pre_commit) ?? 'off';
     claudeStop = asMode(pref.claude_stop) ?? 'off';
   } else {
     prePush = withAi ? 'ai' : 'rules';
+    preCommit = 'rules';
     claudeStop = det.claude ? 'rules' : 'off';
   }
   return {
     prePush: !withAi && prePush === 'ai' ? 'rules' : prePush,
+    preCommit: !withAi && preCommit === 'ai' ? 'rules' : preCommit,
     claudeStop: !withAi && claudeStop === 'ai' ? 'rules' : claudeStop,
     claudeLocal: profile === 'work' || Boolean(installed?.claudeLocal),
     workflow: false,
@@ -268,9 +276,9 @@ function parseMode(v: string): HookMode {
   throw new Error(t(`Modo de hook "${v}" no válido: ai o rules.`, `Hook mode "${v}" is not valid: ai or rules.`));
 }
 
-/** `pre-push:ai,claude-stop:rules,deploy` (also workflow, none). Hooks left out are off. */
+/** `pre-push:ai,pre-commit,claude-stop:rules,deploy` (also workflow, none). Hooks left out are off. */
 export function parseHooks(spec: string, withAi: boolean): HookAnswers & { claudeLocal?: boolean } {
-  const out: HookAnswers = { prePush: 'off', claudeStop: 'off', claudeLocal: false, workflow: false, deploy: false };
+  const out: HookAnswers = { prePush: 'off', preCommit: 'off', claudeStop: 'off', claudeLocal: false, workflow: false, deploy: false };
   const tokens = spec.split(',').map((s) => s.trim()).filter(Boolean);
   let none = false;
   for (const token of tokens) {
@@ -278,15 +286,17 @@ export function parseHooks(spec: string, withAi: boolean): HookAnswers & { claud
     const name = rawName.toLowerCase();
     const mode = rawMode === undefined ? undefined : parseMode(rawMode);
     if (['pre-push', 'prepush', 'push'].includes(name)) out.prePush = mode ?? (withAi ? 'ai' : 'rules');
+    else if (['pre-commit', 'precommit', 'commit'].includes(name)) out.preCommit = mode ?? 'rules';
     else if (['claude-stop', 'claude', 'stop'].includes(name)) out.claudeStop = mode ?? 'rules';
     else if (name === 'deploy') out.deploy = true;
     else if (['workflow', 'github', 'actions'].includes(name)) out.workflow = true;
     else if (['none', 'off', 'manual'].includes(name)) none = true;
-    else throw new Error(t(`--hooks no entiende "${token}". Opciones: pre-push[:ai|:rules], claude-stop[:ai|:rules], deploy, workflow, none.`, `--hooks doesn't understand "${token}". Options: pre-push[:ai|:rules], claude-stop[:ai|:rules], deploy, workflow, none.`));
+    else throw new Error(t(`--hooks no entiende "${token}". Opciones: pre-push[:ai|:rules], pre-commit[:ai|:rules], claude-stop[:ai|:rules], deploy, workflow, none.`, `--hooks doesn't understand "${token}". Options: pre-push[:ai|:rules], pre-commit[:ai|:rules], claude-stop[:ai|:rules], deploy, workflow, none.`));
   }
   if (none && tokens.length > 1) throw new Error(t('--hooks: "none" va solo.', '--hooks: "none" goes alone.'));
   if (!withAi) {
     if (out.prePush === 'ai') out.prePush = 'rules';
+    if (out.preCommit === 'ai') out.preCommit = 'rules';
     if (out.claudeStop === 'ai') out.claudeStop = 'rules';
   }
   return out;
@@ -348,7 +358,7 @@ export function answersFromFlags(f: SetupFlags, det: Detected): Answers {
 // The plan: pure, from the answers and what detect() saw
 
 export interface Action {
-  kind: 'pre-push' | 'claude-stop' | 'exclude' | 'workflow';
+  kind: 'pre-push' | 'pre-commit' | 'claude-stop' | 'exclude' | 'workflow';
   op: 'install' | 'uninstall' | 'add';
   /** Absolute path of the file that changes. */
   path: string;
@@ -435,6 +445,7 @@ export function configEdits(a: Answers, det: Detected): ConfigEdit[] {
           : t('las falsas alarmas se anotan en .tollbar/learnings.md del repo', "false alarms are recorded in the repo's .tollbar/learnings.md"),
     },
     { path: ['hooks', 'pre_push'], value: a.prePush },
+    { path: ['hooks', 'pre_commit'], value: a.preCommit },
     { path: ['hooks', 'claude_stop'], value: a.claudeStop },
   );
   return edits;
@@ -477,7 +488,7 @@ export function plan(a: Answers, det: Detected): Plan {
   const actions: Action[] = [];
   const notes: string[] = [];
   const root = det.root;
-  const wantsRepoHooks = a.prePush !== 'off' || a.claudeStop !== 'off' || a.workflow;
+  const wantsRepoHooks = a.prePush !== 'off' || a.preCommit !== 'off' || a.claudeStop !== 'off' || a.workflow;
 
   if (a.ai) {
     const v = keyVar(a.ai);
@@ -503,26 +514,27 @@ export function plan(a: Answers, det: Detected): Plan {
     }
   } else {
     const h = det.hooks!;
-    const pp = h.prePush;
-    if (a.prePush === 'off') {
-      if (pp.state === 'tollbar') actions.push({ kind: 'pre-push', op: 'uninstall', path: pp.path });
-      if (pp.manual) notes.push(t(`Tu hook ${pp.path} llama a tollbar en una línea que agregaste a mano: si no la querés, sacala vos.`, `Your hook ${pp.path} calls tollbar from a line you added by hand: remove it yourself if you don't want it.`));
-    } else if (pp.state === 'foreign') {
-      const line = `tollbar hook pre-push${a.prePush === 'ai' ? ' --ai' : ''} || exit 1`;
-      notes.push(
-        pp.manual
-          ? t(`Tu hook ${pp.path} ya llama a tollbar (línea agregada a mano): no lo toco.`, `Your hook ${pp.path} already calls tollbar (a line added by hand): leaving it alone.`)
-          : t(`Ya hay un hook pre-push que no es de tollbar (${pp.path}): no lo piso. Para sumar tollbar, agregale esta línea:\n    ${line}`, `There's already a pre-push hook that isn't tollbar's (${pp.path}): leaving it alone. To add tollbar, append this line:\n    ${line}`),
-      );
-    } else if (h.hooksPath && pp.state !== 'tollbar' && !a.allowHooksPath) {
-      notes.push(
-        t(
-          `Este repo usa core.hooksPath (${h.hooksPath}): el hook iría en esa carpeta, que suele commitearse o compartirse. No lo instalé. Si igual lo querés ahí: --allow-hooks-path`,
-          `This repo uses core.hooksPath (${h.hooksPath}): the hook would go in that folder, which is usually committed or shared. Not installed. If you want it there anyway: --allow-hooks-path`,
-        ),
-      );
-    } else if (pp.state !== 'tollbar' || pp.ai !== (a.prePush === 'ai')) {
-      actions.push({ kind: 'pre-push', op: 'install', path: pp.path, ai: a.prePush === 'ai' });
+    for (const [name, want, g] of [['pre-push', a.prePush, h.prePush], ['pre-commit', a.preCommit, h.preCommit]] as const) {
+      if (want === 'off') {
+        if (g.state === 'tollbar') actions.push({ kind: name, op: 'uninstall', path: g.path });
+        if (g.manual) notes.push(t(`Tu hook ${g.path} llama a tollbar en una línea que agregaste a mano: si no la querés, sacala vos.`, `Your hook ${g.path} calls tollbar from a line you added by hand: remove it yourself if you don't want it.`));
+      } else if (g.state === 'foreign') {
+        const line = `tollbar hook ${name}${want === 'ai' ? ' --ai' : ''} || exit 1`;
+        notes.push(
+          g.manual
+            ? t(`Tu hook ${g.path} ya llama a tollbar (línea agregada a mano): no lo toco.`, `Your hook ${g.path} already calls tollbar (a line added by hand): leaving it alone.`)
+            : t(`Ya hay un hook ${name} que no es de tollbar (${g.path}): no lo piso. Para sumar tollbar, agregale esta línea:\n    ${line}`, `There's already a ${name} hook that isn't tollbar's (${g.path}): leaving it alone. To add tollbar, append this line:\n    ${line}`),
+        );
+      } else if (h.hooksPath && g.state !== 'tollbar' && !a.allowHooksPath) {
+        notes.push(
+          t(
+            `Este repo usa core.hooksPath (${h.hooksPath}): el hook ${name} iría en esa carpeta, que suele commitearse o compartirse. No lo instalé. Si igual lo querés ahí: --allow-hooks-path`,
+            `This repo uses core.hooksPath (${h.hooksPath}): the ${name} hook would go in that folder, which is usually committed or shared. Not installed. If you want it there anyway: --allow-hooks-path`,
+          ),
+        );
+      } else if (g.state !== 'tollbar' || g.ai !== (want === 'ai')) {
+        actions.push({ kind: name, op: 'install', path: g.path, ai: want === 'ai' });
+      }
     }
 
     const local = a.claudeLocal;
@@ -606,12 +618,12 @@ export function renderPlan(pl: Plan): string {
   rows.push(['', details.join(' · '), '']);
   for (const x of pl.actions) {
     const where = show(pl.root, x.path);
-    if (x.kind === 'pre-push') {
+    if (x.kind === 'pre-push' || x.kind === 'pre-commit') {
       const shared = pl.root && !relative(resolve(pl.root), x.path).split(/[\\/]/).includes('.git');
       rows.push(
         x.op === 'install'
           ? [t('instalar', 'install'), where, `(${shared ? t('carpeta de core.hooksPath', 'core.hooksPath folder') : t('este clon, no se commitea', 'this clone, never committed')}) · ${modeLabel(Boolean(x.ai))}`]
-          : [t('sacar', 'remove'), where, t('(el hook pre-push de tollbar)', "(tollbar's pre-push hook)")],
+          : [t('sacar', 'remove'), where, t(`(el hook ${x.kind} de tollbar)`, `(tollbar's ${x.kind} hook)`)],
       );
     } else if (x.kind === 'claude-stop') {
       const note = x.local
@@ -664,8 +676,8 @@ export function apply(pl: Plan): { lines: string[]; failed: boolean } {
   for (const x of pl.actions) {
     const where = show(pl.root, x.path);
     try {
-      if (x.kind === 'pre-push' && x.op === 'install') installGitHook(pl.root!, { ai: Boolean(x.ai) });
-      else if (x.kind === 'pre-push') uninstallGitHook(pl.root!);
+      if ((x.kind === 'pre-push' || x.kind === 'pre-commit') && x.op === 'install') installGitHook(pl.root!, { ai: Boolean(x.ai), hook: x.kind });
+      else if (x.kind === 'pre-push' || x.kind === 'pre-commit') uninstallGitHook(pl.root!, x.kind);
       else if (x.kind === 'claude-stop' && x.op === 'install') installHook(pl.root!, { ai: Boolean(x.ai), local: Boolean(x.local) });
       else if (x.kind === 'claude-stop') uninstallHook(pl.root!, { local: Boolean(x.local) });
       else if (x.kind === 'exclude') {
@@ -877,7 +889,7 @@ async function askAi(p: Prompter, det: Detected, def: AiChoice): Promise<AiChoic
 }
 
 function parseHookAnswer(a: string, def: HookAnswers, withAi: boolean): HookAnswers | string {
-  const out: HookAnswers = { ...def, prePush: 'off', claudeStop: 'off', deploy: false };
+  const out: HookAnswers = { ...def, prePush: 'off', preCommit: 'off', claudeStop: 'off', deploy: false };
   const tokens = a.split(/[,\s]+/).filter(Boolean);
   for (const tok of tokens) {
     const [num, rawMode] = tok.split(':');
@@ -890,10 +902,11 @@ function parseHookAnswer(a: string, def: HookAnswers, withAi: boolean): HookAnsw
     if (mode === 'ai' && !withAi) return t('Elegiste no usar IA: los hooks van con solo reglas.', 'You chose no AI: hooks run with rules only.');
     if (num === '1') out.prePush = mode ?? (def.prePush === 'off' ? (withAi ? 'ai' : 'rules') : def.prePush);
     else if (num === '2') out.claudeStop = mode ?? (def.claudeStop === 'off' ? 'rules' : def.claudeStop);
-    else if (num === '3') out.deploy = true;
-    else if (num === '4') {
-      if (tokens.length > 1) return t('El 4 va solo.', '4 goes alone.');
-    } else return t('Elegí números del 1 al 4, separados por coma.', 'Pick numbers from 1 to 4, separated by commas.');
+    else if (num === '3') out.preCommit = mode ?? (def.preCommit === 'off' ? 'rules' : def.preCommit);
+    else if (num === '4') out.deploy = true;
+    else if (num === '5') {
+      if (tokens.length > 1) return t('El 5 va solo.', '5 goes alone.');
+    } else return t('Elegí números del 1 al 5, separados por coma.', 'Pick numbers from 1 to 5, separated by commas.');
   }
   return out;
 }
@@ -949,13 +962,14 @@ export async function askAnswers(p: Prompter, det: Detected, f: SetupFlags, onTe
     const lines = [
       `${t('Antes de cada git push de este repo', 'Before every git push from this repo').padEnd(44)} ${tag(hooks.prePush, withAi ? 'ai' : 'rules')}`,
       `${t('Cuando Claude Code termina una tarea', 'When Claude Code finishes a task').padEnd(44)} ${tag(hooks.claudeStop, 'rules')}`,
+      `${t('En cada git commit (claves, .env...)', 'On every git commit (keys, .env...)').padEnd(44)} ${tag(hooks.preCommit, 'rules')}`,
       t('Antes de deployar (te doy la línea para tu script)', 'Before deploying (I give you the line for your script)'),
       t('Solo cuando yo lo pida', 'Only when I ask'),
     ];
     for (const [i, l] of lines.entries()) p.say(`   ${i + 1}. ${l}`);
     if (withAi) p.say(t('   Para cambiar cómo revisa uno: 1:reglas o 2:ia', '   To change how one reviews: 1:rules or 2:ai'));
     if (!det.root) p.say(t('   (No estás en un repo git: lo que elijas queda como preferencia; los hooks se instalan desde cada repo.)', "   (You're not in a git repo: your choice is saved as a preference; hooks get installed from each repo.)"));
-    const defNums = [hooks.prePush !== 'off' ? '1' : '', hooks.claudeStop !== 'off' ? '2' : ''].filter(Boolean).join(',') || '4';
+    const defNums = [hooks.prePush !== 'off' ? '1' : '', hooks.claudeStop !== 'off' ? '2' : '', hooks.preCommit !== 'off' ? '3' : ''].filter(Boolean).join(',') || '5';
     for (;;) {
       const a = await p.ask(`   [${defNums}] > `);
       const r = parseHookAnswer(a || defNums, hooks, withAi);
@@ -966,7 +980,8 @@ export async function askAnswers(p: Prompter, det: Detected, f: SetupFlags, onTe
       p.say(`   ${r}`);
     }
     const h = det.hooks;
-    if (hooks.prePush !== 'off' && h?.hooksPath && h.prePush.state === 'none' && !allowHooksPath) {
+    const newGitHook = (hooks.prePush !== 'off' && h?.prePush.state === 'none') || (hooks.preCommit !== 'off' && h?.preCommit.state === 'none');
+    if (newGitHook && h?.hooksPath && !allowHooksPath) {
       allowHooksPath = await yesNo(
         p,
         t(
@@ -1004,13 +1019,13 @@ export function setupHelp(noTerminal = false): string {
     t('                       work: nada se agrega al repo y no se consulta npm', '                       work: nothing is added to the repo and npm is not queried'),
     t('  2) Con qué IA        --ai claude-cli | anthropic | openai | openrouter | gemini | ollama | openai-compatible | cli | none', '  2) Which AI         --ai claude-cli | anthropic | openai | openrouter | gemini | ollama | openai-compatible | cli | none'),
     t('                       [--model <modelo>] [--api-key-env <NOMBRE_DE_LA_VARIABLE>] [--base-url <url>] [--command "<comando>"]', '                       [--model <model>] [--api-key-env <VARIABLE_NAME>] [--base-url <url>] [--command "<command>"]'),
-    t('  3) Cuándo revisa     --hooks pre-push:ai,claude-stop:rules   (también: deploy, workflow, none)', '  3) When             --hooks pre-push:ai,claude-stop:rules   (also: deploy, workflow, none)'),
+    t('  3) Cuándo revisa     --hooks pre-push:ai,claude-stop:rules,pre-commit   (también: deploy, workflow, none)', '  3) When             --hooks pre-push:ai,claude-stop:rules,pre-commit   (also: deploy, workflow, none)'),
     t('                       --local: el hook de Claude Code en .claude/settings.local.json (con work, siempre)', '                       --local: the Claude Code hook in .claude/settings.local.json (always with work)'),
     '',
     t('  --yes, -y            no pregunta: lo que no pases queda como está ahora, o como lo sugiere el perfil', "  --yes, -y            asks nothing: what you don't pass stays as it is now, or as the profile suggests"),
     t('  --print              muestra lo que haría, sin escribir nada', '  --print              shows what it would do, without writing anything'),
     t('  --check              prueba la IA con una llamada corta (gasta unos pocos tokens)', '  --check              tests the AI with one short call (spends a few tokens)'),
-    t('  --allow-hooks-path   instala el pre-push aunque el repo use core.hooksPath', '  --allow-hooks-path   installs the pre-push hook even if the repo uses core.hooksPath'),
+    t('  --allow-hooks-path   instala los hooks de git aunque el repo use core.hooksPath', '  --allow-hooks-path   installs the git hooks even if the repo uses core.hooksPath'),
     t('  --ask                pregunta aunque la entrada no parezca una terminal (Git Bash con mintty)', "  --ask                asks even if the input doesn't look like a terminal (Git Bash with mintty)"),
     '',
     t('Ejemplo:', 'Example:'),

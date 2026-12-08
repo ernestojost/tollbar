@@ -7,7 +7,7 @@ import type { Finding } from './types.ts';
 /** One line per review in .git/tollbar/history.jsonl: local to the clone, never committed. */
 export interface HistoryEntry {
   at: string;
-  source: 'cli' | 'hook' | 'pre-push';
+  source: 'cli' | 'hook' | 'pre-push' | 'pre-commit';
   range: string;
   files: number;
   added: number;

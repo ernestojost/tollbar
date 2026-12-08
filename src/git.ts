@@ -44,6 +44,8 @@ export interface RangeOptions {
   label?: string;
   commit?: string;
   uncommitted?: boolean;
+  /** Only what is staged for the next commit (the pre-commit hook). */
+  staged?: boolean;
   /** Everything from this commit to the working tree: commits on top of it plus what is uncommitted. */
   since?: string;
   sinceDeploy?: boolean;
@@ -93,6 +95,10 @@ export function resolveRange(root: string, opts: RangeOptions): Range {
     const mergeBase = git(root, ['merge-base', baseSha, headSha], true).trim() || baseSha;
     return { base: mergeBase, head: headSha, label: opts.label ?? t(`cambios contra ${opts.base}`, `changes against ${opts.base}`), includeUntracked: false };
   }
+  if (opts.staged) {
+    const head = verify(root, 'HEAD') || EMPTY_TREE;
+    return { base: head, head: 'INDEX', label: t('lo que está en el stage', 'staged changes'), includeUntracked: false };
+  }
   if (opts.uncommitted || hasLocalChanges(root)) {
     const head = verify(root, 'HEAD') || EMPTY_TREE;
     return { base: head, head: 'WORKTREE', label: t('cambios sin commitear', 'uncommitted changes'), includeUntracked: true };
@@ -110,6 +116,7 @@ export function hasLocalChanges(root: string): boolean {
 export function getDiff(root: string, range: Range): string {
   const common = ['diff', '--no-color', '--no-ext-diff', '-U3', '--find-renames'];
   if (range.head === 'WORKTREE') return git(root, [...common, range.base]);
+  if (range.head === 'INDEX') return git(root, [...common, '--cached', range.base]);
   return git(root, [...common, range.base, range.head]);
 }
 
@@ -129,7 +136,8 @@ export function readFileAt(root: string, range: Range, path: string): string | n
       if (!existsSync(full)) return null;
       content = readFileSync(full, 'utf8');
     } else {
-      content = git(root, ['show', `${range.head}:${path}`], true);
+      // ":path" is the staged version of the file
+      content = git(root, ['show', `${range.head === 'INDEX' ? '' : range.head}:${path}`], true);
       if (!content) return null;
     }
     if (content.includes('\u0000')) return null;
@@ -141,9 +149,9 @@ export function readFileAt(root: string, range: Range, path: string): string | n
 
 export function commitMessages(root: string, range: Range): string {
   if (range.base === EMPTY_TREE) {
-    return git(root, ['log', '-1', '--format=%s%n%b', range.head === 'WORKTREE' ? 'HEAD' : range.head], true).trim();
+    return git(root, ['log', '-1', '--format=%s%n%b', range.head === 'WORKTREE' || range.head === 'INDEX' ? 'HEAD' : range.head], true).trim();
   }
-  const head = range.head === 'WORKTREE' ? 'HEAD' : range.head;
+  const head = range.head === 'WORKTREE' || range.head === 'INDEX' ? 'HEAD' : range.head;
   return git(root, ['log', '--format=- %s%n%b', '-n', '20', `${range.base}..${head}`], true).trim();
 }
 

@@ -43,6 +43,7 @@ export interface Status {
   repo?: {
     root: string;
     prePush: PrePushState & { hooksPath?: string };
+    preCommit: PrePushState & { hooksPath?: string };
     claude: Array<{ path: string; local: boolean; ai: boolean; session: boolean; ignored: boolean }>;
     /** tollbar's Stop hook in a folder above the repo, or in the user's Claude Code settings. */
     claudeElsewhere: Array<{ path: string; ai: boolean; user: boolean }>;
@@ -115,6 +116,7 @@ function repoStatus(root: string): NonNullable<Status['repo']> {
   return {
     root: resolve(root),
     prePush: { ...h.prePush, hooksPath: h.hooksPath },
+    preCommit: { ...h.preCommit, hooksPath: h.hooksPath },
     claude: h.claude.map((c) => ({ ...c, ignored: gitIgnores(root, c.local ? '.claude/settings.local.json' : '.claude/settings.json') })),
     claudeElsewhere: claudeElsewhere(root),
     workflow: wf ? { path: workflowPath(root), state: wf } : undefined,
@@ -167,7 +169,7 @@ export async function collectStatus(cwd: string, opts: { version: string; check?
   }
   if (root) {
     s.repo = repoStatus(root);
-    const hooked = s.repo.prePush.state === 'tollbar' || s.repo.claude.length > 0;
+    const hooked = s.repo.prePush.state === 'tollbar' || s.repo.preCommit.state === 'tollbar' || s.repo.claude.length > 0;
     if (hooked && !onPath('tollbar')) {
       problems.push(
         t(
@@ -226,8 +228,8 @@ export function renderStatus(s: Status): string {
     out.push(
       col('Gate') +
         (s.gate === 'none'
-          ? t('none: tollbar review no corta solo (usá --gate) · los hooks frenan lo importante (major) o peor', 'none: tollbar review never fails by itself (use --gate) · hooks stop major or worse')
-          : t(`${s.gate}: tollbar review sale con código 2 si hay algo ${s.gate} o peor · los hooks frenan major o peor`, `${s.gate}: tollbar review exits 2 on ${s.gate} or worse · hooks stop major or worse`)),
+          ? t('none: tollbar review no corta solo (usá --gate) · los hooks frenan major o peor (el de commit, solo critical)', 'none: tollbar review never fails by itself (use --gate) · hooks stop major or worse (the commit one, critical only)')
+          : t(`${s.gate}: tollbar review sale con código 2 si hay algo ${s.gate} o peor · los hooks frenan major o peor (el de commit, solo critical)`, `${s.gate}: tollbar review exits 2 on ${s.gate} or worse · hooks stop major or worse (the commit one, critical only)`)),
     );
   }
 
@@ -235,16 +237,16 @@ export function renderStatus(s: Status): string {
   if (!r) out.push(`${col(t('Este repo', 'This repo'))}${t('no estás dentro de un repo git', "you're not inside a git repo")}`);
   else {
     out.push(`${col(t('Este repo', 'This repo'))}${r.root}`);
-    const pp = r.prePush;
-    const ppText =
-      pp.state === 'none'
+    const gitHookText = (g: typeof r.prePush) =>
+      g.state === 'none'
         ? t('no instalado', 'not installed')
-        : pp.state === 'tollbar'
-          ? `${t('activo', 'on')}, ${modeLabel(pp.ai).padEnd(12)} (${rel(pp.path)}, ${pp.hooksPath ? `core.hooksPath: ${pp.hooksPath}` : t('no se commitea', 'never committed')})`
-          : pp.manual
-            ? t(`un hook tuyo que llama a tollbar (${rel(pp.path)})`, `a hook of yours that calls tollbar (${rel(pp.path)})`)
-            : t(`hay un hook que no es de tollbar; tollbar no corre ahí (${rel(pp.path)})`, `there's a hook that isn't tollbar's; tollbar doesn't run there (${rel(pp.path)})`);
-    out.push(`${col('')}${sub('pre-push')}${ppText}`);
+        : g.state === 'tollbar'
+          ? `${t('activo', 'on')}, ${modeLabel(g.ai).padEnd(12)} (${rel(g.path)}, ${g.hooksPath ? `core.hooksPath: ${g.hooksPath}` : t('no se commitea', 'never committed')})`
+          : g.manual
+            ? t(`un hook tuyo que llama a tollbar (${rel(g.path)})`, `a hook of yours that calls tollbar (${rel(g.path)})`)
+            : t(`hay un hook que no es de tollbar; tollbar no corre ahí (${rel(g.path)})`, `there's a hook that isn't tollbar's; tollbar doesn't run there (${rel(g.path)})`);
+    out.push(`${col('')}${sub('pre-push')}${gitHookText(r.prePush)}`);
+    out.push(`${col('')}${sub('pre-commit')}${gitHookText(r.preCommit)}`);
     const claudeLines: string[] = r.claude.map((c) => {
       const git = c.ignored ? t('ignorado por git', 'ignored by git') : c.local ? t('ojo: git no lo ignora', "careful: git doesn't ignore it") : t('va con el repo si lo commiteás', 'goes with the repo if you commit it');
       return `${t('activo', 'on')}, ${modeLabel(c.ai).padEnd(12)} (${rel(c.path)}, ${git})`;
@@ -281,7 +283,7 @@ export function renderStatus(s: Status): string {
   if (r?.last) {
     const l = r.last;
     const verdict = l.blocked ? t('BLOQUEÓ', 'BLOCKED') : l.light === 'green' ? 'OK' : t('REVISAR', 'REVIEW');
-    const source = l.source === 'cli' ? t('a mano', 'by hand') : l.source === 'hook' ? 'Claude Code' : 'pre-push';
+    const source = l.source === 'cli' ? t('a mano', 'by hand') : l.source === 'hook' ? 'Claude Code' : l.source;
     out.push(`${col(t('Última', 'Last run'))}${when(l.at)} · ${verdict} · ${Math.round(l.durationMs / 1000)} s · ${source}${l.ai ? '' : t(' · sin IA', ' · no AI')}`);
   }
 
