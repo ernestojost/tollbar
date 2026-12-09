@@ -10,7 +10,7 @@ This file is generated from the raw results in [bench/results/](../bench/results
 
 ## Summary
 
-| | release<br>claude-sonnet-5-5<br>tollbar 0.3.18 (71f3e3f) | a7<br>claude-sonnet-5-5<br>tollbar 0.3.17 (48f6338) | baseline-haiku<br>claude-haiku-4-5-20251001<br>tollbar 0.3.17 (ce79957) | baseline-b<br>claude-sonnet-5-5<br>tollbar 0.3.17 (ce79957) | baseline-a<br>claude-sonnet-5-5<br>tollbar 0.3.17 (ce79957) |
+| | release<br>claude-sonnet-5-5<br>tollbar 0.3.18 (a917617) | a7<br>claude-sonnet-5-5<br>tollbar 0.3.17 (fbd2802) | baseline-haiku<br>claude-haiku-4-5-20251001<br>tollbar 0.3.17 (ce79957) | baseline-b<br>claude-sonnet-5-5<br>tollbar 0.3.17 (ce79957) | baseline-a<br>claude-sonnet-5-5<br>tollbar 0.3.17 (ce79957) |
 |---|---|---|---|---|---|
 | A rule sees it (9) | 9 of 9 | 9 of 9 | 9 of 9 | 9 of 9 | 9 of 9 |
 | Visible in the change (10) | 29 of 30 | 30 of 30 | 26 of 30 | 30 of 30 | 30 of 30 |
@@ -21,7 +21,7 @@ This file is generated from the raw results in [bench/results/](../bench/results
 | Input tokens | 690k | 689k | 540k | 615k | 610k |
 | Seconds per change (median) | 8 | 9 | 79 | 9 | 9 |
 
-## 2026-12-09 · tollbar 0.3.18 (71f3e3f) · claude-cli, sonnet (claude-sonnet-5-5) · 3 runs
+## 2026-12-09 · tollbar 0.3.18 (a917617) · claude-cli, sonnet (claude-sonnet-5-5) · 3 runs
 
 0.3.18: the reviewer gets the code of the functions the new lines call, and the second check gets the whole function around each finding with the same definitions and uses.
 
@@ -44,10 +44,10 @@ This file is generated from the raw results in [bench/results/](../bench/results
 | False alarms it removed | 8 |
 
 Cost: 170 AI calls, 690k input and 59k output tokens, 8 s per change (median), 5 min in total. API-equivalent cost reported by Claude Code: US$2.84 (nothing is charged on a subscription).
-Reproduce: `git checkout 71f3e3f && npm ci && npm run bench -- --runs 3 --label release`
-Raw results, every finding included: [bench/results/2026-12-09_claude-cli_sonnet_0.3.18_71f3e3f_release.json](../bench/results/2026-12-09_claude-cli_sonnet_0.3.18_71f3e3f_release.json)
+Reproduce: `git checkout a917617 && npm ci && npm run bench -- --runs 3 --label release`
+Raw results, every finding included: [bench/results/2026-12-09_claude-cli_sonnet_0.3.18_a917617_release.json](../bench/results/2026-12-09_claude-cli_sonnet_0.3.18_a917617_release.json)
 
-## 2026-12-09 · tollbar 0.3.17 (48f6338) · claude-cli, sonnet (claude-sonnet-5-5) · 3 runs
+## 2026-12-09 · tollbar 0.3.17 (fbd2802) · claude-cli, sonnet (claude-sonnet-5-5) · 3 runs
 
 A development run, kept because it shows why 0.3.18 changes two things at once: here the reviewer got the code of the functions the change calls, but the second check did not. The reviewer found almost every planted bug, and the second check, unable to see that code, dropped them as speculation.
 
@@ -70,8 +70,8 @@ A development run, kept because it shows why 0.3.18 changes two things at once: 
 | False alarms it removed | 14 |
 
 Cost: 176 AI calls, 689k input and 79k output tokens, 9 s per change (median), 6 min in total. API-equivalent cost reported by Claude Code: US$3.10 (nothing is charged on a subscription).
-Reproduce: `git checkout 48f6338 && npm ci && npm run bench -- --runs 3 --label a7`
-Raw results, every finding included: [bench/results/2026-12-09_claude-cli_sonnet_0.3.17_48f6338_a7.json](../bench/results/2026-12-09_claude-cli_sonnet_0.3.17_48f6338_a7.json)
+Reproduce: `git checkout fbd2802 && npm ci && npm run bench -- --runs 3 --label a7`
+Raw results, every finding included: [bench/results/2026-12-09_claude-cli_sonnet_0.3.17_fbd2802_a7.json](../bench/results/2026-12-09_claude-cli_sonnet_0.3.17_fbd2802_a7.json)
 
 ## 2026-12-09 · tollbar 0.3.17 (ce79957) · claude-cli, haiku (claude-haiku-4-5-20251001) · 3 runs
 
