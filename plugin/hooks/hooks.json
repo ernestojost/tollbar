@@ -1,0 +1,19 @@
+{
+  "description": "tollbar: review the session's work when Claude Code finishes a task",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/run.mjs\" session-start", "timeout": 10 }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/run.mjs\" claude-stop", "timeout": 300 }
+        ]
+      }
+    ]
+  }
+}

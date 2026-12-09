@@ -47,6 +47,13 @@ Tool output, images, earlier sessions and subagent conversations are never read.
 
 By default this runs only when the AI is Claude Code itself (the conversation is already in that account) or a model on `localhost`. With any other provider it stays off until the developer sets `request_check: true`. The `work` profile sets `request_check: false`, and tollbar then never opens the conversation file. A repository's `.tollbar.yml` can turn this off, never on.
 
+**The Claude Code plugin (optional).** A developer can install tollbar's Claude Code plugin (`tollbar@tollbar`) instead of the hook repo by repo. The plugin is a short launcher, two hooks (`SessionStart`, `Stop`) and one skill. It holds no copy of tollbar and installs nothing; it runs the `tollbar` command the developer already installed, so everything on this page applies to it the same way.
+- It's rules only unless the developer turns on its AI option. Which AI it uses, and whether the conversation is compared, still comes from `~/.tollbar/config.yml`, `request_check` and the profile.
+- It runs in every repository, including ones that never went through `tollbar setup`. So without `~/.tollbar/config.yml` it makes no network calls at all: package names aren't looked up on npm.
+- It declares no MCP servers, no options that hold secrets, and no commands on the agent's PATH. It never runs `tollbar ignore` or `tollbar trust`.
+- A repository with tollbar's own hook in its Claude Code settings keeps that hook; the plugin does nothing there.
+- To turn it off in one repository: `claude plugin disable tollbar@tollbar --scope local`. `TOLLBAR_HOOK_LOG=<file>` logs each call it makes.
+
 **What is not sent:**
 - **Secrets.** Before anything is sent, secrets that tollbar recognizes are replaced with `[REDACTED]`. That covers keys for Anthropic, OpenAI, AWS, GitHub, Stripe, Google, Telegram and Slack, private keys, and passwords or keys written in code.
 - **Large files.** Files too large for a review are left out and named in the result.
@@ -82,6 +89,8 @@ It never looks up:
 | `.git/hooks/pre-push`, `.git/hooks/pre-commit` | Only if the developer installs those hooks |
 | A block in `AGENTS.md` | Only if the developer adds it (`tollbar hook install --agents`): plain instructions for coding agents, between `<!-- tollbar:start -->` and `<!-- tollbar:end -->`. The `work` profile never changes a tracked `AGENTS.md`, and a new one is kept out of git |
 | `.claude/settings.local.json` (or `settings.json`) | Only if the developer installs the Claude Code hook; the `work` profile uses the local file and makes sure git ignores it |
+| `~/.tollbar/plugin.json` | Only with the Claude Code plugin: its version, whether its AI option is on, and the time of the last session start. No code |
+| `~/.claude/plugins/data/tollbar-tollbar/notice.json` | Only with the Claude Code plugin: which one-time notices it already showed (tollbar missing, or too old). Claude Code deletes it when the plugin is uninstalled |
 | `.tollbar/learnings.md` | Only when someone records a false alarm with `tollbar ignore` and learnings aren't local |
 
 ## A repository can't change where code goes

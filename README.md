@@ -136,6 +136,20 @@ When the agent finishes a task, tollbar reviews that session's work, including w
 
 Outside the hook, pass the request yourself: `tollbar review --since <commit> --task "what you asked"` (or `--task-file`). On 14 made-up cases, run 3 times with Sonnet, it caught 12 of 12 things asked and not done and 9 of 9 changes nobody asked for, with no false "not done" ([how it was measured](https://ernestojost.github.io/tollbar/guide.html#what-you-asked-vs-what-changed)).
 
+**Every repo at once: the plugin.** Instead of installing the hook repo by repo, install tollbar's Claude Code plugin once:
+
+```bash
+npm install -g @ernestojost/tollbar           # the plugin runs this CLI
+claude plugin marketplace add ernestojost/tollbar
+claude plugin install tollbar@tollbar
+```
+
+- Inside Claude Code it's `/plugin marketplace add ernestojost/tollbar`, then `/plugin install tollbar@tollbar`.
+- It's rules only by default. To add the AI, turn on its option in `/plugin configure tollbar@tollbar`. Which AI it uses still comes from your tollbar settings.
+- A repo with its own `tollbar hook install` keeps that hook, and the plugin steps aside there, so nothing runs twice.
+- `/tollbar:review` reviews whenever you want and fixes what's serious. Only you decide on false alarms.
+- [Guide: the plugin](https://ernestojost.github.io/tollbar/guide.html#claude-code-plugin).
+
 ## Codex, Cursor and other agents
 
 ```bash

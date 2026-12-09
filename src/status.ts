@@ -7,6 +7,7 @@ import { DEPLOY_REF, git, repoRoot, verify } from './git.ts';
 import { readHistory } from './history.ts';
 import { agentsState, claudeHookIn, hookState, type PrePushState } from './hook.ts';
 import { destination, host } from './destination.ts';
+import { PLUGIN_ID, pluginEnabled, readPluginBeat, settingsHookFor } from './plugin.ts';
 import { requestAllowed } from './request.ts';
 import { lang, t } from './i18n.ts';
 import { claudeVersion, gitIgnores, modeLabel, ollamaModels, profileLabel, readUserConfig, testAi, testLine, workflowPath, workflowState } from './setup.ts';
@@ -59,6 +60,11 @@ export interface Status {
      */
     request?: 'on' | 'rules' | 'setting' | 'provider';
   };
+  /**
+   * The Claude Code plugin, when a settings file mentions it. version/ai/lastStart: from its last
+   * session start (~/.tollbar/plugin.json). yields: this folder has tollbar's own Stop hook, which wins.
+   */
+  plugin?: { enabled: boolean; scope: 'local' | 'project' | 'user'; path: string; version?: string; ai?: boolean; lastStart?: string; yields: boolean };
   /** Anything broken. Non-empty means exit code 1. */
   problems: string[];
 }
@@ -179,9 +185,15 @@ export async function collectStatus(cwd: string, opts: { version: string; check?
       if (!s.ai.check.ok) problems.push(t(`La prueba de la IA ${testLine(s.ai.check, cfg.ai.provider)}`, `The AI test ${testLine(s.ai.check, cfg.ai.provider)}`));
     }
   }
+  const pl = pluginEnabled(root ?? cwd);
+  if (pl) {
+    const beat = readPluginBeat();
+    s.plugin = { ...pl, version: beat?.plugin, ai: beat?.ai, lastStart: beat?.at, yields: Boolean(settingsHookFor(root ?? cwd)) };
+  }
+  const pluginReviews = Boolean(s.plugin?.enabled && !s.plugin.yields);
   if (root) {
     s.repo = repoStatus(root);
-    const claudeHooks = [...s.repo.claude, ...s.repo.claudeElsewhere];
+    const claudeHooks = [...s.repo.claude, ...s.repo.claudeElsewhere, ...(pluginReviews ? [{ ai: Boolean(s.plugin?.ai) }] : [])];
     if (claudeHooks.length && cfg) {
       s.repo.request = !claudeHooks.some((c) => c.ai)
         ? 'rules'
@@ -191,7 +203,7 @@ export async function collectStatus(cwd: string, opts: { version: string; check?
             ? 'on'
             : 'provider';
     }
-    const hooked = s.repo.prePush.state === 'tollbar' || s.repo.preCommit.state === 'tollbar' || s.repo.prePush.manual || s.repo.preCommit.manual || s.repo.claude.length > 0 || s.repo.agents.length > 0;
+    const hooked = s.repo.prePush.state === 'tollbar' || s.repo.preCommit.state === 'tollbar' || s.repo.prePush.manual || s.repo.preCommit.manual || s.repo.claude.length > 0 || s.repo.agents.length > 0 || pluginReviews;
     if (hooked && !onPath('tollbar')) {
       problems.push(
         t(
@@ -215,6 +227,23 @@ function when(iso: string): string {
   if (day(d) === day(now)) return `${t('hoy', 'today')} ${hm}`;
   if (day(d) === day(yesterday)) return `${t('ayer', 'yesterday')} ${hm}`;
   return `${day(d)} ${hm}`;
+}
+
+/** What `status` says about the Claude Code plugin, or nothing when no settings file mentions it. */
+function pluginLines(s: Status): string[] {
+  const p = s.plugin;
+  if (!p) return [];
+  if (!p.enabled) {
+    return [
+      p.scope === 'user'
+        ? t(`plugin ${PLUGIN_ID} instalado pero apagado (${p.path})`, `plugin ${PLUGIN_ID} installed but turned off (${p.path})`)
+        : t(`plugin apagado en esta carpeta (${p.path})`, `plugin turned off in this folder (${p.path})`),
+    ];
+  }
+  if (p.yields) return [t('el plugin también está activo: acá se hace a un lado y revisa este hook', 'the plugin is on too: here it steps aside, this hook does the review')];
+  if (!p.version) return [t(`plugin ${PLUGIN_ID} activo; arranca con tu próxima sesión de Claude Code`, `plugin ${PLUGIN_ID} enabled; it starts with your next Claude Code session`)];
+  const where = p.scope === 'user' ? t('para todos tus proyectos', 'for all your projects') : t('en esta carpeta', 'in this folder');
+  return [t(`activo ${where}, ${modeLabel(Boolean(p.ai))} (plugin ${PLUGIN_ID} ${p.version})`, `on ${where}, ${modeLabel(Boolean(p.ai))} (plugin ${PLUGIN_ID} ${p.version})`)];
 }
 
 export function renderStatus(s: Status): string {
@@ -256,8 +285,10 @@ export function renderStatus(s: Status): string {
   }
 
   const r = s.repo;
-  if (!r) out.push(`${col(t('Este repo', 'This repo'))}${t('no estás dentro de un repo git', "you're not inside a git repo")}`);
-  else {
+  if (!r) {
+    out.push(`${col(t('Este repo', 'This repo'))}${t('no estás dentro de un repo git', "you're not inside a git repo")}`);
+    for (const [i, l] of pluginLines(s).entries()) out.push(`${col('')}${sub(i ? '' : 'Claude Code Stop')}${l}`);
+  } else {
     out.push(`${col(t('Este repo', 'This repo'))}${r.root}`);
     const gitHookText = (g: typeof r.prePush) =>
       g.state === 'none'
@@ -282,6 +313,10 @@ export function renderStatus(s: Status): string {
           : t(`activo desde una carpeta de arriba, ${modeLabel(c.ai)} (${c.path}: vale si abrís Claude Code ahí)`, `on from a folder above, ${modeLabel(c.ai)} (${c.path}: applies when Claude Code is opened there)`),
       );
     }
+    // The plugin's line goes first when it is the one reviewing, after tollbar's own hooks when it steps aside.
+    const plugin = pluginLines(s);
+    if (s.plugin?.yields) claudeLines.push(...plugin);
+    else claudeLines.unshift(...plugin);
     if (!claudeLines.length) claudeLines.push(t('no instalado', 'not installed'));
     if (r.claude.some((c) => !c.session)) {
       claudeLines.push(

@@ -8,6 +8,7 @@ import { editYaml, PROVIDER_DEFAULTS, PROVIDERS, userConfigPath, type AiConfig, 
 import { git, repoRoot } from './git.ts';
 import { claudeSettingsPath, foreignHookHelp, hookState, installAgents, installGitHook, installHook, uninstallAgents, uninstallGitHook, uninstallHook, type HookState } from './hook.ts';
 import { lang, setLang, t, type Lang } from './i18n.ts';
+import { pluginEnabled, readPluginBeat } from './plugin.ts';
 import { makeDriver } from './llm.ts';
 import { resolveCommand } from './which.ts';
 
@@ -78,6 +79,8 @@ export interface Detected {
   excludePath?: string;
   /** .github/workflows/tollbar.yml: tollbar's, someone else's, or not there. */
   workflow?: 'tollbar' | 'foreign';
+  /** The Claude Code plugin (tollbar@tollbar), when a settings file for this folder mentions it. */
+  plugin?: { enabled: boolean; ai?: boolean };
 }
 
 // ---------------------------------------------------------------------------
@@ -159,7 +162,13 @@ export async function detect(cwd: string, probe: Probe = { claude: claudeVersion
     localIgnored: root ? gitIgnores(root, LOCAL_SETTINGS) : undefined,
     excludePath: root ? resolve(root, git(root, ['rev-parse', '--git-path', 'info/exclude']).trim()) : undefined,
     workflow: root ? workflowState(root) : undefined,
+    plugin: pluginState(root ?? cwd),
   };
+}
+
+function pluginState(dir: string): Detected['plugin'] {
+  const p = pluginEnabled(dir);
+  return p ? { enabled: p.enabled, ai: p.enabled ? readPluginBeat()?.ai : undefined } : undefined;
 }
 
 // ---------------------------------------------------------------------------
@@ -227,7 +236,8 @@ export function defaultHooks(profile: Profile, ai: AiChoice | undefined, det: De
   } else {
     prePush = withAi ? 'ai' : 'rules';
     preCommit = 'rules';
-    claudeStop = det.claude ? 'rules' : 'off';
+    // The plugin already reviews every repo: no hook here unless asked for (--hooks claude-stop:...).
+    claudeStop = det.claude && !det.plugin?.enabled ? 'rules' : 'off';
     // Only where agents already read an AGENTS.md, and never on a work machine (it goes with the repo).
     agents = profile === 'personal' && det.hooks?.agents?.exists ? 'rules' : 'off';
   }
@@ -568,6 +578,16 @@ export function plan(a: Answers, det: Detected): Plan {
       const there = h.claude.find((c) => c.local === local);
       if (!there || there.ai !== (a.claudeStop === 'ai') || !there.session) actions.push({ kind: 'claude-stop', op: 'install', path: claudeSettingsPath(root, local), local, ai: a.claudeStop === 'ai' });
       if (local && !det.localIgnored && det.excludePath) actions.push({ kind: 'exclude', op: 'add', path: det.excludePath });
+    }
+
+    if (a.claudeStop === 'off' && det.plugin?.enabled) {
+      const mode = det.plugin.ai ? t('con IA', 'with AI') : t('solo reglas', 'rules only');
+      notes.push(
+        t(
+          `Claude Code: ya lo cubre el plugin de tollbar (todos los repos, ${mode}). Para un hook propio en este repo: tollbar hook install [--ai].`,
+          `Claude Code: already covered by the tollbar plugin (every repo, ${mode}). For a hook of its own in this repo: tollbar hook install [--ai].`,
+        ),
+      );
     }
 
     const ag = h.agents;

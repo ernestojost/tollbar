@@ -86,7 +86,7 @@ export function changedRecently(root: string, minutes: number): boolean {
   return false;
 }
 
-export async function claudeStop(input: HookInput, opts: { ai: boolean; gate: Severity }): Promise<HookDecision> {
+export async function claudeStop(input: HookInput, opts: { ai: boolean; gate: Severity; checkRegistry?: false }): Promise<HookDecision> {
   // Already continuing because of us once: let it stop, never loop.
   if (input.stop_hook_active) return { block: false, skipped: 'stop_hook_active' };
   const cwd = input.cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd();
@@ -151,6 +151,7 @@ export async function claudeStop(input: HookInput, opts: { ai: boolean; gate: Se
       ai: opts.ai,
       gate: opts.gate,
       maxFindings: 10,
+      checkRegistry: opts.checkRegistry,
       request: request && { ...request, lastHash: prior?.requestHash },
     });
     appendHistory(result, 'hook');

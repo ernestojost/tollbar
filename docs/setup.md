@@ -49,7 +49,7 @@ Ask in their language and wait for the answers.
 2. **When should it review?** Any combination:
    - `pre-push`: before every `git push` from this repo. If something serious shows up, the push stops. `pre-push:ai` also reviews the logic (15 to 40 seconds per push); `pre-push:rules` takes under a second.
    - `pre-commit`: on every `git commit`, rules only, under a second. It stops only what must never reach the history: a key, a `.env` file, SQL injection, a package that doesn't exist. Anything else is shown and the commit goes ahead.
-   - `claude-stop`: when Claude Code finishes a task, so the agent fixes serious problems before saying "done". `claude-stop:rules` by default; `claude-stop:ai` also reviews the logic and compares what you asked the agent with what it changed.
+   - `claude-stop`: when Claude Code finishes a task, so the agent fixes serious problems before saying "done". `claude-stop:rules` by default; `claude-stop:ai` also reviews the logic and compares what you asked the agent with what it changed. If `tollbar status` shows that the tollbar plugin for Claude Code is on, setup leaves this off by default: the plugin already reviews every repo. Don't install the plugin yourself; the person does that.
    - `agents`: adds a short block to `AGENTS.md` asking coding agents that read it (Codex, Cursor, Copilot, Gemini CLI) to run tollbar before saying a task is done. It's an instruction, not a hook. With the `work` profile it never changes a tracked `AGENTS.md`; a new one is kept out of git.
    - `deploy`: prints the lines for the person's deploy script; it installs nothing.
    - `none`: only when the person runs `tollbar review`.

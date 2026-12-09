@@ -1,0 +1,18 @@
+{
+  "name": "tollbar",
+  "version": "0.3.17",
+  "description": "Reviews what Claude Code changed before it says \"done\" and hands serious problems back to fix. Needs the tollbar CLI: npm install -g @ernestojost/tollbar",
+  "author": { "name": "Ernesto Jost", "url": "https://github.com/ernestojost" },
+  "homepage": "https://ernestojost.github.io/tollbar/guide.html#claude-code-plugin",
+  "repository": "https://github.com/ernestojost/tollbar",
+  "license": "MIT",
+  "keywords": ["code-review", "hooks", "security", "ai"],
+  "userConfig": {
+    "ai": {
+      "type": "boolean",
+      "title": "Review with AI too",
+      "description": "Off: rules only, under 2 seconds. On: also reviews the logic and compares what you asked with what changed, with the AI from your tollbar settings (15-40 s per task).",
+      "default": false
+    }
+  }
+}

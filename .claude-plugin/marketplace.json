@@ -1,0 +1,13 @@
+{
+  "name": "tollbar",
+  "description": "tollbar: code review with your own AI. Rules first, AI on top.",
+  "owner": { "name": "Ernesto Jost", "url": "https://github.com/ernestojost" },
+  "plugins": [
+    {
+      "name": "tollbar",
+      "source": "./plugin",
+      "description": "Reviews what Claude Code changed before it says \"done\" and hands serious problems back to fix. Rules only by default; needs the tollbar CLI (npm install -g @ernestojost/tollbar).",
+      "category": "code-review"
+    }
+  ]
+}

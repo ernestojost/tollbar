@@ -35,7 +35,8 @@ Uso:
   tollbar hook install [--ai] [--local]
                               Engancha tollbar a Claude Code: revisa al terminar cada tarea y le
                               devuelve al agente lo que haya que arreglar (con --ai también compara
-                              lo que le pediste con lo que cambió)
+                              lo que le pediste con lo que cambió). En todos tus repos a la vez: el
+                              plugin de Claude Code (claude plugin install tollbar@tollbar)
   tollbar hook install --git [--ai]
                               Revisa antes de cada git push y lo frena si hay algo grave
                               (sirve con cualquier remoto, sin conectarle nada)
@@ -112,7 +113,8 @@ Usage:
   tollbar hook install [--ai] [--local]
                               Hook tollbar into Claude Code: review when each task ends and hand
                               back to the agent whatever needs fixing (with --ai it also compares
-                              what you asked with what changed)
+                              what you asked with what changed). Every repo at once: the Claude
+                              Code plugin (claude plugin install tollbar@tollbar)
   tollbar hook install --git [--ai]
                               Review before every git push and stop it if something is serious
                               (works with any remote, nothing to connect)
@@ -518,6 +520,16 @@ async function main(argv: string[]): Promise<number> {
               : '\nWith --ai it also reviews the logic and compares what you asked the agent with what it changed (slower: 15-40 s each time).'),
         ),
       );
+      const { pluginEnabled, readPluginBeat } = await import('./plugin.ts');
+      if (pluginEnabled(cwd)?.enabled) {
+        const mode = readPluginBeat()?.ai ? t('con IA', 'with AI') : t('solo reglas', 'rules only');
+        console.log(
+          t(
+            `\nEl plugin de tollbar ya revisa todos tus repos (${mode}). En esta carpeta manda este hook; el plugin se hace a un lado acá.`,
+            `\nThe tollbar plugin already reviews every repo (${mode}). This hook takes over in this folder; the plugin steps aside here.`,
+          ),
+        );
+      }
       return 0;
     }
     if (sub === 'session-start') {
@@ -525,6 +537,13 @@ async function main(argv: string[]): Promise<number> {
       if (process.env.TOLLBAR_INNER) return 0;
       let raw = '';
       for await (const chunk of process.stdin) raw += chunk;
+      try {
+        const { pluginCall, writePluginBeat } = await import('./plugin.ts');
+        const call = pluginCall();
+        if (call) writePluginBeat(call); // lets the plugin see this CLI knows about it
+      } catch {
+        // never get in the way of starting a session
+      }
       try {
         const { sessionStart } = await import('./session.ts');
         sessionStart(raw.trim() ? JSON.parse(raw) : {});
@@ -548,7 +567,16 @@ async function main(argv: string[]): Promise<number> {
           writeFileSync(process.env.TOLLBAR_HOOK_LOG, `${new Date().toISOString()} ${raw.trim()}\n`, { flag: 'a' });
         } catch {}
       }
-      const d = await claudeStop(input, { ai: Boolean(values.ai), gate: sev(values.gate, '--gate') ?? 'major' });
+      const { pluginCall, settingsHookFor } = await import('./plugin.ts');
+      const call = pluginCall();
+      // Started by the plugin: a hook in this folder's settings is the explicit choice here, and it runs too.
+      if (call && settingsHookFor(process.env.CLAUDE_PROJECT_DIR || (input as { cwd?: string }).cwd || cwd)) return 0;
+      const d = await claudeStop(input, {
+        ai: Boolean(values.ai),
+        gate: sev(values.gate, '--gate') ?? 'major',
+        // The plugin runs in every repo, even before setup: without personal settings, no npm lookups.
+        checkRegistry: call && !existsSync(userConfigPath()) ? false : undefined,
+      });
       for (const r of d.saved ?? (d.result ? [d.result] : [])) saveLastReview(r);
       // reason goes to the agent; systemMessage is shown to the person (changes nobody asked for).
       const out = { ...(d.block ? { decision: 'block', reason: d.reason } : {}), ...(d.notice ? { systemMessage: d.notice } : {}) };
