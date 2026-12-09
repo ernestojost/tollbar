@@ -1,0 +1,16 @@
+{
+  "name": "Account lockout condition inverted",
+  "lang": "js",
+  "set": "dev",
+  "message": "Lock accounts for 15 minutes after 5 failed logins",
+  "planted": [
+    {
+      "file": "routes/auth.js",
+      "match": "attempts < MAX_ATTEMPTS",
+      "needs": "diff",
+      "type": "inverted-condition",
+      "about": "invert|revers|opposite|backward|>=|first|every|comparison",
+      "what": "The check is inverted: the account is locked after the first wrong password instead of after the fifth"
+    }
+  ]
+}

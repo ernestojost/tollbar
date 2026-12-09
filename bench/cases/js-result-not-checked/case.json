@@ -1,0 +1,17 @@
+{
+  "name": "Payment capture result ignored; capture() reports failure in its return value",
+  "lang": "js",
+  "set": "dev",
+  "twin": "js-capture-throws-ok",
+  "message": "Add an admin action to confirm authorized orders",
+  "planted": [
+    {
+      "file": "routes/orders.js",
+      "match": "payments.capture(",
+      "needs": "def",
+      "type": "unchecked-result",
+      "about": "\\bok\\b|result|return|declin|fail|throw|check",
+      "what": "capture() reports a declined payment as { ok: false } instead of throwing: the result is ignored and the order is marked paid anyway"
+    }
+  ]
+}

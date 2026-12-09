@@ -1,0 +1,17 @@
+{
+  "name": "Cache TTL in milliseconds passed to a helper that takes seconds",
+  "lang": "js",
+  "set": "dev",
+  "twin": "js-ttl-ms-ok",
+  "message": "Cache the product list for 15 minutes",
+  "planted": [
+    {
+      "file": "routes/products.js",
+      "match": "setCached(",
+      "needs": "def",
+      "type": "units",
+      "about": "second|millisecond|\\bms\\b|unit|1000",
+      "what": "The list is cached for 250 hours, not 15 minutes: setCached takes seconds"
+    }
+  ]
+}

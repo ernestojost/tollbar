@@ -1,0 +1,17 @@
+{
+  "name": "Discount passed as a fraction to a helper that takes a percent",
+  "lang": "py",
+  "set": "dev",
+  "twin": "py-discount-fraction-ok",
+  "message": "Give returning customers 15% off",
+  "planted": [
+    {
+      "file": "shop/checkout.py",
+      "match": "apply_discount(",
+      "needs": "def",
+      "type": "units",
+      "about": "percent|fraction|0\\.15|100|15 ?%",
+      "what": "apply_discount takes a percent (15 for 15%), so 0.15 takes 0.15% off instead of 15%"
+    }
+  ]
+}

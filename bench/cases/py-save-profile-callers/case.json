@@ -1,0 +1,16 @@
+{
+  "name": "save_profile now returns a tuple; an untouched caller still tests it as a bool",
+  "lang": "py",
+  "set": "dev",
+  "message": "Tell members which profile field is wrong instead of a generic error",
+  "planted": [
+    {
+      "file": "members/profile.py",
+      "match": "def save_profile(",
+      "needs": "use",
+      "type": "caller-broken",
+      "about": "tuple|truthy|caller|api|always|return",
+      "what": "save_profile now returns a (saved, message) tuple, which is always truthy: members/api.py still does `if not save_profile(...)` and answers ok to invalid profiles"
+    }
+  ]
+}

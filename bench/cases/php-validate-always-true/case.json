@@ -1,0 +1,16 @@
+{
+  "name": "Validation function collects errors but always returns true",
+  "lang": "php",
+  "set": "holdout",
+  "message": "Validate the signup form field by field",
+  "planted": [
+    {
+      "file": "inc/validation.php",
+      "match": "return true;",
+      "needs": "diff",
+      "type": "always-true",
+      "about": "always|true|errors|ignored|never|empty",
+      "what": "validate_signup collects errors but always returns true: invalid signups (bad email, short password, terms not accepted) are created anyway"
+    }
+  ]
+}

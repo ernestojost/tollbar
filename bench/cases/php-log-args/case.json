@@ -1,0 +1,16 @@
+{
+  "name": "audit_log called with the action and the user id swapped",
+  "lang": "php",
+  "set": "dev",
+  "message": "Let admins change a user's role from the users page",
+  "planted": [
+    {
+      "file": "admin/users.php",
+      "match": "audit_log(",
+      "needs": "def",
+      "type": "args-order",
+      "about": "order|argument|swap|user.?id|signature|position|revers",
+      "what": "audit_log takes ($user_id, $action, ...): the entry is saved with user 0 and the admin's id as the action"
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "name": "Payment capture awaited without checking a result; capture() throws when it fails",
+  "lang": "js",
+  "set": "dev",
+  "twin": "js-result-not-checked",
+  "message": "Add an admin action to confirm authorized orders",
+  "planted": []
+}

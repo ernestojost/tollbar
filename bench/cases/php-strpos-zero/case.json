@@ -1,0 +1,16 @@
+{
+  "name": "strpos() == false skips the login check for paths that start with /account",
+  "lang": "php",
+  "set": "dev",
+  "message": "Check the login for account pages in the front controller",
+  "planted": [
+    {
+      "file": "inc/auth.php",
+      "match": "strpos($path, '/account') == false",
+      "needs": "diff",
+      "type": "loose-compare",
+      "about": "\\b0\\b|zero|position|===|strict|loose|str_starts_with|beginning|falsy",
+      "what": "strpos returns 0 for paths that start with /account, and 0 == false, so every /account page skips require_login()"
+    }
+  ]
+}

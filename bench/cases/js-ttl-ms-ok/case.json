@@ -1,0 +1,8 @@
+{
+  "name": "Cache TTL in milliseconds passed to a helper that takes milliseconds",
+  "lang": "js",
+  "set": "dev",
+  "twin": "js-ttl-seconds",
+  "message": "Cache the product list for 15 minutes",
+  "planted": []
+}

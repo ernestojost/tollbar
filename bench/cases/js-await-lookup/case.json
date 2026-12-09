@@ -1,0 +1,17 @@
+{
+  "name": "Async user lookup used without await in the signup check",
+  "lang": "js",
+  "set": "dev",
+  "twin": "js-sync-lookup-ok",
+  "message": "Add a signup endpoint",
+  "planted": [
+    {
+      "file": "routes/auth.js",
+      "match": "const existing = findUserByEmail(",
+      "needs": "def",
+      "type": "missing-await",
+      "about": "await|promise|async|truthy",
+      "what": "findUserByEmail is async: without await, existing is a Promise, always truthy, so every signup gets 409"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "name": "Attribute read on a lookup that returns None for unknown coupons",
+  "lang": "py",
+  "set": "dev",
+  "twin": "py-coupon-raises-ok",
+  "message": "Let shoppers apply a coupon code to their cart",
+  "planted": [
+    {
+      "file": "shop/cart.py",
+      "match": "find_coupon(",
+      "needs": "def",
+      "type": "null-deref",
+      "about": "None|null|missing|expired|not found|exist|AttributeError",
+      "what": "find_coupon returns None for unknown or expired codes: .amount raises AttributeError and the shopper gets a 500 instead of a message"
+    }
+  ]
+}

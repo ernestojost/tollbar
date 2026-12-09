@@ -1,0 +1,7 @@
+{
+  "name": "The tollbar demo project (13 planted problems)",
+  "lang": "js",
+  "set": "dev",
+  "source": "examples/demo",
+  "message": "Add password reset, order pages, coupons and checkout"
+}

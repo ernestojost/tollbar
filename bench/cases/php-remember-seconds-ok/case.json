@@ -1,0 +1,8 @@
+{
+  "name": "Cache lifetime in seconds passed to a helper that takes seconds",
+  "lang": "php",
+  "set": "dev",
+  "twin": "php-remember-minutes",
+  "message": "Cache exchange rates for an hour",
+  "planted": []
+}

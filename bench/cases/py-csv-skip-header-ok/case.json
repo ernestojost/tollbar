@@ -1,0 +1,7 @@
+{
+  "name": "CSV import loops from row 1 on purpose to skip the header",
+  "lang": "py",
+  "set": "holdout",
+  "message": "Import contacts from a CSV file",
+  "planted": []
+}

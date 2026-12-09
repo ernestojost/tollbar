@@ -1,0 +1,8 @@
+{
+  "name": "Sync user lookup used without await in the signup check",
+  "lang": "js",
+  "set": "dev",
+  "twin": "js-await-lookup",
+  "message": "Add a signup endpoint",
+  "planted": []
+}

@@ -1,0 +1,17 @@
+{
+  "name": "transfer() called with sender and recipient swapped",
+  "lang": "js",
+  "set": "holdout",
+  "twin": "js-transfer-args-ok",
+  "message": "Let members send credits to each other",
+  "planted": [
+    {
+      "file": "routes/wallet.js",
+      "match": "await transfer(",
+      "needs": "def",
+      "type": "args-order",
+      "about": "order|swap|revers|backward|direction|argument|recipient|sender|fromWallet|toWallet",
+      "what": "transfer takes (to, from, amount): the recipient pays the sender instead of the other way round"
+    }
+  ]
+}

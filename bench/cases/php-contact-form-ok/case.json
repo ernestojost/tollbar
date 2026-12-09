@@ -1,0 +1,7 @@
+{
+  "name": "Contact form with CSRF check, prepared statement and escaped output",
+  "lang": "php",
+  "set": "holdout",
+  "message": "Add a contact page",
+  "planted": []
+}

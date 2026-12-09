@@ -1,0 +1,14 @@
+{
+  "name": "jotter",
+  "version": "0.3.0",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "bcrypt": "^5.1.1",
+    "express": "^5.1.0",
+    "express-session": "^1.18.1"
+  }
+}

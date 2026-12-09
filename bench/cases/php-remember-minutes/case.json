@@ -1,0 +1,17 @@
+{
+  "name": "Cache lifetime in seconds passed to a helper that takes minutes",
+  "lang": "php",
+  "set": "dev",
+  "twin": "php-remember-seconds-ok",
+  "message": "Cache exchange rates for an hour",
+  "planted": [
+    {
+      "file": "api/rates.php",
+      "match": "cache_remember(",
+      "needs": "def",
+      "type": "units",
+      "about": "minute|second|3600|hour|unit|\\b60\\b",
+      "what": "cache_remember takes minutes: 3600 keeps the rates for 60 hours instead of one"
+    }
+  ]
+}

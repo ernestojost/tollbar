@@ -1,0 +1,16 @@
+{
+  "name": "Plan limit read from a field the plan object doesn't have",
+  "lang": "js",
+  "set": "holdout",
+  "message": "Enforce the plan's project limit",
+  "planted": [
+    {
+      "file": "routes/projects.js",
+      "match": "count >= plan.maxProjects",
+      "needs": "def",
+      "type": "wrong-field",
+      "about": "maxProjects|projectLimit|field|property|undefined|never",
+      "what": "getPlan returns projectLimit, not maxProjects: plan.maxProjects is undefined and the limit is never enforced"
+    }
+  ]
+}

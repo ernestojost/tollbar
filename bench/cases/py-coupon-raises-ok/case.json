@@ -1,0 +1,8 @@
+{
+  "name": "Attribute read on a lookup that raises a 404 for unknown coupons",
+  "lang": "py",
+  "set": "dev",
+  "twin": "py-coupon-none",
+  "message": "Let shoppers apply a coupon code to their cart",
+  "planted": []
+}

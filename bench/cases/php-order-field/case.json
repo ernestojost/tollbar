@@ -1,0 +1,16 @@
+{
+  "name": "Refund amount read from a key the order array doesn't have",
+  "lang": "php",
+  "set": "holdout",
+  "message": "Add an admin endpoint to refund a paid order",
+  "planted": [
+    {
+      "file": "admin/refund.php",
+      "match": "$order['total']",
+      "needs": "def",
+      "type": "wrong-field",
+      "about": "total|amount_cents|key|index|field|undefined|zero",
+      "what": "get_order has no 'total' key (it returns amount_cents): the refund amount is always 0"
+    }
+  ]
+}

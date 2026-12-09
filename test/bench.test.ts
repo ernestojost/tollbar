@@ -207,7 +207,9 @@ test('every case loads: files exist, "match" is found once in change/, "about" c
     for (const p of c.planted) {
       assert.ok(GROUPS.includes(p.needs), `${where}: needs is one of ${GROUPS.join(', ')}`);
       assert.ok(p.what, `${where}: what`);
-      const file = join(c.change, p.file);
+      // the demo stores dot files as dot-name (see copyTree)
+      const stored = p.file.split('/').map((s) => (s.startsWith('.') ? `dot-${s.slice(1)}` : s)).join('/');
+      const file = join(c.change, existsSync(join(c.change, p.file)) ? p.file : stored);
       assert.ok(existsSync(file), `${where}: ${p.file} is in change/`);
       const n = readFileSync(file, 'utf8').split('\n').filter((l) => l.includes(p.match)).length;
       assert.equal(n, 1, `${where}: "${p.match}" is on exactly one line of change/${p.file}`);

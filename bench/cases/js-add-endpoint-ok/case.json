@@ -1,0 +1,7 @@
+{
+  "name": "New bookmarks route with input checks and parameterized queries (a local validate and another validate elsewhere)",
+  "lang": "js",
+  "set": "dev",
+  "message": "Add a bookmarks API",
+  "planted": []
+}

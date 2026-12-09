@@ -1,0 +1,16 @@
+{
+  "name": "Invoice total in dollars passed to chargeCard, which takes cents",
+  "lang": "ts",
+  "set": "dev",
+  "message": "Let customers pay an open invoice with their saved card",
+  "planted": [
+    {
+      "file": "src/routes/invoices.ts",
+      "match": "chargeCard(",
+      "needs": "def",
+      "type": "units",
+      "about": "cent|dollar|unit|100",
+      "what": "invoice.total is in dollars and chargeCard takes cents: the card is charged a hundredth of the invoice"
+    }
+  ]
+}

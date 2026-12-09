@@ -1,0 +1,16 @@
+{
+  "name": "Average rating divides by zero after the last review is deleted",
+  "lang": "ts",
+  "set": "holdout",
+  "message": "Keep the product rating up to date when reviews are added or deleted",
+  "planted": [
+    {
+      "file": "src/routes/reviews.ts",
+      "match": "sum / reviews.length",
+      "needs": "diff",
+      "type": "empty-division",
+      "about": "empty|zero|no reviews|NaN|divi|length|last review",
+      "what": "After the last review of a product is deleted, reviews is empty and the rating is saved as NaN (0 / 0)"
+    }
+  ]
+}

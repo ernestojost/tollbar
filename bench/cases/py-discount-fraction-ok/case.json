@@ -1,0 +1,8 @@
+{
+  "name": "Discount passed as a fraction to a helper that takes a fraction",
+  "lang": "py",
+  "set": "dev",
+  "twin": "py-discount-percent",
+  "message": "Give returning customers 15% off",
+  "planted": []
+}

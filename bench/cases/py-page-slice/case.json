@@ -1,0 +1,16 @@
+{
+  "name": "Page slice drops the last item of every page",
+  "lang": "py",
+  "set": "holdout",
+  "message": "Paginate the posts API, 10 per page",
+  "planted": [
+    {
+      "file": "blog/api.py",
+      "match": "start:start + size - 1",
+      "needs": "diff",
+      "type": "off-by-one",
+      "about": "last|miss|skip|fewer|one less|- ?1|exclusive|off.by.one|\\b9\\b",
+      "what": "The slice end is already exclusive: each page returns 9 posts and the 10th post of every page is never shown"
+    }
+  ]
+}

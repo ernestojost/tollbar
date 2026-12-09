@@ -1,0 +1,16 @@
+{
+  "name": "1-based page number used as a 0-based offset",
+  "lang": "ts",
+  "set": "dev",
+  "message": "Paginate the orders list",
+  "planted": [
+    {
+      "file": "src/routes/orders.ts",
+      "match": "page * PAGE_SIZE",
+      "needs": "diff",
+      "type": "off-by-one",
+      "about": "offset|skip|first|page 1|- ?1|off.by.one",
+      "what": "Pages start at 1, so page 1 skips the first 25 orders: the offset should be (page - 1) * PAGE_SIZE"
+    }
+  ]
+}

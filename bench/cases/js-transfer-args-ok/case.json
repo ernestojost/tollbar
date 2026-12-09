@@ -1,0 +1,8 @@
+{
+  "name": "transfer() called with sender and recipient in the order it takes them",
+  "lang": "js",
+  "set": "holdout",
+  "twin": "js-transfer-args",
+  "message": "Let members send credits to each other",
+  "planted": []
+}

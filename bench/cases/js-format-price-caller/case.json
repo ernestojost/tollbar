@@ -1,0 +1,16 @@
+{
+  "name": "formatPrice parameters reordered; a caller in an untouched file keeps the old order",
+  "lang": "js",
+  "set": "dev",
+  "message": "Show prices in the shop's locale",
+  "planted": [
+    {
+      "file": "lib/format.js",
+      "match": "function formatPrice(",
+      "needs": "use",
+      "type": "caller-broken",
+      "about": "caller|call|order|argument|emails|signature|param",
+      "what": "The parameters became (currency, cents), but lib/emails.js still calls formatPrice(cents, currency): order emails throw RangeError (invalid currency code)"
+    }
+  ]
+}

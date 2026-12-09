@@ -1,0 +1,26 @@
+[
+  {
+    "slug": "moving-to-the-new-studio",
+    "title": "Moving to the new studio",
+    "date": "2026-11-20",
+    "published": true,
+    "excerpt": "After four years above the bakery we finally have room for the big press.",
+    "body": "After four years above the bakery we finally have room for the big press. Here is how the move went."
+  },
+  {
+    "slug": "riso-color-guide",
+    "title": "A short guide to our riso colors",
+    "date": "2026-10-02",
+    "published": true,
+    "excerpt": "Which inks we keep in stock, and which ones layer well.",
+    "body": "Which inks we keep in stock, and which ones layer well. Fluorescent pink over blue is still our favorite."
+  },
+  {
+    "slug": "winter-markets",
+    "title": "Winter markets",
+    "date": "2026-12-15",
+    "published": false,
+    "excerpt": "Where to find us this December.",
+    "body": "Where to find us this December."
+  }
+]

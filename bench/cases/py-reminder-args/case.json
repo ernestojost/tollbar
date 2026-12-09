@@ -1,0 +1,16 @@
+{
+  "name": "schedule_reminder called with the time and the text swapped",
+  "lang": "py",
+  "set": "holdout",
+  "message": "Let users ask for a reminder when they create a task",
+  "planted": [
+    {
+      "file": "app/tasks.py",
+      "match": "schedule_reminder(",
+      "needs": "def",
+      "type": "args-order",
+      "about": "order|argument|swap|position|signature|datetime|revers",
+      "what": "schedule_reminder takes (user_id, when, text): the text goes in as the time and the due date as the text, so it fails on when.astimezone"
+    }
+  ]
+}
