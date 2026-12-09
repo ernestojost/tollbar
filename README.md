@@ -1,21 +1,39 @@
-# tollbar
+<h1 align="center">
+  <img src="https://ernestojost.github.io/tollbar/readme-banner.png" width="872" alt="tollbar: code review before you ship. Rules first, the AI you already have, and a skeptical second check.">
+</h1>
 
-**Code review before you deploy, for people who ship without pull requests.** Especially useful when an AI wrote the code.
+<p align="center">
+  <b>Code review before you ship, for people who ship without pull requests.</b><br>
+  Built for the moment your coding agent says "done". Free, MIT, and it runs with the AI you already have.
+</p>
 
-[Website](https://ernestojost.github.io/tollbar/) · [Full guide](https://ernestojost.github.io/tollbar/guide.html) · [npm](https://www.npmjs.com/package/@ernestojost/tollbar) · [Set it up with your agent](docs/setup.md) · [Changelog](CHANGELOG.md)
+<p align="center">
+  <a href="https://ernestojost.github.io/tollbar/">Website</a> ·
+  <a href="https://ernestojost.github.io/tollbar/guide.html">Full guide</a> ·
+  <a href="https://github.com/ernestojost/tollbar/blob/main/docs/caught.md">Real bugs it caught</a> ·
+  <a href="https://github.com/ernestojost/tollbar/blob/main/docs/blind-spots.md">What it doesn't see</a> ·
+  <a href="https://github.com/ernestojost/tollbar/blob/main/CHANGELOG.md">Changelog</a>
+  <br><br>
+  <a href="https://github.com/ernestojost/tollbar/actions/workflows/ci.yml"><img src="https://github.com/ernestojost/tollbar/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+</p>
 
-![tollbar demo output: 13 of 13 planted problems caught, 9 by rules in 1 second and 4 by the AI in 16 seconds](https://ernestojost.github.io/tollbar/demo.png)
-
-See it for yourself in a minute, on a sample project with 13 planted bugs (your repos aren't touched):
+## Try it in a minute
 
 ```bash
 npx @ernestojost/tollbar demo
 ```
 
-The rules catch 9 of them in about a second. The other 4 are logic bugs, so they need an AI: above it's Claude Code. Without one, the demo lists them as "needs AI". We planted these bugs ourselves; `tollbar eval` measures it on bugs you already fixed in your own repo.
+A sample shop with 13 planted bugs, in a temporary folder. Your repos aren't touched.
 
-- **Free, no server.** Runs on your machine or in your GitHub Actions, with the AI you already have: your Claude Code, any API, or a local model. AI costs go to your own account.
-- **Rules first, AI on top.** Deterministic rules run instantly with no AI. They catch:
+![Real output of tollbar demo: 13 of 13 planted problems caught, 9 by rules in 0.9 s and 4 by the AI in 14 s](https://ernestojost.github.io/tollbar/demo.png)
+
+Real output, nothing edited. The rules catch 9 in about a second. The other 4 are logic bugs, so they need an AI: here, Claude Code with Sonnet. Without one, the demo lists them as "needs AI". We planted these bugs ourselves; `tollbar eval` measures tollbar on bugs you already fixed in your own repo.
+
+## How it works
+
+![How a review works: fixed rules stamp what is certain with no AI, your own AI reads the logic, and a skeptical second pass drops what it can't defend](https://ernestojost.github.io/tollbar/readme-how.png)
+
+- **Rules first.** Deterministic rules run instantly, with no AI. They catch:
   - leaked keys and committed `.env` files, and secrets in browser-public variables (`NEXT_PUBLIC_`, `VITE_`);
   - Supabase tables without row level security, the `service_role` key in browser code, Firebase rules open to anyone;
   - SQL injection and XSS in JS/TS, Python and PHP/WordPress, plus CSRF in WordPress;
@@ -23,10 +41,17 @@ The rules catch 9 of them in about a second. The other 4 are logic bugs, so they
   - a function or export the change deletes while other code still calls it;
   - code the AI cut short (`// ... rest of the code`);
   - tests that assert nothing.
+- **Then your AI reads the logic:** your Claude Code, any API, or a local model. AI costs go to your own account.
+- **Then a skeptic.** A second pass tries to refute each AI finding, so fewer false alarms reach you.
+- **Free, no server.** It runs on your machine or in your GitHub Actions.
 
-  Then the AI reviews the logic, and a second skeptical pass tries to refute each finding so fewer false alarms reach you.
-- **Plain language.** Every finding is explained simply, and you get a **ready-to-paste prompt for your coding agent**.
-- **No PR needed.** Review everything since the last deploy and block it if something is serious.
+## What you get
+
+Every finding says what can go wrong in plain words and how to fix it. The report ends with a prompt you paste into your coding agent.
+
+![Real tollbar review of one file: a SQL injection found by a rule and an access bug found by the AI, each explained in plain words with a fix, then a prompt ready to paste into a coding agent](https://ernestojost.github.io/tollbar/readme-finding.png)
+
+One file from the demo project, reviewed for real.
 
 ## Install
 
@@ -52,6 +77,12 @@ Without any of them, tollbar runs rules only.
 The agent follows [docs/setup.md](docs/setup.md). It keeps everything local and asks before touching a repo.
 
 Without questions (agents, scripts): `tollbar setup --yes --profile work --ai claude-cli --hooks pre-push:ai,claude-stop:rules`. Add `--print` to see the plan without writing anything; `tollbar setup --help` lists every option. API keys never go in the settings file, only the name of the variable that holds them.
+
+## Where it runs
+
+![Where tollbar runs: on every commit, when your coding agent says it is done, before a push, before a deploy, and on GitHub pull requests](https://ernestojost.github.io/tollbar/readme-gates.png)
+
+No pull request needed. tollbar can stop a commit, hand problems back to your agent before it says "done", block a push, or gate a deploy on everything since the last one. The sections below explain each gate.
 
 ## Usage
 
@@ -114,6 +145,8 @@ budget_usd_month: 5          # monthly cap; once reached, reviews run with rules
 - Package checks send only package names to the public npm registry, never names from a private registry in `.npmrc`. `--offline` or `check_registry: false` turns them off.
 - `tollbar review --dry-run` shows what would be sent and where, and sends nothing; add `--dump file` for the exact text.
 - For a company security review: [docs/security.md](docs/security.md).
+
+![Real output of tollbar review --dry-run: which files would go to the AI and to which account, the .env file that is never sent, and 2 secrets masked before sending. Nothing was sent.](https://ernestojost.github.io/tollbar/readme-dryrun.png)
 
 ## With Claude Code: no "done" with bugs
 
