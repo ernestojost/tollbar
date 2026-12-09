@@ -25,6 +25,7 @@ const WIN = process.platform === 'win32';
 test('plugin: versions in sync (package.json, src/version.ts, plugin.json)', () => {
   assert.equal(json('package.json').version, VERSION);
   assert.equal(json('plugin/.claude-plugin/plugin.json').version, VERSION, 'bump plugin/.claude-plugin/plugin.json with every release');
+  assert.match(readFileSync(join(ROOT, 'CHANGELOG.md'), 'utf8'), new RegExp(`^## ${VERSION.replaceAll('.', '\\.')} — `, 'm'), 'add this version to CHANGELOG.md');
 });
 
 test('plugin: manifest', () => {

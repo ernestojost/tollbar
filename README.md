@@ -2,7 +2,7 @@
 
 **Code review before you deploy, for people who ship without pull requests.** Especially useful when an AI wrote the code.
 
-[Website](https://ernestojost.github.io/tollbar/) · [Full guide](https://ernestojost.github.io/tollbar/guide.html) · [npm](https://www.npmjs.com/package/@ernestojost/tollbar) · [Set it up with your agent](docs/setup.md)
+[Website](https://ernestojost.github.io/tollbar/) · [Full guide](https://ernestojost.github.io/tollbar/guide.html) · [npm](https://www.npmjs.com/package/@ernestojost/tollbar) · [Set it up with your agent](docs/setup.md) · [Changelog](CHANGELOG.md)
 
 ![tollbar demo output: 13 of 13 planted problems caught, 9 by rules in 1 second and 4 by the AI in 16 seconds](https://ernestojost.github.io/tollbar/demo.png)
 
