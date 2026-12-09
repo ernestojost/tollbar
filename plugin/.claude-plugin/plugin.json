@@ -1,6 +1,6 @@
 {
   "name": "tollbar",
-  "version": "0.3.19",
+  "version": "0.3.20",
   "description": "Reviews what Claude Code changed before it says \"done\" and hands serious problems back to fix. Needs the tollbar CLI: npm install -g @ernestojost/tollbar",
   "author": { "name": "Ernesto Jost", "url": "https://github.com/ernestojost" },
   "homepage": "https://ernestojost.github.io/tollbar/guide.html#claude-code-plugin",
