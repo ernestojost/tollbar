@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { Config } from './config.ts';
 import { estimateTokens, renderDiff } from './context.ts';
 import { matchesAny } from './diff.ts';
+import { isSecretFile } from './rules/files.ts';
 import { t } from './i18n.ts';
 import { REQUEST_SCHEMA, requestSystem, requestVerifySystem, VERDICTS_SCHEMA } from './prompts.ts';
 import { fingerprint } from './rules/common.ts';
@@ -378,13 +379,13 @@ export interface ChangeSummary {
   shown: Set<string>;
 }
 
-/** Every file in the change, and the diff of the ones that fit (lockfiles, binaries and ignored files only by name). */
+/** Every file in the change, and the diff of the ones that fit (lockfiles, binaries, ignored files and files with secrets only by name). */
 export function changeSummary(all: FileDiff[], ignore: string[], before: Set<string>): ChangeSummary {
   const shown = new Set<string>();
   const diffs: string[] = [];
   let tokens = 0;
   for (const f of all) {
-    if (f.binary || matchesAny(f.path, ignore) || !f.hunks.length) continue;
+    if (f.binary || matchesAny(f.path, ignore) || isSecretFile(f.path) || !f.hunks.length) continue;
     const block = `<diff file="${f.path}" status="${f.status}">\n${escapeTags(renderDiff(f))}\n</diff>`;
     const n = estimateTokens(block);
     if (tokens + n > REQUEST_DIFF_TOKENS) continue;

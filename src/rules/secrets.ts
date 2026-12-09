@@ -17,7 +17,8 @@ export const SECRET_PATTERNS: SecretPattern[] = [
   { name: L('clave de Google', 'Google API key'), re: /\bAIza[0-9A-Za-z_-]{35}\b/ },
   { name: L('token de bot de Telegram', 'Telegram bot token'), re: /\b\d{8,10}:AA[A-Za-z0-9_-]{33}\b/ },
   { name: L('token de Slack', 'Slack token'), re: /\bxox[baprs]-[A-Za-z0-9-]{10,}\b/ },
-  { name: L('clave privada', 'private key'), re: /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----/ },
+  // The rest of the line goes too: a key kept in JSON has its whole body after the header, with \n escapes.
+  { name: L('clave privada', 'private key'), re: /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----[^\n]*/ },
   {
     name: L('contraseña o clave escrita en el código', 'password or key written in the code'),
     generic: true,
@@ -27,6 +28,19 @@ export const SECRET_PATTERNS: SecretPattern[] = [
 
 const PLACEHOLDER =
   /(your|tu[_-]?|xxx|example|ejemplo|changeme|cambiar|dummy|placeholder|test|fake|\*{3}|<[^>]*>|\$\{|%s|process\.env|getenv|env\(|os\.environ|import\.meta\.env)/i;
+
+/**
+ * Masked but not reported (as findings they would be noisy):
+ * - a line that is only base64, like the body of a private key (tollbar masks one line at a time, so
+ *   the header and the body are never seen together);
+ * - NAME=value or NAME: value, quoted or not, at the start of a line, where NAME is in capitals and says
+ *   it is a secret (.env-style files, docker-compose, shell scripts, Dockerfile ENV, Python settings);
+ * - PHP's define('DB_PASSWORD', '...'), as in wp-config.php.
+ */
+const BASE64_LINE = /^(\s*["'`]?)([A-Za-z0-9+/]{40,}={0,2})(["'`]?[\s,;+\\]*)$/gm;
+const ENV_SECRET =
+  /^(\s*(?:-\s*)?(?:export\s+|ENV\s+)?[A-Z0-9_]*(?:PASSWORD|PASSWD|SECRET|TOKEN|API_?KEY|ACCESS_?KEY|PRIVATE_?KEY|AUTH_?KEY|CLIENT_?SECRET|DB_?PASS)[A-Z0-9_]*\s*[=:]\s*["']?)([^\s"'#$][^\s"'#]{5,})/gm;
+const DEFINE_SECRET = /(define\(\s*['"][A-Z0-9_]*(?:PASSWORD|KEY|SALT|SECRET|TOKEN)[A-Z0-9_]*['"]\s*,\s*['"])([^'"]{6,})(['"])/g;
 
 /** Replaces anything that looks like a secret, so it is never sent to the AI or printed. */
 export function redactSecrets(text: string): string {
@@ -41,6 +55,18 @@ export function redactSecrets(text: string): string {
       return '[REDACTED]';
     });
   }
+  out = out.replace(BASE64_LINE, (match, pre: string, body: string, post: string) =>
+    /\d/.test(body) && /[a-z]/.test(body) && /[A-Z]/.test(body) ? `${pre}[REDACTED]${post}` : match,
+  );
+  out = out.replace(ENV_SECRET, (match, pre: string, value: string) =>
+    // a number (MAX_TOKENS=4096), a placeholder, or code (get_secret(), settings.SECRET) stays
+    /^\d+$/.test(value) || PLACEHOLDER.test(value) || /[()[\]]/.test(value) || /^[A-Za-z_]\w*(\.\w+)+$/.test(value)
+      ? match
+      : `${pre}[REDACTED]`,
+  );
+  out = out.replace(DEFINE_SECRET, (match, pre: string, value: string, post: string) =>
+    PLACEHOLDER.test(value) ? match : `${pre}[REDACTED]${post}`,
+  );
   return out;
 }
 

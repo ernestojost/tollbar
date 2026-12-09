@@ -1,5 +1,6 @@
 import { contextRanges, defName, estimateTokens, isCode } from './context.ts';
 import { matchesAny } from './diff.ts';
+import { isSecretFile } from './rules/files.ts';
 import type { GrepHit } from './git.ts';
 import { isTestFile } from './rules/common.ts';
 import { redactSecrets } from './rules/secrets.ts';
@@ -267,7 +268,7 @@ export function definitionIndex(hits: GrepHit[], names: Iterable<string>, ignore
   const byName = new Map<string, GrepHit[]>();
   const list = [...names];
   for (const h of hits) {
-    if (h.file.endsWith('.d.ts') || matchesAny(h.file, ignore)) continue;
+    if (h.file.endsWith('.d.ts') || matchesAny(h.file, ignore) || isSecretFile(h.file)) continue;
     for (const n of list) {
       if (h.text.includes(n) && isDefinitionOf(h.text, n)) byName.set(n, [...(byName.get(n) ?? []), h]);
     }

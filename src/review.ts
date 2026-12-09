@@ -6,6 +6,7 @@ import { loadConfig, type Config } from './config.ts';
 import { changedSymbols, estimateTokens, renderDiff, renderFileContext, renderUsages } from './context.ts';
 import { calledNames, definitionIndex, enclosingRanges, MAX_GREP_NAMES, partsAbout, renderDefinitions, renderMarked } from './definitions.ts';
 import { matchesAny, parseDiff, untrackedAsDiff } from './diff.ts';
+import { isSecretFile } from './rules/files.ts';
 import { commitMessages, getDiff, grepDefinitions, readFileAt, repoRoot, resolveRange, untrackedFiles, type GrepHit, type RangeOptions } from './git.ts';
 import { makeDriver } from './llm.ts';
 import { destination } from './destination.ts';
@@ -84,6 +85,8 @@ export interface DryRun {
   files: string[];
   /** Files too large for the AI. */
   left: string[];
+  /** Files that hold secrets or data (.env, keys, dumps, logs): only the rules see them. */
+  secretFiles: string[];
   /** Files the AI already reviewed exactly like this: their saved answer is reused, nothing is sent. */
   cached: string[];
   inputTokens: number;
@@ -437,7 +440,8 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
   }
 
   let driver: LlmDriver | null = null;
-  const aiTargets = opts.aiFiles ? files.filter((f) => opts.aiFiles!.has(f.path)) : files;
+  // Files that hold secrets or data (.env, keys, dumps, logs) are left to the rules: their content is never sent.
+  const aiTargets = files.filter((f) => !isSecretFile(f.path) && (!opts.aiFiles || opts.aiFiles.has(f.path)));
   if (opts.ai !== false && (aiTargets.length || (wantRequest && all.length))) {
     try {
       driver = makeDriver(config.ai);
@@ -461,7 +465,7 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
   }
 
   if (opts.dryRun && !driver) {
-    result.dryRun = { destination: destination(config), provider: config.ai.provider, model: config.ai.model, parts: 0, files: [], left: [], cached: [], inputTokens: 0, redacted: 0, extras: [], npmLookups: config.checkRegistry };
+    result.dryRun = { destination: destination(config), provider: config.ai.provider, model: config.ai.model, parts: 0, files: [], left: [], secretFiles: [], cached: [], inputTokens: 0, redacted: 0, extras: [], npmLookups: config.checkRegistry };
   }
 
   let aiFindings: Finding[] = [];
@@ -604,6 +608,7 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
         parts: batches.length,
         files: batches.flatMap((b) => b.files.map((f) => f.path)),
         left,
+        secretFiles: files.filter((f) => isSecretFile(f.path)).map((f) => f.path),
         cached: result.cachedFiles,
         inputTokens,
         costUsd: dryPrice ? estimateCost(dryPrice, { input: inputTokens, output: 4000 * batches.length + (ask ? 1500 : 0) }) : undefined,

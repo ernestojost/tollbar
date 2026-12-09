@@ -11,6 +11,8 @@ interface FilePattern {
   onlyAdded?: boolean;
   /** Only meaningful when reviewing a change, not when auditing the whole project. */
   changeOnly?: boolean;
+  /** Holds secrets or data, not code: flagged here, and its content is never sent to the AI. */
+  neverSent?: boolean;
 }
 
 const PATTERNS: FilePattern[] = [
@@ -21,6 +23,7 @@ const PATTERNS: FilePattern[] = [
     explanation: L('Los .env suelen tener contraseñas y claves. Si el repo se comparte o se filtra, quedan expuestas.', '.env files usually hold passwords and keys. If the repo is shared or leaks, they\'re exposed.'),
     fix: L('Sacalo del repo (git rm --cached), agregalo al .gitignore y cambiá las claves que tenía.', 'Remove it from the repo (git rm --cached), add it to .gitignore and rotate the keys it had.'),
     onlyAdded: true,
+    neverSent: true,
   },
   {
     re: /(^|\/)(id_rsa|id_ed25519|id_ecdsa)[^/]*$|\.(pem|key|p12|pfx|jks|keystore)$|(^|\/)\.htpasswd$/i,
@@ -29,6 +32,7 @@ const PATTERNS: FilePattern[] = [
     explanation: L('Con este archivo alguien puede entrar a un servidor o hacerse pasar por vos.', 'With this file someone can log into a server or impersonate you.'),
     fix: L('Sacalo del repo, agregalo al .gitignore y generá una clave nueva.', 'Remove it from the repo, add it to .gitignore and generate a new key.'),
     onlyAdded: true,
+    neverSent: true,
   },
   {
     re: /\.(sql|sql\.gz|dump|bak|backup)$/i,
@@ -37,6 +41,7 @@ const PATTERNS: FilePattern[] = [
     explanation: L('Los backups de base de datos suelen tener datos de usuarios, mails y contraseñas cifradas.', 'Database backups usually contain user data, emails and hashed passwords.'),
     fix: L('Guardalo fuera del repo y agregá la extensión al .gitignore.', 'Keep it outside the repo and add the extension to .gitignore.'),
     onlyAdded: true,
+    neverSent: true,
   },
   {
     re: /(^|\/)wp-config\.php$/i,
@@ -61,8 +66,16 @@ const PATTERNS: FilePattern[] = [
     explanation: L('Los logs pueden tener datos personales, rutas del servidor o errores con información sensible.', 'Logs can contain personal data, server paths or errors with sensitive information.'),
     fix: L('Sacalo del repo y agregá *.log al .gitignore.', 'Remove it from the repo and add *.log to .gitignore.'),
     onlyAdded: true,
+    neverSent: true,
   },
 ];
+
+const NEVER_SENT = PATTERNS.filter((p) => p.neverSent).map((p) => p.re);
+
+/** .env files, private keys and credentials, database dumps and logs: their content never goes to the AI. */
+export function isSecretFile(path: string): boolean {
+  return NEVER_SENT.some((re) => re.test(path));
+}
 
 export const sensitiveFilesRule: Rule = {
   id: 'sensitive-file',

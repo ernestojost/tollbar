@@ -29,6 +29,9 @@ diff --git a/img.png b/img.png
 Binary files a/img.png and b/img.png differ
 `;
 
+// Split so secret scanners (GitHub's, tollbar's own) don't take test data for a real private key.
+const PK = 'PRIVATE ' + 'KEY';
+
 test('parseDiff numbers added lines on the new side', () => {
   const files = parseDiff(DIFF);
   assert.equal(files.length, 3);
@@ -80,6 +83,32 @@ test('redactSecrets hides keys but keeps placeholders', () => {
   assert.equal(redactSecrets('k = "sk-ant-api03-abcdefghijklmnopqrstuvwxyz"'), 'k = "[REDACTED]"');
   assert.equal(redactSecrets(`$password = 'hunter2hunter2';`), `$password = '[REDACTED]';`);
   assert.equal(redactSecrets(`password: "your-password-here"`), `password: "your-password-here"`);
+});
+
+test('redactSecrets: the whole private key, env-style secrets with or without quotes, define(), and not code', () => {
+  const body = 'MIIEpAIBAAKCAQEA1x2y3z4w5v6u7t8s9r0q1p2o3n4m5l6k7j8i9h0g1f2e3d4c';
+  // tollbar masks one line at a time: the header and the body lines are masked separately
+  assert.equal(redactSecrets(`-----BEGIN RSA ${PK}-----`), '[REDACTED]');
+  assert.equal(redactSecrets(body), '[REDACTED]');
+  assert.equal(redactSecrets(`  "${body}" +`), '  "[REDACTED]" +');
+  assert.equal(redactSecrets(`{"private_key": "-----BEGIN ${PK}-----\\n${body}\\n-----END ${PK}-----\\n"}`), '{"private_key": "[REDACTED]');
+  assert.equal(redactSecrets('DB_PASSWORD=Sup3rS3cretValue'), 'DB_PASSWORD=[REDACTED]');
+  assert.equal(redactSecrets('      - POSTGRES_PASSWORD=Sup3rS3cretValue'), '      - POSTGRES_PASSWORD=[REDACTED]');
+  assert.equal(redactSecrets('export GITHUB_TOKEN=abc123def456'), 'export GITHUB_TOKEN=[REDACTED]');
+  assert.equal(redactSecrets("SECRET_KEY = 'django-insecure-9x8y7z6w'"), "SECRET_KEY = '[REDACTED]'");
+  assert.equal(redactSecrets("define('DB_PASSWORD', 'Wp-Pass-9876543');"), "define('DB_PASSWORD', '[REDACTED]');");
+  assert.equal(redactSecrets("define('AUTH_KEY', 'put your unique phrase here');"), "define('AUTH_KEY', 'put your unique phrase here');");
+  // left alone: numbers, placeholders, code, lowercase names, ordinary long words
+  for (const line of [
+    'MAX_TOKENS=4096',
+    'DB_PASSWORD=${DB_PASSWORD}',
+    'API_KEY=changeme',
+    'SECRET_KEY = get_secret()',
+    'SECRET_KEY = settings.SECRET_KEY',
+    'const password = req.body.password;',
+    'integrity: sha512-abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHIJ==',
+    'aVeryLongIdentifierWithoutAnyDigitsInItAtAllOk',
+  ]) assert.equal(redactSecrets(line), line, line);
 });
 
 function fileWith(path: string, lines: string[]): FileDiff {

@@ -1,4 +1,5 @@
 import { matchesAny } from './diff.ts';
+import { isSecretFile } from './rules/files.ts';
 import { grepWord } from './git.ts';
 import { redactSecrets } from './rules/secrets.ts';
 import type { FileDiff } from './types.ts';
@@ -166,7 +167,7 @@ export function renderUsages(root: string, file: FileDiff, symbols: string[], ig
   if (!isCode(file.path)) return '';
   for (const sym of symbols) {
     const hits = grepWord(root, sym, MAX_USAGES + 23)
-      .filter((h) => h.file !== file.path && !matchesAny(h.file, ignore))
+      .filter((h) => h.file !== file.path && !matchesAny(h.file, ignore) && !isSecretFile(h.file))
       .slice(0, MAX_USAGES);
     if (!hits.length) continue;
     out.push(`"${sym}" is used in:`);

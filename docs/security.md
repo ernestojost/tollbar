@@ -56,7 +56,8 @@ By default this runs only when the AI is Claude Code itself (the conversation is
 - To turn it off in one repository: `claude plugin disable tollbar@tollbar --scope local`. `TOLLBAR_HOOK_LOG=<file>` logs each call it makes.
 
 **What is not sent:**
-- **Secrets.** Before anything is sent, secrets that tollbar recognizes are replaced with `[REDACTED]`. That covers keys for Anthropic, OpenAI, AWS, GitHub, Stripe, Google, Telegram and Slack, private keys, and passwords or keys written in code.
+- **Files that hold secrets or data.** `.env` files, private keys and certificates (`id_rsa`, `.pem`, `.key`, `.p12`…), `.htpasswd`, database dumps and backups, and logs are checked by the rules only: their content never goes to the AI, not even as context for another file. `--dry-run` lists them under "Never sent".
+- **Secrets.** Before anything else is sent, secrets that tollbar recognizes are replaced with `[REDACTED]`. That covers keys for Anthropic, OpenAI, AWS, GitHub, Stripe, Google, Telegram and Slack; private keys, whole (a key pasted into code, or into JSON); passwords or keys written in code; settings in capitals whose name says they are secret, quoted or not (`DB_PASSWORD=…`, `- POSTGRES_PASSWORD=…`, `SECRET_KEY = '…'`); and PHP's `define('DB_PASSWORD', '…')`. A password written in a sentence, or under a name that doesn't say it is one, is not recognized.
 - **Large files.** Files too large for a review are left out and named in the result.
 - **Files outside the repository.** The settings can't point at them.
 

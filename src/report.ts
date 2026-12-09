@@ -180,6 +180,7 @@ export function dryRunLines(r: ReviewResult): string[] {
     );
     if (d.files.length) out.push(t(`  Archivos: ${d.files.join(', ')}`, `  Files: ${d.files.join(', ')}`));
     if (d.left.length) out.push(t(`  Quedan afuera (muy grandes): ${d.left.join(', ')}`, `  Left out (too large): ${d.left.join(', ')}`));
+    if (d.secretFiles.length) out.push(t(`  Nunca se mandan (secretos o datos; solo los ven las reglas): ${d.secretFiles.join(', ')}`, `  Never sent (secrets or data; only the rules see them): ${d.secretFiles.join(', ')}`));
     if (d.cached.length) out.push(t(`  Ya revisados así, no se vuelven a mandar: ${d.cached.join(', ')}`, `  Already reviewed as they are, not sent again: ${d.cached.join(', ')}`));
     if (d.extras.length) out.push(t(`  También va: ${d.extras.join(', ')}`, `  Also sent: ${d.extras.join(', ')}`));
     if (d.definitions) {
