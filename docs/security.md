@@ -30,12 +30,13 @@ The only things that leave the machine are listed below, and each one can be che
 **What is sent:**
 - the diff of the change being reviewed;
 - surrounding code of the changed files;
-- short excerpts of other files that use the functions or names that changed (found with `git grep`);
+- short excerpts of other files that use the functions or names that changed (found with `git grep`), never from files matched by `ignore`;
+- the current code of functions that the new lines call, when tollbar finds where they are defined (with `git grep`): at most 6 functions per changed file, 30 lines each, with the comment above them. These can come from files the change didn't touch. Files matched by `ignore` are never read for this, and recognized secrets are masked as everywhere else;
 - the commit messages of the change;
 - project instruction files, if present: `CLAUDE.md`, `AGENTS.md`, `.cursorrules`, `.github/copilot-instructions.md`, `.tollbar/rules.md`;
 - the project's list of recorded false alarms (`.tollbar/learnings.md`).
 
-If the AI reports something, a second call sends each finding back with a few lines of code around it, so it can try to disprove the finding.
+If the AI reports something, a second call sends each finding back with the whole function it is in, and the same definitions and uses, so it can try to disprove the finding. Every finding goes through it, in groups of 15.
 
 **What you asked the agent (Claude Code hook with AI, or `--task`).** To compare the request with the change, tollbar sends, in one extra call to the same AI:
 - the developer's last messages to the agent in that session: at most 12, about 8,000 characters;

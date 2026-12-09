@@ -377,6 +377,7 @@ export function renderMarkdown(resultsList) {
     const c = a.clean;
     const model = `${r.provider}${r.model ? `, ${r.model}` : ''}${r.models?.length ? ` (${r.models.join(', ')})` : ''}`;
     out.push('', `## ${r.date} · tollbar ${r.tollbar} (${r.commit}) · ${model} · ${r.runs} runs`, '');
+    if (r.note) out.push(r.note, '');
     out.push('| Planted bugs | Caught | In most runs |', '|---|---|---|');
     for (const key of GROUPS) {
       const x = g[key];

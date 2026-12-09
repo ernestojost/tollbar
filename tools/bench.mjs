@@ -4,7 +4,7 @@
 //
 //   npm run bench -- [--runs 3] [--provider claude-cli] [--model sonnet] [--effort high] [--config file]
 //                    [--label name] [--only id,id] [--set dev|holdout] [--no-ai] [--concurrency 3]
-//                    [--resume] [--verbose] [--show-holdout] [--publish]
+//                    [--resume] [--verbose] [--show-holdout] [--publish] [--note "what this run is"]
 //   npm run bench -- --compare a.json b.json
 //   npm run bench -- --rescore file.json [--verbose] [--show-holdout]
 //   npm run bench -- --md
@@ -32,6 +32,7 @@ const { values: o, positionals } = parseArgs({
     effort: { type: 'string' },
     config: { type: 'string' },
     label: { type: 'string' },
+    note: { type: 'string' },
     only: { type: 'string' },
     set: { type: 'string' },
     'no-ai': { type: 'boolean' },
@@ -252,6 +253,7 @@ const argv = process.argv.slice(2).filter((a) => a !== '--resume' && a !== '--pu
 const res = {
   schema: 1,
   label,
+  note: o.note,
   date,
   finishedAt: new Date().toISOString(),
   tollbar: version,
