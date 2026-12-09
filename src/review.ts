@@ -4,7 +4,7 @@ import { cacheDir, cacheGet, cacheKey, cachePrune, cachePut } from './cache.ts';
 import { join, resolve } from 'node:path';
 import { loadConfig, type Config } from './config.ts';
 import { changedSymbols, estimateTokens, renderDiff, renderFileContext, renderUsages } from './context.ts';
-import { calledNames, definitionIndex, enclosingRanges, MAX_GREP_NAMES, partsAbout, renderDefinitions, renderMarked } from './definitions.ts';
+import { calledNames, definitionIndex, enclosingRanges, MAX_GREP_NAMES, partsAbout, renderDefinitions, renderMarked, sameFileDefinitions } from './definitions.ts';
 import { matchesAny, parseDiff, untrackedAsDiff } from './diff.ts';
 import { isSecretFile } from './rules/files.ts';
 import { commitMessages, getDiff, grepDefinitions, readFileAt, repoRoot, resolveRange, untrackedFiles, type GrepHit, type RangeOptions } from './git.ts';
@@ -315,13 +315,17 @@ function verifyPrompt(items: Array<{ f: Finding; id: string }>, read: (p: string
     const block = blocks.get(path);
     const parts = [`<file path="${path}">`];
     let code = '';
+    let lines: string[] = [];
+    let ranges: Array<[number, number]> = [];
     if (content) {
-      const lines = content.split('\n');
-      const ranges = list.flatMap(({ f }) => enclosingRanges(lines, Math.min(lines.length - 1, Math.max(0, f.line - 1)), path));
+      lines = content.split('\n');
+      ranges = list.flatMap(({ f }) => enclosingRanges(lines, Math.min(lines.length - 1, Math.max(0, f.line - 1)), path));
       code = renderMarked(lines, ranges, new Set(block?.file.added.map((l) => l.n) ?? []));
       parts.push(`<code>\n${code}\n</code>`);
     }
-    const defs = partsAbout(block?.defsText ?? '', code, 'definitions');
+    // the reviewer's definitions about the shown code, plus same-file ones it left out (it saw the whole file)
+    const cross = partsAbout(block?.defsText ?? '', code, 'definitions');
+    const defs = [cross, sameFileDefinitions(path, lines, ranges, cross)].filter(Boolean).join('\n');
     const uses = partsAbout(block?.usagesText ?? '', code, 'usages');
     if (defs) parts.push(`<definitions>\n${defs}\n</definitions>`);
     if (uses) parts.push(`<usages>\n${uses}\n</usages>`);

@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { review } from '../src/review.ts';
-import { enclosingRanges, partsAbout, renderMarked } from '../src/definitions.ts';
+import { enclosingRanges, partsAbout, renderMarked, sameFileDefinitions } from '../src/definitions.ts';
 
 // A fake OpenAI-compatible AI. The reviewer answers `plan.findings`; the verifier records what it got
 // and drops the ids in `plan.drop` (or fails when its prompt has `plan.failOn`).
@@ -171,4 +171,38 @@ test('partsAbout: only the definitions and usages of names in the code shown', (
   const uses = '"half" is used in:\n  src/a.js:3: half(2)\n"double" is used in:\n  src/b.js:9: double(1)';
   assert.equal(partsAbout(uses, 'export function double(x) {', 'usages'), '"double" is used in:\n  src/b.js:9: double(1)');
   assert.equal(partsAbout('', 'x', 'usages'), '');
+});
+
+test('sameFileDefinitions: functions of the same file the shown code calls, from outside it; not ones already sent or shown', () => {
+  const lines = [
+    '/** A quest unlocks only after the one before it. */',
+    'function questSingle(player, id) {',
+    '  if (!player.done.includes(prev(id))) return [];',
+    '  return [id];',
+    '}',
+    'function prev(id) {',
+    '  return id;',
+    '}',
+    '',
+    'export function onCraft(player, item) {',
+    "  const ids = [...questSingle(player, 'q_' + item)];",
+    '  this.save(player);',
+    '  other.questSingle(player);',
+    '  return helper(ids);',
+    '}',
+    'function helper(ids) {',
+    '  return ids;',
+    '}',
+  ];
+  const ranges: Array<[number, number]> = [[9, 14]];
+  const out = sameFileDefinitions('src/core/achievements.js', lines, ranges, '');
+  assert.match(out, /^questSingle — src\/core\/achievements\.js:2\n    1│ \/\*\* A quest unlocks only after the one before it\. \*\/\n    2│ function questSingle\(player, id\) \{/);
+  assert.match(out, /helper — src\/core\/achievements\.js:16/);
+  assert.doesNotMatch(out, /^prev — /m, 'prev is called only inside questSingle, not in the code shown');
+  // already in the <definitions> the check gets: not repeated
+  const already = 'helper — lib/other.js:3\n    3│ function helper() {}';
+  assert.doesNotMatch(sameFileDefinitions('src/core/achievements.js', lines, ranges, already), /^helper — /m);
+  // shown already (inside the ranges): not repeated
+  assert.doesNotMatch(sameFileDefinitions('src/core/achievements.js', lines, [[9, 17]], ''), /^helper — /m);
+  assert.equal(sameFileDefinitions('README.md', lines, ranges, ''), '');
 });

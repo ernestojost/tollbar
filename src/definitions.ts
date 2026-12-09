@@ -98,6 +98,8 @@ function countArgs(s: string, open: number): number {
   return 1;
 }
 
+/** Text ending in a member access (`x.`, `?.`, `->`, `::`), but not a spread (`...f(`). */
+const MEMBER_BEFORE = /(?:(?<!\.)\.|\?\.|->|::)\s*$/;
 const CALL = /(?<![\w$])((?:[A-Za-z_$][\w$]*\s*(?:\.|\?\.|->|::)\s*)*)([A-Za-z_$][\w$]*)\s*\(/g;
 
 /**
@@ -117,7 +119,7 @@ export function calledNames(file: FileDiff): CalledName[] {
       const name = m[2];
       if (name.length < 3 || KEYWORDS.has(name) || name === own) continue;
       // `).end(` or `]?.then(`: a method of whatever came before, with no name to go by
-      const chained = /(?:\.|\?\.|->|::)\s*$/.test(code.slice(0, m.index));
+      const chained = MEMBER_BEFORE.test(code.slice(0, m.index));
       if (prefix || chained) {
         const receiver = chained ? '' : prefix.split(/\s*(?:\.|\?\.|->|::)\s*/)[0];
         if (GLOBAL_RECEIVERS.has(receiver)) continue;
@@ -284,6 +286,23 @@ export interface Definitions {
   sources: string[];
 }
 
+/** Renders the definition of `name` that starts at line `start` (0-based), with the comment above it. */
+function definitionRenderer(name: string, path: string, lines: string[], start: number): (max: number, head: number) => string {
+  const from = leadingComments(lines, start);
+  const end = blockEnd(lines, start, path);
+  return (max, head) => {
+    const count = end - from + 1;
+    const shown = count > max ? head : count;
+    const out = [`${name} — ${path}:${start + 1}`];
+    for (let i = from; i < from + shown; i++) {
+      const text = lines[i].length > 400 ? `${lines[i].slice(0, 400)}…` : lines[i];
+      out.push(`${String(i + 1).padStart(5)}│ ${redactSecrets(text)}`);
+    }
+    if (count > shown) out.push(`     │ ... [${count - shown} more lines]`);
+    return out.join('\n');
+  };
+}
+
 /** The <definitions> body for one changed file (empty when there is nothing to send). */
 export function renderDefinitions(
   file: FileDiff,
@@ -305,19 +324,7 @@ export function renderDefinitions(
     const lines = src.split('\n');
     const start = pick.line - 1;
     if (!lines[start] || !isDefinitionOf(lines[start], name)) continue;
-    const from = leadingComments(lines, start);
-    const end = blockEnd(lines, start, pick.file);
-    const render = (max: number, head: number) => {
-      const count = end - from + 1;
-      const shown = count > max ? head : count;
-      const out = [`${name} — ${pick.file}:${pick.line}`];
-      for (let i = from; i < from + shown; i++) {
-        const text = lines[i].length > 400 ? `${lines[i].slice(0, 400)}…` : lines[i];
-        out.push(`${String(i + 1).padStart(5)}│ ${redactSecrets(text)}`);
-      }
-      if (count > shown) out.push(`     │ ... [${count - shown} more lines]`);
-      return out.join('\n');
-    };
+    const render = definitionRenderer(name, pick.file, lines, start);
     let part = render(MAX_LINES, HEAD_LINES);
     if (tokens + estimateTokens(part) > MAX_TOKENS) {
       part = render(SHORT_LINES, SHORT_LINES);
@@ -394,6 +401,51 @@ export function renderMarked(lines: string[], ranges: Array<[number, number]>, a
       return out.join('\n');
     })
     .join('\n    ...\n');
+}
+
+/**
+ * For the second check, which sees only the function around each finding: the functions of the same
+ * file that the shown lines call but that sit outside them. The reviewer saw the whole file, so its
+ * <definitions> left them out, and without them the check could only call the finding speculative.
+ * `already` is the <definitions> text the check gets anyway (names in it are skipped).
+ */
+export function sameFileDefinitions(path: string, lines: string[], ranges: Array<[number, number]>, already: string): string {
+  if (!isCode(path)) return '';
+  const merged = mergeRanges(ranges);
+  const shown = (i: number) => merged.some(([a, b]) => i >= a && i <= b);
+  const have = new Set([...already.matchAll(/^([A-Za-z_$][\w$]*) — \S+:\d+$/gm)].map((m) => m[1]));
+  const names: string[] = [];
+  for (const [a, b] of merged) {
+    for (let i = a; i <= b && i < lines.length; i++) {
+      const code = codeOnly(lines[i], path);
+      const own = defName(lines[i]);
+      for (const m of code.matchAll(CALL)) {
+        const name = m[2];
+        if (name.length < 3 || KEYWORDS.has(name) || name === own || have.has(name) || names.includes(name)) continue;
+        // a plain call, or one on this/self: a method of another object is not defined in this file
+        const receiver = m[1] ? m[1].split(/\s*(?:\.|\?\.|->|::)\s*/)[0] : '';
+        const chained = MEMBER_BEFORE.test(code.slice(0, m.index));
+        if (chained || (m[1] && !SELF.has(receiver))) continue;
+        names.push(name);
+      }
+    }
+  }
+  const parts: string[] = [];
+  let tokens = 0;
+  for (const name of names) {
+    if (parts.length >= MAX_DEFS) break;
+    const start = lines.findIndex((l, i) => !shown(i) && isDefinitionOf(l, name));
+    if (start < 0) continue;
+    const render = definitionRenderer(name, path, lines, start);
+    let part = render(MAX_LINES, HEAD_LINES);
+    if (tokens + estimateTokens(part) > MAX_TOKENS) {
+      part = render(SHORT_LINES, SHORT_LINES);
+      if (tokens + estimateTokens(part) > MAX_TOKENS) break;
+    }
+    tokens += estimateTokens(part);
+    parts.push(part);
+  }
+  return parts.join('\n');
 }
 
 /** The parts of a <definitions> or <usages> text about names that appear in `code`. */
