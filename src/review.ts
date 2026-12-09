@@ -4,7 +4,7 @@ import { cacheDir, cacheGet, cacheKey, cachePrune, cachePut } from './cache.ts';
 import { join, resolve } from 'node:path';
 import { loadConfig, type Config } from './config.ts';
 import { changedSymbols, estimateTokens, renderDiff, renderFileContext, renderUsages } from './context.ts';
-import { calledNames, definitionIndex, MAX_GREP_NAMES, renderDefinitions } from './definitions.ts';
+import { calledNames, definitionIndex, enclosingRanges, MAX_GREP_NAMES, partsAbout, renderDefinitions, renderMarked } from './definitions.ts';
 import { matchesAny, parseDiff, untrackedAsDiff } from './diff.ts';
 import { commitMessages, getDiff, grepDefinitions, readFileAt, repoRoot, resolveRange, untrackedFiles, type GrepHit, type RangeOptions } from './git.ts';
 import { makeDriver } from './llm.ts';
@@ -153,7 +153,10 @@ export interface ReviewResult {
 
 const BATCH_TOKENS = 60_000;
 const MAX_BATCHES = 6;
-const MAX_VERIFY = 15;
+/** The second check goes in groups: up to 15 findings or 30k tokens each, at most 4 groups. */
+const VERIFY_BATCH = 15;
+const VERIFY_BATCH_TOKENS = 30_000;
+const MAX_VERIFY_BATCHES = 4;
 const MAX_UNTRACKED_BYTES = 512 * 1024;
 
 function readRepoText(root: string, names: string[], maxChars: number): string {
@@ -182,6 +185,9 @@ interface Block {
   /** Files whose functions went in <definitions> (empty when none did). */
   defs: string[];
   defCount: number;
+  /** The <definitions> and <usages> texts the reviewer saw: the second check gets the same. */
+  defsText: string;
+  usagesText: string;
 }
 
 /**
@@ -204,8 +210,8 @@ function renderBlock(root: string, f: FileDiff, read: (p: string) => string | nu
     (ctxText ? `\n<file path="${f.path}" version="new">\n${ctxText}\n</file>` : '') +
     (usages ? `\n<usages>\n${usages}\n</usages>` : '') +
     (defs.text ? `\n<definitions>\n${defs.text}\n</definitions>` : '');
-  if (estimateTokens(withCtx) <= BATCH_TOKENS) return { file: f, text: withCtx, defs: defs.sources, defCount: defs.count };
-  const none = { file: f, defs: [], defCount: 0 };
+  if (estimateTokens(withCtx) <= BATCH_TOKENS) return { file: f, text: withCtx, defs: defs.sources, defCount: defs.count, defsText: defs.text, usagesText: usages };
+  const none = { file: f, defs: [], defCount: 0, defsText: '', usagesText: '' };
   if (estimateTokens(block) > BATCH_TOKENS) return { ...none, text: block.slice(0, BATCH_TOKENS * 3) + '\n[diff clipped: too long]\n</diff>' };
   return { ...none, text: block };
 }
@@ -292,15 +298,53 @@ function validate(raw: any, batch: Batch, read: (p: string) => string | null): {
   };
 }
 
-function codeWindow(read: (p: string) => string | null, f: Finding, radius = 12): string {
-  const content = read(f.file);
-  if (!content) return '';
-  const lines = content.split('\n');
-  const from = Math.max(0, f.line - 1 - radius);
-  const to = Math.min(lines.length - 1, f.line - 1 + radius);
+/**
+ * What the second check reads, file by file: the whole function around each finding (new version,
+ * "+" on the lines the change added), the definitions and usages the reviewer saw for the names in
+ * it, and the findings. `ids` are the findings' global ids (h0, h1...).
+ */
+function verifyPrompt(items: Array<{ f: Finding; id: string }>, read: (p: string) => string | null, blocks: Map<string, Block>): string {
+  const byFile = new Map<string, Array<{ f: Finding; id: string }>>();
+  for (const it of items) byFile.set(it.f.file, [...(byFile.get(it.f.file) ?? []), it]);
   const out: string[] = [];
-  for (let i = from; i <= to; i++) out.push(`${String(i + 1).padStart(5)}│ ${redactSecrets(lines[i])}`);
-  return out.join('\n');
+  for (const [path, list] of byFile) {
+    const content = read(path);
+    const block = blocks.get(path);
+    const parts = [`<file path="${path}">`];
+    let code = '';
+    if (content) {
+      const lines = content.split('\n');
+      const ranges = list.flatMap(({ f }) => enclosingRanges(lines, Math.min(lines.length - 1, Math.max(0, f.line - 1)), path));
+      code = renderMarked(lines, ranges, new Set(block?.file.added.map((l) => l.n) ?? []));
+      parts.push(`<code>\n${code}\n</code>`);
+    }
+    const defs = partsAbout(block?.defsText ?? '', code, 'definitions');
+    const uses = partsAbout(block?.usagesText ?? '', code, 'usages');
+    if (defs) parts.push(`<definitions>\n${defs}\n</definitions>`);
+    if (uses) parts.push(`<usages>\n${uses}\n</usages>`);
+    for (const { f, id } of list) {
+      parts.push(`<finding id="${id}">\n${f.file}:${f.line} [${f.severity}/${f.category}] ${f.title}\n${f.explanation}\nQuote: ${f.evidence ?? ''}\n</finding>`);
+    }
+    parts.push('</file>');
+    out.push(parts.join('\n'));
+  }
+  return out.join('\n\n');
+}
+
+/** Splits the findings to check into groups of up to 15 (and 30k tokens), keeping each file's together when it fits. */
+function verifyBatches(items: Array<{ f: Finding; id: string }>, render: (xs: Array<{ f: Finding; id: string }>) => string): Array<Array<{ f: Finding; id: string }>> {
+  const sorted = [...items].sort((a, b) => (a.f.file < b.f.file ? -1 : a.f.file > b.f.file ? 1 : 0));
+  const out: Array<Array<{ f: Finding; id: string }>> = [];
+  for (let i = 0; i < sorted.length; i += VERIFY_BATCH) out.push(sorted.slice(i, i + VERIFY_BATCH));
+  // a group too long for one call is halved until it fits (or holds one finding)
+  for (let i = 0; i < out.length; i++) {
+    while (out[i].length > 1 && estimateTokens(render(out[i])) > VERIFY_BATCH_TOKENS) {
+      const half = Math.ceil(out[i].length / 2);
+      out.splice(i + 1, 0, out[i].slice(half));
+      out[i] = out[i].slice(0, half);
+    }
+  }
+  return out;
 }
 
 export async function review(opts: ReviewOptions): Promise<ReviewResult> {
@@ -468,7 +512,9 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
     const blocks: Block[] = aiTargets.map((f) => renderBlock(root, f, read, defIndex, config.ignore));
     // A file the AI already reviewed exactly like this (same block, prompt, rules, learnings, model) is not sent again.
     const cacheAt = opts.cache !== false && config.cache ? cacheDir(root) : undefined;
-    const keys = new Map(blocks.map((b) => [b.file.path, cacheKey([llm.name, config.ai.command, config.ai.baseUrl, config.ai.effort, config.ai.verify, system, prefix, b.text])]));
+    // the verifier's prompt is part of it: a new one re-checks what an older one let through
+    const verifyText = config.ai.verify ? verifySystem(config.language) : '';
+    const keys = new Map(blocks.map((b) => [b.file.path, cacheKey([llm.name, config.ai.command, config.ai.baseUrl, config.ai.effort, config.ai.verify, system, prefix, verifyText, b.text])]));
     const reused = new Map<string, Finding[]>();
     if (cacheAt) {
       for (const b of blocks) {
@@ -659,29 +705,55 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
     let verified = true;
     if (config.ai.verify && aiFindings.length) {
       progress(t(`Verificando ${aiFindings.length} hallazgos de la IA…`, `Verifying ${aiFindings.length} AI findings…`));
-      const toVerify = aiFindings.slice(0, MAX_VERIFY);
-      const prompt = toVerify
-        .map(
-          (f, i) =>
-            `<finding id="h${i}">\n${f.file}:${f.line} [${f.severity}/${f.category}] ${f.title}\n${f.explanation}\nQuote: ${f.evidence ?? ''}\n</finding>\n<code file="${f.file}">\n${codeWindow(read, f)}\n</code>`,
-        )
-        .join('\n\n');
-      try {
-        const data = await call(verifySystem(config.language), '', prompt, VERDICTS_SCHEMA as unknown as Record<string, unknown>, 'verify');
-        const verdicts = new Map<string, { keep: boolean; reason: string }>();
-        for (const v of Array.isArray(data?.verdicts) ? data.verdicts : []) verdicts.set(String(v.id), v);
-        aiFindings = aiFindings.filter((f, i) => {
-          const v = i < toVerify.length ? verdicts.get(`h${i}`) : undefined;
+      const byPath = new Map(blocks.map((b) => [b.file.path, b]));
+      const items = aiFindings.map((f, i) => ({ f, id: `h${i}` }));
+      // More than 4 groups' worth (rare): the most severe are checked; of the rest, major and worse
+      // stay with a note and minor ones go, so nothing passes unchecked without anyone knowing.
+      const cap = VERIFY_BATCH * MAX_VERIFY_BATCHES;
+      const ordered = [...items].sort((a, b) => SEVERITY_RANK[b.f.severity] - SEVERITY_RANK[a.f.severity]);
+      const checked = new Set(ordered.slice(0, cap).map((x) => x.id));
+      const unchecked = items.filter((x) => !checked.has(x.id));
+      const groups = verifyBatches(items.filter((x) => checked.has(x.id)), (xs) => verifyPrompt(xs, read, byPath));
+      const verdicts = new Map<string, { keep: boolean; reason: string }>();
+      let nextGroup = 0;
+      const verifier = async () => {
+        while (nextGroup < groups.length) {
+          const g = groups[nextGroup++];
+          try {
+            const data = await call(verifySystem(config.language), '', verifyPrompt(g, read, byPath), VERDICTS_SCHEMA as unknown as Record<string, unknown>, 'verify');
+            for (const v of Array.isArray(data?.verdicts) ? data.verdicts : []) verdicts.set(String(v.id), v);
+          } catch (err) {
+            // that group's findings stay, and nothing is cached
+            verified = false;
+            result.aiErrors.push(t(`verificación: ${(err as Error).message}`, `verification: ${(err as Error).message}`));
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(config.ai.concurrency, groups.length) }, verifier));
+      const skippedMajor = unchecked.filter((x) => SEVERITY_RANK[x.f.severity] >= SEVERITY_RANK.major);
+      if (skippedMajor.length) {
+        result.notes.push(
+          t(
+            `${skippedMajor.length} ${skippedMajor.length === 1 ? 'hallazgo no se verificó' : 'hallazgos no se verificaron'} dos veces (demasiados en un solo cambio).`,
+            `${skippedMajor.length} ${skippedMajor.length === 1 ? 'finding was' : 'findings were'} not double-checked (too many in one change).`,
+          ),
+        );
+      }
+      aiFindings = items
+        .filter(({ f, id }) => {
+          if (!checked.has(id)) {
+            if (SEVERITY_RANK[f.severity] >= SEVERITY_RANK.major) return true;
+            result.dropped.push({ finding: f, reason: t('sin verificar: demasiados hallazgos', 'not double-checked: too many findings'), stage: 'verify' });
+            return false;
+          }
+          const v = verdicts.get(id);
           if (v && v.keep === false) {
             result.dropped.push({ finding: f, reason: t(`verificación: ${v.reason}`, `verification: ${v.reason}`), stage: 'verify' });
             return false;
           }
           return true;
-        });
-      } catch (err) {
-        verified = false;
-        result.aiErrors.push(t(`verificación: ${(err as Error).message}`, `verification: ${(err as Error).message}`));
-      }
+        })
+        .map(({ f }) => f);
     }
 
     // Remember what the AI concluded for each file it was sent (after verification), so the next

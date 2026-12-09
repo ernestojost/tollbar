@@ -196,10 +196,11 @@ export function blockEnd(lines: string[], start: number, path: string): number {
       }
       if (c === '/' && s[k + 1] === '/') break;
       if (c === '"' || c === "'" || c === '`') quote = c;
-      // braces inside the parameters ({ a, b } = {}) are not the body
+      // braces inside the parameters ({ a, b } = {}) are not the body; a callback's body
+      // (`get('/', async (req, res) => {`) opens after "=>" or ")" while the call's "(" is still open
       else if (c === '(' && !opened) parens++;
       else if (c === ')' && !opened) parens--;
-      else if (c === '{' && !opened && parens > 0) continue;
+      else if (c === '{' && !opened && parens > 0 && !/(=>|\))\s*$/.test(s.slice(0, k))) continue;
       else if (c === '}' && !opened && parens > 0) continue;
       else if (c === '{') {
         depth++;
@@ -326,4 +327,86 @@ export function renderDefinitions(
     if (!sources.includes(pick.file)) sources.push(pick.file);
   }
   return { text: parts.join('\n'), count: parts.length, sources };
+}
+
+// ---------------------------------------------------------------------------
+// The second check (verify): the whole function around each finding, with the added lines marked.
+
+const ENCLOSING_LOOKBACK = 80;
+const BIG_FUNCTION = 80;
+const AROUND_BIG = 25;
+const AROUND_LOOSE = 15;
+
+/** Lines that start a function, a method or a callback with a body (any name). */
+const DEF_START = [
+  /\bfunction\b\s*\*?\s*&?[\w$]*\s*\(/,
+  /\b(?:const|let|var)\s+[A-Za-z_$][\w$]*\s*(?::[^=]+)?=\s*(?:async\s*)?(?:function\b|\([^)]*\)\s*(?::[^=]+)?=>|[A-Za-z_$][\w$]*\s*=>)/,
+  /^\s*(?:(?:export|public|private|protected|static|async|override)\s+)*(?!(?:if|for|while|switch|catch|return|else|do|try)\b)[A-Za-z_$][\w$]*\s*(?:<[^>]*>)?\([^;]*\)[^;]*\{\s*$/,
+  /^\s*(?:async\s+)?def\s+\w+\s*\(/,
+  /\bfunc\s+(?:\([^)]*\)\s*)?\w+\s*\(/,
+  /=>\s*\{\s*$/,
+];
+
+const startsDefinition = (line: string) => DEF_START.some((re) => re.test(line));
+
+/**
+ * The lines (0-based, inclusive) to show around line `idx`: the biggest function of up to 80 lines
+ * that contains it, found within the 80 lines above. A longer one: its first line plus 25 lines
+ * around. None: 15 lines around.
+ */
+export function enclosingRanges(lines: string[], idx: number, path: string): Array<[number, number]> {
+  const last = lines.length - 1;
+  let fit: [number, number] | null = null;
+  let inner: number | null = null;
+  for (let i = idx; i >= Math.max(0, idx - ENCLOSING_LOOKBACK); i--) {
+    if (!startsDefinition(lines[i] ?? '')) continue;
+    const end = blockEnd(lines, i, path);
+    if (end < idx) continue;
+    inner ??= i;
+    if (end - i + 1 <= BIG_FUNCTION) fit = [i, end];
+  }
+  if (fit) return [fit];
+  if (inner !== null) return [[inner, inner], [Math.max(inner + 1, idx - AROUND_BIG), Math.min(last, idx + AROUND_BIG)]];
+  return [[Math.max(0, idx - AROUND_LOOSE), Math.min(last, idx + AROUND_LOOSE)]];
+}
+
+/** Joins overlapping or touching ranges. */
+export function mergeRanges(ranges: Array<[number, number]>): Array<[number, number]> {
+  const out: Array<[number, number]> = [];
+  for (const [a, b] of [...ranges].sort((x, y) => x[0] - y[0])) {
+    const prev = out[out.length - 1];
+    if (prev && a <= prev[1] + 1) prev[1] = Math.max(prev[1], b);
+    else out.push([a, b]);
+  }
+  return out;
+}
+
+/** Numbered lines with "+" on the ones the change added or modified; "..." between ranges. */
+export function renderMarked(lines: string[], ranges: Array<[number, number]>, added: Set<number>): string {
+  return mergeRanges(ranges)
+    .map(([a, b]) => {
+      const out: string[] = [];
+      for (let i = a; i <= b && i < lines.length; i++) {
+        const text = lines[i].length > 400 ? `${lines[i].slice(0, 400)}…` : lines[i];
+        out.push(`${added.has(i + 1) ? '+' : ' '}${String(i + 1).padStart(4)}│ ${redactSecrets(text)}`);
+      }
+      return out.join('\n');
+    })
+    .join('\n    ...\n');
+}
+
+/** The parts of a <definitions> or <usages> text about names that appear in `code`. */
+export function partsAbout(text: string, code: string, kind: 'definitions' | 'usages'): string {
+  if (!text) return '';
+  const head = kind === 'definitions' ? /^([A-Za-z_$][\w$]*) — \S+:\d+$/ : /^"([A-Za-z_$][\w$]*)" is used in:$/;
+  const parts: Array<{ name: string; lines: string[] }> = [];
+  for (const line of text.split('\n')) {
+    const m = head.exec(line);
+    if (m) parts.push({ name: m[1], lines: [line] });
+    else parts[parts.length - 1]?.lines.push(line);
+  }
+  return parts
+    .filter((p) => new RegExp(`(?<![\\w$])${esc(p.name)}(?![\\w$])`).test(code))
+    .map((p) => p.lines.join('\n'))
+    .join('\n');
 }
