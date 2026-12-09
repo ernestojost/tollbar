@@ -71,7 +71,7 @@ tollbar · changes since the last deploy (cf9bf9b) + uncommitted · 1 file, +131
 
 Cases 2 and 3 come from `tollbar eval` runs over 12 "fix" commits per project. tollbar caught 2 or 3 per project; the rest slipped through. Many of those fixes were layout, copy or game balance, which no review of the code can judge. Some were real bugs tollbar didn't see.
 
-Run `tollbar eval` on your own repo before trusting it, and read the misses one by one.
+Run `tollbar eval` on your own repo before trusting it, and read the misses one by one. Every miss on these two projects, and why tollbar couldn't see it: [What tollbar doesn't see](blind-spots.md).
 
 ## Tried on purpose: an agent fixes its own XSS
 
