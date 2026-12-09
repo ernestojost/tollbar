@@ -10,16 +10,42 @@ This file is generated from the raw results in [bench/results/](../bench/results
 
 ## Summary
 
-| | haiku<br>claude-haiku-4-5-20251001<br>tollbar 0.3.19 (d0561be) | release<br>claude-sonnet-5-5<br>tollbar 0.3.19 (fc9678c) | release<br>claude-sonnet-5-5<br>tollbar 0.3.18 (a917617) | a7<br>claude-sonnet-5-5<br>tollbar 0.3.17 (fbd2802) | baseline-haiku<br>claude-haiku-4-5-20251001<br>tollbar 0.3.17 (ce79957) | baseline-b<br>claude-sonnet-5-5<br>tollbar 0.3.17 (ce79957) | baseline-a<br>claude-sonnet-5-5<br>tollbar 0.3.17 (ce79957) |
-|---|---|---|---|---|---|---|---|
-| A rule sees it (9) | 9 of 9 | 9 of 9 | 9 of 9 | 9 of 9 | 9 of 9 | 9 of 9 | 9 of 9 |
-| Visible in the change (10) | 27 of 30 | 30 of 30 | 29 of 30 | 30 of 30 | 26 of 30 | 30 of 30 | 30 of 30 |
-| Needs the code of a function it calls (12) | 36 of 36 | 36 of 36 | 36 of 36 | 6 of 36 | 8 of 36 | 12 of 36 | 11 of 36 |
-| Needs the callers of what changed (2) | 1 of 6 | 6 of 6 | 6 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 |
-| False alarms on clean changes | 7 (7 blocking) | 5 (1 blocking) | 8 (5 blocking) | 10 (6 blocking) | 10 (9 blocking) | 11 (8 blocking) | 9 (6 blocking) |
-| Planted bugs the second check dropped | 0 | 0 | 1 | 36 | 14 | 11 | 11 |
-| Input tokens | 614k | 703k | 690k | 689k | 540k | 615k | 610k |
-| Seconds per change (median) | 59 | 8 | 8 | 9 | 79 | 9 | 9 |
+| | release<br>claude-sonnet-5-5<br>tollbar 0.3.21 (7ba0295) | haiku<br>claude-haiku-4-5-20251001<br>tollbar 0.3.19 (d0561be) | release<br>claude-sonnet-5-5<br>tollbar 0.3.19 (fc9678c) | release<br>claude-sonnet-5-5<br>tollbar 0.3.18 (a917617) | a7<br>claude-sonnet-5-5<br>tollbar 0.3.17 (fbd2802) | baseline-haiku<br>claude-haiku-4-5-20251001<br>tollbar 0.3.17 (ce79957) | baseline-b<br>claude-sonnet-5-5<br>tollbar 0.3.17 (ce79957) | baseline-a<br>claude-sonnet-5-5<br>tollbar 0.3.17 (ce79957) |
+|---|---|---|---|---|---|---|---|---|
+| A rule sees it (9) | 9 of 9 | 9 of 9 | 9 of 9 | 9 of 9 | 9 of 9 | 9 of 9 | 9 of 9 | 9 of 9 |
+| Visible in the change (10) | 30 of 30 | 27 of 30 | 30 of 30 | 29 of 30 | 30 of 30 | 26 of 30 | 30 of 30 | 30 of 30 |
+| Needs the code of a function it calls (12) | 36 of 36 | 36 of 36 | 36 of 36 | 36 of 36 | 6 of 36 | 8 of 36 | 12 of 36 | 11 of 36 |
+| Needs the callers of what changed (2) | 6 of 6 | 1 of 6 | 6 of 6 | 6 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 |
+| False alarms on clean changes | 6 (0 blocking) | 7 (7 blocking) | 5 (1 blocking) | 8 (5 blocking) | 10 (6 blocking) | 10 (9 blocking) | 11 (8 blocking) | 9 (6 blocking) |
+| Planted bugs the second check dropped | 0 | 0 | 0 | 1 | 36 | 14 | 11 | 11 |
+| Input tokens | 708k | 614k | 703k | 690k | 689k | 540k | 615k | 610k |
+| Seconds per change (median) | 8 | 59 | 8 | 8 | 9 | 79 | 9 | 9 |
+
+## 2026-12-09 · tollbar 0.3.21 (7ba0295) · claude-cli, sonnet (claude-sonnet-5-5) · 3 runs
+
+0.3.21: the second check also sees same-file functions the flagged code calls
+
+| Planted bugs | Caught | In most runs |
+|---|---|---|
+| A rule sees it (9) | 9 of 9, no AI | 9 of 9 |
+| Visible in the change (10) | 30 of 30 | 10 of 10 |
+| Needs the code of a function it calls (12) | 36 of 36 | 12 of 12 |
+| Needs the callers of what changed (2) | 6 of 6 | 2 of 2 |
+
+| Clean changes (12, 3 runs each) | Result |
+|---|---|
+| False alarms | 6, in 6 of 36 reviews |
+| Clean changes blocked (major or worse) | 0 of 36 |
+| …of those, on the "same change, other helper" twins | 0 of 21 |
+
+| Second check | Result |
+|---|---|
+| Planted bugs the reviewer reported and it dropped | 0 |
+| False alarms it removed | 5 |
+
+Cost: 168 AI calls, 708k input and 53k output tokens, 8 s per change (median), 5 min in total. API-equivalent cost reported by Claude Code: US$2.79 (nothing is charged on a subscription).
+Reproduce: `git checkout 7ba0295 && npm ci && npm run bench -- --runs 3 --label release --note 0.3.21: the second check also sees same-file functions the flagged code calls`
+Raw results, every finding included: [bench/results/2026-12-09_claude-cli_sonnet_0.3.21_7ba0295_release.json](../bench/results/2026-12-09_claude-cli_sonnet_0.3.21_7ba0295_release.json)
 
 ## 2026-12-09 · tollbar 0.3.19 (d0561be) · claude-cli, haiku (claude-haiku-4-5-20251001) · 3 runs
 

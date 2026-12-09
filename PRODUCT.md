@@ -44,7 +44,7 @@ Name: tollbar (a toll barrier: code passes or it doesn't). Voice: direct, calm, 
 - Real product output formats: `src/report.ts` (terminal and markdown), `src/github.ts` (PR comments).
 - Real rule catalog: `src/rules/*.ts`.
 - Measured (small, honest) results: on one real repo, `tollbar eval` caught 2 of 8 historical bug fixes; most misses were visual/content fixes no review can see.
-- Benchmark (2026-12-09, docs/benchmark.md): 33 small changes with planted bugs, Sonnet, 3 runs. 0.3.19 caught 36 of 36 bugs that need a called function's code (0.3.17: 11-12), 5 false alarms in 36 clean reviews, 1 blocking (0.3.17: 6-8 blocking). Planted by us: never present it as real-world accuracy.
+- Benchmark (2026-12-09, docs/benchmark.md): 33 small changes with planted bugs, Sonnet, 3 runs. 0.3.21 caught 36 of 36 bugs that need a called function's code (0.3.17: 11-12), 6 false alarms in 36 clean reviews, none blocking (0.3.17: 6-8 blocking). Planted by us: never present it as real-world accuracy.
 - None of: testimonials, user counts, stars, company logos. Do not fabricate any.
 
 ## Product Principles
