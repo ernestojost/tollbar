@@ -4,8 +4,9 @@ import { cacheDir, cacheGet, cacheKey, cachePrune, cachePut } from './cache.ts';
 import { join, resolve } from 'node:path';
 import { loadConfig, type Config } from './config.ts';
 import { changedSymbols, estimateTokens, renderDiff, renderFileContext, renderUsages } from './context.ts';
+import { calledNames, definitionIndex, MAX_GREP_NAMES, renderDefinitions } from './definitions.ts';
 import { matchesAny, parseDiff, untrackedAsDiff } from './diff.ts';
-import { commitMessages, getDiff, readFileAt, repoRoot, resolveRange, untrackedFiles, type RangeOptions } from './git.ts';
+import { commitMessages, getDiff, grepDefinitions, readFileAt, repoRoot, resolveRange, untrackedFiles, type GrepHit, type RangeOptions } from './git.ts';
 import { makeDriver } from './llm.ts';
 import { destination } from './destination.ts';
 import { FINDINGS_SCHEMA, reviewSystem, VERDICTS_SCHEMA, verifySystem } from './prompts.ts';
@@ -95,6 +96,8 @@ export interface DryRun {
   npmLookups: boolean;
   /** What was asked, sent in one extra call to compare it with the change. */
   request?: { source: RequestInput['source']; messages: number; chars: number; tokens: number };
+  /** The code of functions the change calls, sent along (how many, and from which files). */
+  definitions?: { count: number; files: string[] };
 }
 
 export interface ReviewResult {
@@ -176,21 +179,35 @@ interface Batch {
 interface Block {
   file: FileDiff;
   text: string;
+  /** Files whose functions went in <definitions> (empty when none did). */
+  defs: string[];
+  defCount: number;
 }
 
-/** What the AI gets for one file: its diff, the new version around the changes, and where the changed symbols are used. */
-function renderBlock(root: string, f: FileDiff, read: (p: string) => string | null): string {
+/**
+ * What the AI gets for one file: its diff, the new version around the changes, where the changed
+ * symbols are used, and the code of the functions the new lines call.
+ */
+function renderBlock(root: string, f: FileDiff, read: (p: string) => string | null, defIndex: Map<string, GrepHit[]>, ignore: string[]): Block {
   const content = read(f.path);
   const block = `<diff file="${f.path}" status="${f.status}">\n${renderDiff(f)}\n</diff>`;
   const ctxText = renderFileContext(f, content);
-  const usages = renderUsages(root, f, changedSymbols(f, content));
+  const usages = renderUsages(root, f, changedSymbols(f, content), ignore);
+  let defs: { text: string; count: number; sources: string[] } = { text: '', count: 0, sources: [] };
+  try {
+    defs = renderDefinitions(f, content, defIndex, read);
+  } catch {
+    // not a parser: on odd code the block goes without definitions, never fails the review
+  }
   const withCtx =
     block +
     (ctxText ? `\n<file path="${f.path}" version="new">\n${ctxText}\n</file>` : '') +
-    (usages ? `\n<usages>\n${usages}\n</usages>` : '');
-  if (estimateTokens(withCtx) <= BATCH_TOKENS) return withCtx;
-  if (estimateTokens(block) > BATCH_TOKENS) return block.slice(0, BATCH_TOKENS * 3) + '\n[diff clipped: too long]\n</diff>';
-  return block;
+    (usages ? `\n<usages>\n${usages}\n</usages>` : '') +
+    (defs.text ? `\n<definitions>\n${defs.text}\n</definitions>` : '');
+  if (estimateTokens(withCtx) <= BATCH_TOKENS) return { file: f, text: withCtx, defs: defs.sources, defCount: defs.count };
+  const none = { file: f, defs: [], defCount: 0 };
+  if (estimateTokens(block) > BATCH_TOKENS) return { ...none, text: block.slice(0, BATCH_TOKENS * 3) + '\n[diff clipped: too long]\n</diff>' };
+  return { ...none, text: block };
 }
 
 function buildBatches(blocks: Block[], progress: (m: string) => void): { batches: Batch[]; left: string[] } {
@@ -439,7 +456,16 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
       .filter(Boolean)
       .join('\n\n');
     const system = reviewSystem(config.language);
-    const blocks: Block[] = aiTargets.map((f) => ({ file: f, text: renderBlock(root, f, read) }));
+    // Where the functions the new lines call are defined: one git grep for the whole review.
+    let defIndex = new Map<string, GrepHit[]>();
+    try {
+      const called = new Set(aiTargets.flatMap((f) => calledNames(f).map((n) => n.name)));
+      const names = [...called].slice(0, MAX_GREP_NAMES);
+      defIndex = definitionIndex(grepDefinitions(root, range, names), names, config.ignore);
+    } catch {
+      // without it the review goes as before 0.3.18
+    }
+    const blocks: Block[] = aiTargets.map((f) => renderBlock(root, f, read, defIndex, config.ignore));
     // A file the AI already reviewed exactly like this (same block, prompt, rules, learnings, model) is not sent again.
     const cacheAt = opts.cache !== false && config.cache ? cacheDir(root) : undefined;
     const keys = new Map(blocks.map((b) => [b.file.path, cacheKey([llm.name, config.ai.command, config.ai.baseUrl, config.ai.effort, config.ai.verify, system, prefix, b.text])]));
@@ -539,6 +565,11 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
         extras: [...(rulesText ? config.rulesFiles.filter((f) => existsSync(join(root, f))) : []), ...(learnings ? [config.learningsFile] : [])],
         npmLookups: config.checkRegistry,
         request: ask && request ? { source: request.source, messages: request.messages.length, chars: requestChars(request), tokens: askTokens } : undefined,
+        definitions: (() => {
+          const sent = new Set(batches.flatMap((b) => b.files.map((f) => f.path)));
+          const used = blocks.filter((b) => sent.has(b.file.path) && b.defCount);
+          return used.length ? { count: used.reduce((n, b) => n + b.defCount, 0), files: [...new Set(used.flatMap((b) => b.defs))] } : undefined;
+        })(),
       };
       if (opts.dumpFile) {
         writeFileSync(

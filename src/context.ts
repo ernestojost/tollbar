@@ -1,3 +1,4 @@
+import { matchesAny } from './diff.ts';
 import { grepWord } from './git.ts';
 import { redactSecrets } from './rules/secrets.ts';
 import type { FileDiff } from './types.ts';
@@ -137,10 +138,16 @@ export function isCode(path: string): boolean {
 export function renderFileContext(file: FileDiff, content: string | null): string {
   if (!content || file.status === 'deleted') return '';
   const lines = content.split('\n');
+  return contextRanges(file, content)
+    .map(([a, b]) => numbered(lines, a, b))
+    .join('\n   ...\n');
+}
+
+/** The lines (0-based, inclusive) that renderFileContext shows. */
+export function contextRanges(file: FileDiff, content: string): Array<[number, number]> {
+  const lines = content.split('\n');
   const code = isCode(file.path);
-  if (code && lines.length <= FULL_FILE_MAX_LINES && content.length <= FULL_FILE_MAX_CHARS) {
-    return numbered(lines, 0, lines.length - 1);
-  }
+  if (code && lines.length <= FULL_FILE_MAX_LINES && content.length <= FULL_FILE_MAX_CHARS) return [[0, lines.length - 1]];
   const window = code ? WINDOW : 6;
   const ranges: Array<[number, number]> = [];
   for (const h of file.hunks) {
@@ -150,14 +157,17 @@ export function renderFileContext(file: FileDiff, content: string | null): strin
     if (last && start <= last[1] + 1) last[1] = Math.max(last[1], end);
     else ranges.push([start, end]);
   }
-  return ranges.map(([a, b]) => numbered(lines, a, b)).join('\n   ...\n');
+  return ranges;
 }
 
-export function renderUsages(root: string, file: FileDiff, symbols: string[]): string {
+/** Where the symbols this file defines or changes are used, outside it (and outside `ignore`). */
+export function renderUsages(root: string, file: FileDiff, symbols: string[], ignore: string[] = []): string {
   const out: string[] = [];
   if (!isCode(file.path)) return '';
   for (const sym of symbols) {
-    const hits = grepWord(root, sym, MAX_USAGES + 3).filter((h) => !(h.file === file.path)).slice(0, MAX_USAGES);
+    const hits = grepWord(root, sym, MAX_USAGES + 23)
+      .filter((h) => h.file !== file.path && !matchesAny(h.file, ignore))
+      .slice(0, MAX_USAGES);
     if (!hits.length) continue;
     out.push(`"${sym}" is used in:`);
     for (const h of hits) out.push(`  ${h.file}:${h.line}: ${redactSecrets(h.text)}`);

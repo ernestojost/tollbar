@@ -182,6 +182,16 @@ export function dryRunLines(r: ReviewResult): string[] {
     if (d.left.length) out.push(t(`  Quedan afuera (muy grandes): ${d.left.join(', ')}`, `  Left out (too large): ${d.left.join(', ')}`));
     if (d.cached.length) out.push(t(`  Ya revisados así, no se vuelven a mandar: ${d.cached.join(', ')}`, `  Already reviewed as they are, not sent again: ${d.cached.join(', ')}`));
     if (d.extras.length) out.push(t(`  También va: ${d.extras.join(', ')}`, `  Also sent: ${d.extras.join(', ')}`));
+    if (d.definitions) {
+      const n = d.definitions.count;
+      const from = d.definitions.files.slice(0, 5).join(', ') + (d.definitions.files.length > 5 ? '…' : '');
+      out.push(
+        t(
+          `  También va: el código de ${n} ${n === 1 ? 'función' : 'funciones'} que el cambio llama, de: ${from}`,
+          `  Also sent: the code of ${n} ${n === 1 ? 'function' : 'functions'} the change calls, from: ${from}`,
+        ),
+      );
+    }
     if (d.request) {
       const m = d.request.messages;
       const chars = d.request.chars >= 1000 ? `~${(d.request.chars / 1000).toFixed(1)}k` : `~${d.request.chars}`;

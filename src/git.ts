@@ -174,6 +174,33 @@ export function grepWord(root: string, word: string, limit: number): GrepHit[] {
   return hits;
 }
 
+/**
+ * Lines that may define one of `names` (a function, method, class or a const holding a function), in
+ * the reviewed version: one `git grep` for all of them. A loose filter: the caller confirms each line.
+ */
+export function grepDefinitions(root: string, range: Range, names: string[], limit = 2000): GrepHit[] {
+  if (!names.length) return [];
+  const alt = `(${names.map((n) => n.replaceAll('$', '\\$')).join('|')})`;
+  const patterns = [
+    `(^|[^A-Za-z0-9_$])(function\\*?|def|func|fn|class)[[:space:]]+&?${alt}([^A-Za-z0-9_$]|$)`,
+    `(^|[^A-Za-z0-9_$])(const|let|var)[[:space:]]+${alt}[[:space:]]*(:[^=]+)?=`,
+    `^[[:space:]]*((export|public|private|protected|static|async|override)[[:space:]]+)*${alt}[[:space:]]*(<[^>]*>)?\\([^;]*\\)[^;]*\\{[[:space:]]*$`,
+    `${alt}[[:space:]]*[:=][[:space:]]*(async[[:space:]]*)?(function|\\()`,
+  ];
+  const at = range.head === 'WORKTREE' ? [] : range.head === 'INDEX' ? ['--cached'] : [range.head];
+  const out = git(root, ['grep', '-n', '-I', '-E', '--no-color', ...patterns.flatMap((p) => ['-e', p]), ...at, '--', '.', ':!*.min.js', ':!*.map', ':!*lock*'], true);
+  // with a commit, every line starts with "<commit>:"
+  const prefix = at.length && at[0] !== '--cached' ? `${at[0]}:` : '';
+  const hits: GrepHit[] = [];
+  for (const raw of out.split('\n')) {
+    const m = /^(.+?):(\d+):(.*)$/.exec(prefix && raw.startsWith(prefix) ? raw.slice(prefix.length) : raw);
+    if (!m) continue;
+    hits.push({ file: m[1], line: Number(m[2]), text: m[3] });
+    if (hits.length >= limit) break;
+  }
+  return hits;
+}
+
 /** Absolute path of the .git directory (works in worktrees too). */
 export function gitDir(root: string): string {
   return git(root, ['rev-parse', '--absolute-git-dir']).trim();
