@@ -2,7 +2,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { makeDriver } from '../src/llm.ts';
+import { mainModel, makeDriver } from '../src/llm.ts';
 import type { AiConfig } from '../src/config.ts';
 
 interface Captured {
@@ -146,4 +146,14 @@ test('openai-compatible driver: structured output, then steps down when unsuppor
 test('missing API key gives a clear error', () => {
   delete process.env.TOLLBAR_NO_KEY;
   assert.throws(() => makeDriver(cfg({ provider: 'openai', model: 'm', apiKeyEnv: 'TOLLBAR_NO_KEY', baseUrl: base })), /TOLLBAR_NO_KEY está vacía/);
+});
+
+test('claude-cli: the model that answered is the one that wrote the most, not the first one listed', () => {
+  const usage = {
+    'claude-haiku-4-5-20251001': { inputTokens: 300, outputTokens: 12 },
+    'claude-sonnet-5-5': { inputTokens: 3000, outputTokens: 480 },
+  };
+  assert.equal(mainModel(usage), 'claude-sonnet-5-5');
+  assert.equal(mainModel({}), undefined);
+  assert.equal(mainModel(undefined), undefined);
 });

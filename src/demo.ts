@@ -62,7 +62,7 @@ export interface DemoResult {
 /** A finding this many lines away from a planted problem, in the same file, counts as catching it. */
 const NEAR = 3;
 
-function copyTree(from: string, to: string, fakeKey: string): void {
+export function copyTree(from: string, to: string, fakeKey: string): void {
   mkdirSync(to, { recursive: true });
   for (const e of readdirSync(from, { withFileTypes: true })) {
     // dot-env is stored under another name so scanners of this repo and the npm package leave it alone
@@ -72,7 +72,7 @@ function copyTree(from: string, to: string, fakeKey: string): void {
   }
 }
 
-function commitAll(dir: string, message: string): void {
+export function commitAll(dir: string, message: string): void {
   const run = (args: string[]) =>
     execFileSync(
       'git',

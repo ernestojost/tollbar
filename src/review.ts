@@ -67,7 +67,12 @@ export interface ReviewOptions extends RangeOptions {
 export interface Dropped {
   finding: Finding;
   reason: string;
+  /** Who dropped it: validation of the AI answer, the second check, a rule on the same spot, or the request check. */
+  stage?: 'invalid' | 'verify' | 'rule' | 'request';
 }
+
+export type AiStage = 'review' | 'verify' | 'request';
+export type StageUsage = Record<AiStage, { calls: number; inputTokens: number; outputTokens: number }>;
 
 export interface DryRun {
   /** Where the code would go, in plain words ('' = no AI configured). */
@@ -132,6 +137,10 @@ export interface ReviewResult {
   calls: number;
   inputTokens: number;
   outputTokens: number;
+  /** The same calls and tokens, split by what they were for. */
+  stages: StageUsage;
+  /** The model ids the AI reported (an alias like "sonnet" resolves to one of these). */
+  aiModels: string[];
   durationMs: number;
   /** red: something major or worse; yellow: only minor; green: nothing. */
   light: 'red' | 'yellow' | 'green';
@@ -346,6 +355,8 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
     calls: 0,
     inputTokens: 0,
     outputTokens: 0,
+    stages: { review: { calls: 0, inputTokens: 0, outputTokens: 0 }, verify: { calls: 0, inputTokens: 0, outputTokens: 0 }, request: { calls: 0, inputTokens: 0, outputTokens: 0 } },
+    aiModels: [],
     durationMs: 0,
     light: 'green',
     gate: config.gate,
@@ -396,7 +407,7 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
   if (driver) {
     const llm = driver;
     result.ai = llm.name;
-    const call = async (system: string, prefix: string, prompt: string, schema: Record<string, unknown>) => {
+    const call = async (system: string, prefix: string, prompt: string, schema: Record<string, unknown>, stage: AiStage = 'review') => {
       const r = await llm.complete({ system, prefix: prefix || undefined, prompt, schema });
       if (process.env.TOLLBAR_DEBUG) {
         appendFileSync(
@@ -409,6 +420,11 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
       result.costUsd += r.costUsd ?? 0;
       result.inputTokens += r.inputTokens ?? 0;
       result.outputTokens += r.outputTokens ?? 0;
+      const st = result.stages[stage];
+      st.calls++;
+      st.inputTokens += r.inputTokens ?? 0;
+      st.outputTokens += r.outputTokens ?? 0;
+      if (r.model && !result.aiModels.includes(r.model)) result.aiModels.push(r.model);
       return r.data as any;
     };
 
@@ -551,7 +567,7 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
       if (!askCached) {
         const start = () => {
           progress(t('Comparando el cambio con lo pedido…', 'Comparing the change with what was asked…'));
-          return requestCheck({ call, request, summary: a.summary, all, before: a.before, language: config.language, verify: config.ai.verify }).catch((err: Error) => ({ error: err.message }));
+          return requestCheck({ call: (s, p, q, sc) => call(s, p, q, sc, 'request'), request, summary: a.summary, all, before: a.before, language: config.language, verify: config.ai.verify }).catch((err: Error) => ({ error: err.message }));
         };
         if (config.ai.concurrency > 1 || !batches.length) askJob = start();
         else askLater = start;
@@ -596,6 +612,7 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
           result.dropped.push({
             finding: { ...r, id: '', source: 'ai', title: String(r?.title ?? ''), explanation: '' } as Finding,
             reason: v.reason ?? t('inválido', 'invalid'),
+            stage: 'invalid',
           });
       }
     }
@@ -619,13 +636,13 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
         )
         .join('\n\n');
       try {
-        const data = await call(verifySystem(config.language), '', prompt, VERDICTS_SCHEMA as unknown as Record<string, unknown>);
+        const data = await call(verifySystem(config.language), '', prompt, VERDICTS_SCHEMA as unknown as Record<string, unknown>, 'verify');
         const verdicts = new Map<string, { keep: boolean; reason: string }>();
         for (const v of Array.isArray(data?.verdicts) ? data.verdicts : []) verdicts.set(String(v.id), v);
         aiFindings = aiFindings.filter((f, i) => {
           const v = i < toVerify.length ? verdicts.get(`h${i}`) : undefined;
           if (v && v.keep === false) {
-            result.dropped.push({ finding: f, reason: t(`verificación: ${v.reason}`, `verification: ${v.reason}`) });
+            result.dropped.push({ finding: f, reason: t(`verificación: ${v.reason}`, `verification: ${v.reason}`), stage: 'verify' });
             return false;
           }
           return true;
@@ -662,7 +679,7 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
         } else {
           result.request.status = 'checked';
           aiFindings.push(...out.findings);
-          result.dropped.push(...out.dropped);
+          result.dropped.push(...out.dropped.map((d) => ({ ...d, stage: 'request' as const })));
           if (cacheAt && out.verified) cachePut(cacheAt, ask.key, out.findings);
           for (const e of out.errors) result.notes.push(t(`Verificación de lo pedido: ${e}`, `Request check verification failed: ${e}`));
         }
@@ -690,7 +707,7 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
       !isRequestFinding(f) &&
       merged.some((m) => m.source === 'rule' && m.file === f.file && Math.abs(m.line - f.line) <= 1 && (m.category === f.category || m.severity === f.severity))
     ) {
-      result.dropped.push({ finding: f, reason: t('ya lo reporta una regla', 'a rule already reports it') });
+      result.dropped.push({ finding: f, reason: t('ya lo reporta una regla', 'a rule already reports it'), stage: 'rule' });
       continue;
     }
     seen.add(f.id);

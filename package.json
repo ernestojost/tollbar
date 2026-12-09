@@ -13,6 +13,7 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "node --env-file=test/.env --test test/*.test.ts",
+    "bench": "node tools/bench.mjs",
     "prepublishOnly": "npm run build && npm run typecheck && npm test"
   },
   "license": "MIT",

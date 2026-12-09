@@ -2,3 +2,5 @@
 ignore:
   # The sample project for `tollbar demo`: its bugs are planted on purpose.
   - examples/demo/**
+  # The benchmark cases: same, bugs planted on purpose.
+  - bench/cases/**

@@ -144,10 +144,27 @@ function claudeCli(cfg: AiConfig): LlmDriver {
         inputTokens:
           (usage.input_tokens ?? 0) + (usage.cache_creation_input_tokens ?? 0) + (usage.cache_read_input_tokens ?? 0),
         outputTokens: usage.output_tokens,
-        model: Object.keys(j.modelUsage ?? {})[0],
+        model: mainModel(j.modelUsage),
       };
     },
   };
+}
+
+/**
+ * The model that answered, from claude's modelUsage. Claude Code also calls a small model on its own
+ * (haiku, listed first at times): the one that answered is the one that wrote the most.
+ */
+export function mainModel(usage: Record<string, { outputTokens?: number }> | undefined): string | undefined {
+  let best: string | undefined;
+  let most = -1;
+  for (const [model, u] of Object.entries(usage ?? {})) {
+    const out = Number(u?.outputTokens ?? 0);
+    if (out > most) {
+      best = model;
+      most = out;
+    }
+  }
+  return best;
 }
 
 // ---------------------------------------------------------------------------

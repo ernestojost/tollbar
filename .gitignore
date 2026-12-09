@@ -5,6 +5,7 @@
 .impeccable/review/
 .tollbar/usage.json
 PLAN.md
+bench/results/local/
 debug*.txt
 design/*
 !design/build.mjs
