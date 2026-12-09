@@ -253,6 +253,7 @@ const res = {
   schema: 1,
   label,
   date,
+  finishedAt: new Date().toISOString(),
   tollbar: version,
   commit,
   casesHash: hash,

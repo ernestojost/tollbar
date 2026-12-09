@@ -339,7 +339,8 @@ export function renderCompare(a, b, c) {
 
 /** docs/benchmark.md, from the published results (newest first). Every number comes from those files. */
 export function renderMarkdown(resultsList) {
-  const sorted = [...resultsList].sort((x, y) => (y.date + y.label).localeCompare(x.date + x.label));
+  const when = (r) => r.finishedAt ?? r.date;
+  const sorted = [...resultsList].sort((x, y) => when(y).localeCompare(when(x)) || x.label.localeCompare(y.label));
   const first = sorted[0];
   const n = first ? Object.keys(first.cases).length : 0;
   const bugs = first ? Object.values(first.cases).filter((c) => !c.clean && !c.demo).length : 0;
@@ -355,6 +356,21 @@ export function renderMarkdown(resultsList) {
     '',
     'This file is generated from the raw results in [bench/results/](../bench/results/) (`npm run bench -- --md`).',
   ];
+  if (sorted.length > 1) {
+    // every run side by side, newest first; the details of each one follow
+    const aggs = sorted.map((r) => aggregate(r));
+    const cols = sorted.map((r) => `${r.label}<br>${r.models?.length ? r.models.join(', ') : r.model ?? r.provider}<br>tollbar ${r.tollbar} (${r.commit})`);
+    const row = (name, f) => `| ${name} | ${aggs.map((a, i) => f(a, sorted[i])).join(' | ')} |`;
+    out.push('', '## Summary', '', `| | ${cols.join(' | ')} |`, `|---|${cols.map(() => '---').join('|')}|`);
+    for (const key of GROUPS) {
+      if (!aggs[0].groups[key].planted) continue;
+      out.push(row(`${GROUP_LABEL[key]} (${aggs[0].groups[key].planted})`, (a) => `${a.groups[key].hits} of ${a.groups[key].trials}`));
+    }
+    out.push(row('False alarms on clean changes', (a) => `${a.clean.falseAlarms} (${a.clean.blocked} blocking)`));
+    out.push(row('Planted bugs the second check dropped', (a) => String(a.killed)));
+    out.push(row('Input tokens', (a) => k(a.cost.review.input + a.cost.verify.input)));
+    out.push(row('Seconds per change (median)', (a) => (a.cost.medianMs / 1000).toFixed(0)));
+  }
   for (const r of sorted) {
     const a = aggregate(r);
     const g = a.groups;

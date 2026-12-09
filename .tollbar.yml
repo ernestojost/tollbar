@@ -4,3 +4,5 @@ ignore:
   - examples/demo/**
   # The benchmark cases: same, bugs planted on purpose.
   - bench/cases/**
+  # Benchmark results: generated, they quote those planted bugs.
+  - bench/results/**
