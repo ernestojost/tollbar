@@ -10,16 +10,42 @@ This file is generated from the raw results in [bench/results/](../bench/results
 
 ## Summary
 
-| | release<br>claude-sonnet-5-5<br>tollbar 0.3.19 (fc9678c) | release<br>claude-sonnet-5-5<br>tollbar 0.3.18 (a917617) | a7<br>claude-sonnet-5-5<br>tollbar 0.3.17 (fbd2802) | baseline-haiku<br>claude-haiku-4-5-20251001<br>tollbar 0.3.17 (ce79957) | baseline-b<br>claude-sonnet-5-5<br>tollbar 0.3.17 (ce79957) | baseline-a<br>claude-sonnet-5-5<br>tollbar 0.3.17 (ce79957) |
-|---|---|---|---|---|---|---|
-| A rule sees it (9) | 9 of 9 | 9 of 9 | 9 of 9 | 9 of 9 | 9 of 9 | 9 of 9 |
-| Visible in the change (10) | 30 of 30 | 29 of 30 | 30 of 30 | 26 of 30 | 30 of 30 | 30 of 30 |
-| Needs the code of a function it calls (12) | 36 of 36 | 36 of 36 | 6 of 36 | 8 of 36 | 12 of 36 | 11 of 36 |
-| Needs the callers of what changed (2) | 6 of 6 | 6 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 |
-| False alarms on clean changes | 5 (1 blocking) | 8 (5 blocking) | 10 (6 blocking) | 10 (9 blocking) | 11 (8 blocking) | 9 (6 blocking) |
-| Planted bugs the second check dropped | 0 | 1 | 36 | 14 | 11 | 11 |
-| Input tokens | 703k | 690k | 689k | 540k | 615k | 610k |
-| Seconds per change (median) | 8 | 8 | 9 | 79 | 9 | 9 |
+| | haiku<br>claude-haiku-4-5-20251001<br>tollbar 0.3.19 (d0561be) | release<br>claude-sonnet-5-5<br>tollbar 0.3.19 (fc9678c) | release<br>claude-sonnet-5-5<br>tollbar 0.3.18 (a917617) | a7<br>claude-sonnet-5-5<br>tollbar 0.3.17 (fbd2802) | baseline-haiku<br>claude-haiku-4-5-20251001<br>tollbar 0.3.17 (ce79957) | baseline-b<br>claude-sonnet-5-5<br>tollbar 0.3.17 (ce79957) | baseline-a<br>claude-sonnet-5-5<br>tollbar 0.3.17 (ce79957) |
+|---|---|---|---|---|---|---|---|
+| A rule sees it (9) | 9 of 9 | 9 of 9 | 9 of 9 | 9 of 9 | 9 of 9 | 9 of 9 | 9 of 9 |
+| Visible in the change (10) | 27 of 30 | 30 of 30 | 29 of 30 | 30 of 30 | 26 of 30 | 30 of 30 | 30 of 30 |
+| Needs the code of a function it calls (12) | 36 of 36 | 36 of 36 | 36 of 36 | 6 of 36 | 8 of 36 | 12 of 36 | 11 of 36 |
+| Needs the callers of what changed (2) | 1 of 6 | 6 of 6 | 6 of 6 | 0 of 6 | 0 of 6 | 0 of 6 | 0 of 6 |
+| False alarms on clean changes | 7 (7 blocking) | 5 (1 blocking) | 8 (5 blocking) | 10 (6 blocking) | 10 (9 blocking) | 11 (8 blocking) | 9 (6 blocking) |
+| Planted bugs the second check dropped | 0 | 0 | 1 | 36 | 14 | 11 | 11 |
+| Input tokens | 614k | 703k | 690k | 689k | 540k | 615k | 610k |
+| Seconds per change (median) | 59 | 8 | 8 | 9 | 79 | 9 | 9 |
+
+## 2026-12-09 · tollbar 0.3.19 (d0561be) · claude-cli, haiku (claude-haiku-4-5-20251001) · 3 runs
+
+0.3.19 with Haiku through Claude Code, to see how tollbar does with a cheap model.
+
+| Planted bugs | Caught | In most runs |
+|---|---|---|
+| A rule sees it (9) | 9 of 9, no AI | 9 of 9 |
+| Visible in the change (10) | 27 of 30 | 9 of 10 |
+| Needs the code of a function it calls (12) | 36 of 36 | 12 of 12 |
+| Needs the callers of what changed (2) | 1 of 6 | 0 of 2 |
+
+| Clean changes (12, 3 runs each) | Result |
+|---|---|
+| False alarms | 7, in 7 of 36 reviews |
+| Clean changes blocked (major or worse) | 7 of 36 |
+| …of those, on the "same change, other helper" twins | 5 of 21 |
+
+| Second check | Result |
+|---|---|
+| Planted bugs the reviewer reported and it dropped | 0 |
+| False alarms it removed | 3 |
+
+Cost: 166 AI calls, 614k input and 765k output tokens, 59 s per change (median), 34 min in total. API-equivalent cost reported by Claude Code: US$5.15 (nothing is charged on a subscription).
+Reproduce: `git checkout d0561be && npm ci && npm run bench -- --runs 3 --provider claude-cli --model haiku --label haiku --note 0.3.19 with Haiku through Claude Code, to see how tollbar does with a cheap model.`
+Raw results, every finding included: [bench/results/2026-12-09_claude-cli_haiku_0.3.19_d0561be_haiku.json](../bench/results/2026-12-09_claude-cli_haiku_0.3.19_d0561be_haiku.json)
 
 ## 2026-12-09 · tollbar 0.3.19 (fc9678c) · claude-cli, sonnet (claude-sonnet-5-5) · 3 runs
 
