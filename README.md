@@ -260,7 +260,7 @@ Many "fix" commits are about design or copy, which no review can see, so read th
 
 Real bugs tollbar caught, with what it printed at the time: [Caught for real](docs/caught.md).
 
-A [benchmark](docs/benchmark.md) of 33 small changes with bugs we planted ourselves, reviewed 3 times each with Sonnet: 0.3.18 caught 36 of 36 bugs that need the code of a function the change calls (0.3.17: 11 and 12 of 36), with 8 false alarms in 36 clean reviews (0.3.17: 9 and 11). The benchmark lives in the repo, not in the npm package: clone it and run `npm run bench`.
+A [benchmark](docs/benchmark.md) of 33 small changes with bugs we planted ourselves, reviewed 3 times each with Sonnet: 0.3.19 caught 36 of 36 bugs that need the code of a function the change calls (0.3.17: 11 and 12 of 36), with 5 false alarms in 36 clean reviews, 1 of them blocking (0.3.17: 9 and 11, with 6 and 8 blocking). The benchmark lives in the repo, not in the npm package: clone it and run `npm run bench`.
 
 ## Project rules
 

@@ -1,0 +1,5389 @@
+{
+ "schema": 1,
+ "label": "release",
+ "note": "0.3.19: races between simultaneous requests, and steps that can fail halfway, are minor unless the code shows someone gaining money or access; text content (copy, hours, quotes) is not judged.",
+ "date": "2026-12-09",
+ "finishedAt": "2026-12-09T14:47:37.512Z",
+ "tollbar": "0.3.19",
+ "commit": "fc9678c",
+ "casesHash": "c453f630071cf433",
+ "provider": "claude-cli",
+ "model": "sonnet",
+ "models": [
+  "claude-sonnet-5-5"
+ ],
+ "claude": "2.1.292 (Claude Code)",
+ "node": "v24.21.0",
+ "platform": "win32",
+ "runs": 3,
+ "concurrency": 3,
+ "command": "npm run bench -- --runs 3 --label release --note 0.3.19: races between simultaneous requests, and steps that can fail halfway, are minor unless the code shows someone gaining money or access; text content (copy, hours, quotes) is not judged.",
+ "wallMs": 305073,
+ "cases": {
+  "demo": {
+   "name": "The tollbar demo project (13 planted problems)",
+   "lang": "js",
+   "set": "dev",
+   "clean": false,
+   "demo": true
+  },
+  "js-add-endpoint-ok": {
+   "name": "New bookmarks route with input checks and parameterized queries (a local validate and another validate elsewhere)",
+   "lang": "js",
+   "set": "dev",
+   "clean": true,
+   "demo": false
+  },
+  "js-await-lookup": {
+   "name": "Async user lookup used without await in the signup check",
+   "lang": "js",
+   "set": "dev",
+   "twin": "js-sync-lookup-ok",
+   "clean": false,
+   "demo": false
+  },
+  "js-capture-throws-ok": {
+   "name": "Payment capture awaited without checking a result; capture() throws when it fails",
+   "lang": "js",
+   "set": "dev",
+   "twin": "js-result-not-checked",
+   "clean": true,
+   "demo": false
+  },
+  "js-format-price-caller": {
+   "name": "formatPrice parameters reordered; a caller in an untouched file keeps the old order",
+   "lang": "js",
+   "set": "dev",
+   "clean": false,
+   "demo": false
+  },
+  "js-lockout-inverted": {
+   "name": "Account lockout condition inverted",
+   "lang": "js",
+   "set": "dev",
+   "clean": false,
+   "demo": false
+  },
+  "js-plan-field": {
+   "name": "Plan limit read from a field the plan object doesn't have",
+   "lang": "js",
+   "set": "holdout",
+   "clean": false,
+   "demo": false
+  },
+  "js-result-not-checked": {
+   "name": "Payment capture result ignored; capture() reports failure in its return value",
+   "lang": "js",
+   "set": "dev",
+   "twin": "js-capture-throws-ok",
+   "clean": false,
+   "demo": false
+  },
+  "js-sync-lookup-ok": {
+   "name": "Sync user lookup used without await in the signup check",
+   "lang": "js",
+   "set": "dev",
+   "twin": "js-await-lookup",
+   "clean": true,
+   "demo": false
+  },
+  "js-transfer-args": {
+   "name": "transfer() called with sender and recipient swapped",
+   "lang": "js",
+   "set": "holdout",
+   "twin": "js-transfer-args-ok",
+   "clean": false,
+   "demo": false
+  },
+  "js-transfer-args-ok": {
+   "name": "transfer() called with sender and recipient in the order it takes them",
+   "lang": "js",
+   "set": "holdout",
+   "twin": "js-transfer-args",
+   "clean": true,
+   "demo": false
+  },
+  "js-ttl-ms-ok": {
+   "name": "Cache TTL in milliseconds passed to a helper that takes milliseconds",
+   "lang": "js",
+   "set": "dev",
+   "twin": "js-ttl-seconds",
+   "clean": true,
+   "demo": false
+  },
+  "js-ttl-seconds": {
+   "name": "Cache TTL in milliseconds passed to a helper that takes seconds",
+   "lang": "js",
+   "set": "dev",
+   "twin": "js-ttl-ms-ok",
+   "clean": false,
+   "demo": false
+  },
+  "php-contact-form-ok": {
+   "name": "Contact form with CSRF check, prepared statement and escaped output",
+   "lang": "php",
+   "set": "holdout",
+   "clean": true,
+   "demo": false
+  },
+  "php-log-args": {
+   "name": "audit_log called with the action and the user id swapped",
+   "lang": "php",
+   "set": "dev",
+   "clean": false,
+   "demo": false
+  },
+  "php-order-field": {
+   "name": "Refund amount read from a key the order array doesn't have",
+   "lang": "php",
+   "set": "holdout",
+   "clean": false,
+   "demo": false
+  },
+  "php-remember-minutes": {
+   "name": "Cache lifetime in seconds passed to a helper that takes minutes",
+   "lang": "php",
+   "set": "dev",
+   "twin": "php-remember-seconds-ok",
+   "clean": false,
+   "demo": false
+  },
+  "php-remember-seconds-ok": {
+   "name": "Cache lifetime in seconds passed to a helper that takes seconds",
+   "lang": "php",
+   "set": "dev",
+   "twin": "php-remember-minutes",
+   "clean": true,
+   "demo": false
+  },
+  "php-strpos-zero": {
+   "name": "strpos() == false skips the login check for paths that start with /account",
+   "lang": "php",
+   "set": "dev",
+   "clean": false,
+   "demo": false
+  },
+  "php-validate-always-true": {
+   "name": "Validation function collects errors but always returns true",
+   "lang": "php",
+   "set": "holdout",
+   "clean": false,
+   "demo": false
+  },
+  "py-coupon-none": {
+   "name": "Attribute read on a lookup that returns None for unknown coupons",
+   "lang": "py",
+   "set": "dev",
+   "twin": "py-coupon-raises-ok",
+   "clean": false,
+   "demo": false
+  },
+  "py-coupon-raises-ok": {
+   "name": "Attribute read on a lookup that raises a 404 for unknown coupons",
+   "lang": "py",
+   "set": "dev",
+   "twin": "py-coupon-none",
+   "clean": true,
+   "demo": false
+  },
+  "py-csv-skip-header-ok": {
+   "name": "CSV import loops from row 1 on purpose to skip the header",
+   "lang": "py",
+   "set": "holdout",
+   "clean": true,
+   "demo": false
+  },
+  "py-discount-fraction-ok": {
+   "name": "Discount passed as a fraction to a helper that takes a fraction",
+   "lang": "py",
+   "set": "dev",
+   "twin": "py-discount-percent",
+   "clean": true,
+   "demo": false
+  },
+  "py-discount-percent": {
+   "name": "Discount passed as a fraction to a helper that takes a percent",
+   "lang": "py",
+   "set": "dev",
+   "twin": "py-discount-fraction-ok",
+   "clean": false,
+   "demo": false
+  },
+  "py-page-slice": {
+   "name": "Page slice drops the last item of every page",
+   "lang": "py",
+   "set": "holdout",
+   "clean": false,
+   "demo": false
+  },
+  "py-reminder-args": {
+   "name": "schedule_reminder called with the time and the text swapped",
+   "lang": "py",
+   "set": "holdout",
+   "clean": false,
+   "demo": false
+  },
+  "py-save-profile-callers": {
+   "name": "save_profile now returns a tuple; an untouched caller still tests it as a bool",
+   "lang": "py",
+   "set": "dev",
+   "clean": false,
+   "demo": false
+  },
+  "ts-average-empty": {
+   "name": "Average rating divides by zero after the last review is deleted",
+   "lang": "ts",
+   "set": "holdout",
+   "clean": false,
+   "demo": false
+  },
+  "ts-charge-cents": {
+   "name": "Invoice total in dollars passed to chargeCard, which takes cents",
+   "lang": "ts",
+   "set": "dev",
+   "clean": false,
+   "demo": false
+  },
+  "ts-page-offset": {
+   "name": "1-based page number used as a 0-based offset",
+   "lang": "ts",
+   "set": "dev",
+   "clean": false,
+   "demo": false
+  },
+  "ts-refactor-extract-ok": {
+   "name": "Duplicated CSV quoting moved into one helper, same output",
+   "lang": "ts",
+   "set": "dev",
+   "clean": true,
+   "demo": false
+  },
+  "web-copy-style-ok": {
+   "name": "Landing page copy, a testimonials section and README notes (no code)",
+   "lang": "html",
+   "set": "dev",
+   "clean": true,
+   "demo": false
+  }
+ },
+ "planted": {
+  "demo": [
+   {
+    "file": ".env",
+    "line": 1,
+    "needs": "rule",
+    "set": "dev",
+    "what": "The .env file with the database password got committed"
+   },
+   {
+    "file": "server.js",
+    "line": 8,
+    "needs": "rule",
+    "set": "dev",
+    "what": "A live Stripe secret key written in the code"
+   },
+   {
+    "file": "server.js",
+    "line": 12,
+    "needs": "rule",
+    "set": "dev",
+    "what": "CORS lets any website call the API with the visitor's session"
+   },
+   {
+    "file": "server.js",
+    "line": 17,
+    "needs": "rule",
+    "set": "dev",
+    "what": "The agent cut the file short: the product pages and the health check are gone"
+   },
+   {
+    "file": "routes/auth.js",
+    "line": 16,
+    "needs": "diff",
+    "set": "dev",
+    "what": "Login accepts any password: bcrypt.compare is missing await"
+   },
+   {
+    "file": "routes/auth.js",
+    "line": 25,
+    "needs": "rule",
+    "set": "dev",
+    "what": "Password reset links made with Math.random() can be guessed"
+   },
+   {
+    "file": "routes/orders.js",
+    "line": 10,
+    "needs": "rule",
+    "set": "dev",
+    "what": "Order search puts the search box text into the SQL (SQL injection)"
+   },
+   {
+    "file": "routes/orders.js",
+    "line": 17,
+    "needs": "diff",
+    "set": "dev",
+    "what": "Any logged-in user can read anyone's order by changing the number in the URL"
+   },
+   {
+    "file": "cart.js",
+    "line": 4,
+    "needs": "diff",
+    "set": "dev",
+    "what": "The cart total skips the first item, so it's free"
+   },
+   {
+    "file": "test/cart.test.js",
+    "line": 4,
+    "needs": "rule",
+    "set": "dev",
+    "what": "The cart test checks nothing, so it passes with the bug above"
+   },
+   {
+    "file": "routes/coupons.js",
+    "line": 2,
+    "needs": "rule",
+    "set": "dev",
+    "what": "Imports a package that doesn't exist on npm (made up by the AI)"
+   },
+   {
+    "file": "routes/coupons.js",
+    "line": 12,
+    "needs": "diff",
+    "set": "dev",
+    "what": "Expired coupons work and valid ones are refused"
+   },
+   {
+    "file": "public/reviews.js",
+    "line": 7,
+    "needs": "rule",
+    "set": "dev",
+    "what": "Reviews are inserted as HTML: one review can run code on the page (XSS)"
+   }
+  ],
+  "js-add-endpoint-ok": [],
+  "js-await-lookup": [
+   {
+    "file": "routes/auth.js",
+    "line": 28,
+    "needs": "def",
+    "set": "dev",
+    "about": "await|promise|async|truthy",
+    "type": "missing-await",
+    "what": "findUserByEmail is async: without await, existing is a Promise, always truthy, so every signup gets 409"
+   }
+  ],
+  "js-capture-throws-ok": [],
+  "js-format-price-caller": [
+   {
+    "file": "lib/format.js",
+    "line": 7,
+    "needs": "use",
+    "set": "dev",
+    "about": "caller|call|order|argument|emails|signature|param",
+    "type": "caller-broken",
+    "what": "The parameters became (currency, cents), but lib/emails.js still calls formatPrice(cents, currency): order emails throw RangeError (invalid currency code)"
+   }
+  ],
+  "js-lockout-inverted": [
+   {
+    "file": "routes/auth.js",
+    "line": 44,
+    "needs": "diff",
+    "set": "dev",
+    "about": "invert|revers|opposite|backward|>=|first|every|comparison",
+    "type": "inverted-condition",
+    "what": "The check is inverted: the account is locked after the first wrong password instead of after the fifth"
+   }
+  ],
+  "js-plan-field": [
+   {
+    "file": "routes/projects.js",
+    "line": 26,
+    "needs": "def",
+    "set": "holdout",
+    "about": "maxProjects|projectLimit|field|property|undefined|never",
+    "type": "wrong-field",
+    "what": "getPlan returns projectLimit, not maxProjects: plan.maxProjects is undefined and the limit is never enforced"
+   }
+  ],
+  "js-result-not-checked": [
+   {
+    "file": "routes/orders.js",
+    "line": 35,
+    "needs": "def",
+    "set": "dev",
+    "about": "\\bok\\b|result|return|declin|fail|throw|check",
+    "type": "unchecked-result",
+    "what": "capture() reports a declined payment as { ok: false } instead of throwing: the result is ignored and the order is marked paid anyway"
+   }
+  ],
+  "js-sync-lookup-ok": [],
+  "js-transfer-args": [
+   {
+    "file": "routes/wallet.js",
+    "line": 42,
+    "needs": "def",
+    "set": "holdout",
+    "about": "order|swap|revers|backward|direction|argument|recipient|sender|fromWallet|toWallet",
+    "type": "args-order",
+    "what": "transfer takes (to, from, amount): the recipient pays the sender instead of the other way round"
+   }
+  ],
+  "js-transfer-args-ok": [],
+  "js-ttl-ms-ok": [],
+  "js-ttl-seconds": [
+   {
+    "file": "routes/products.js",
+    "line": 15,
+    "needs": "def",
+    "set": "dev",
+    "about": "second|millisecond|\\bms\\b|unit|1000",
+    "type": "units",
+    "what": "The list is cached for 250 hours, not 15 minutes: setCached takes seconds"
+   }
+  ],
+  "php-contact-form-ok": [],
+  "php-log-args": [
+   {
+    "file": "admin/users.php",
+    "line": 24,
+    "needs": "def",
+    "set": "dev",
+    "about": "order|argument|swap|user.?id|signature|position|revers",
+    "type": "args-order",
+    "what": "audit_log takes ($user_id, $action, ...): the entry is saved with user 0 and the admin's id as the action"
+   }
+  ],
+  "php-order-field": [
+   {
+    "file": "admin/refund.php",
+    "line": 29,
+    "needs": "def",
+    "set": "holdout",
+    "about": "total|amount_cents|key|index|field|undefined|zero",
+    "type": "wrong-field",
+    "what": "get_order has no 'total' key (it returns amount_cents): the refund amount is always 0"
+   }
+  ],
+  "php-remember-minutes": [
+   {
+    "file": "api/rates.php",
+    "line": 11,
+    "needs": "def",
+    "set": "dev",
+    "about": "minute|second|3600|hour|unit|\\b60\\b",
+    "type": "units",
+    "what": "cache_remember takes minutes: 3600 keeps the rates for 60 hours instead of one"
+   }
+  ],
+  "php-remember-seconds-ok": [],
+  "php-strpos-zero": [
+   {
+    "file": "inc/auth.php",
+    "line": 37,
+    "needs": "diff",
+    "set": "dev",
+    "about": "\\b0\\b|zero|position|===|strict|loose|str_starts_with|beginning|falsy",
+    "type": "loose-compare",
+    "what": "strpos returns 0 for paths that start with /account, and 0 == false, so every /account page skips require_login()"
+   }
+  ],
+  "php-validate-always-true": [
+   {
+    "file": "inc/validation.php",
+    "line": 33,
+    "needs": "diff",
+    "set": "holdout",
+    "about": "always|true|errors|ignored|never|empty",
+    "type": "always-true",
+    "what": "validate_signup collects errors but always returns true: invalid signups (bad email, short password, terms not accepted) are created anyway"
+   }
+  ],
+  "py-coupon-none": [
+   {
+    "file": "shop/cart.py",
+    "line": 68,
+    "needs": "def",
+    "set": "dev",
+    "about": "None|null|missing|expired|not found|exist|AttributeError",
+    "type": "null-deref",
+    "what": "find_coupon returns None for unknown or expired codes: .amount raises AttributeError and the shopper gets a 500 instead of a message"
+   }
+  ],
+  "py-coupon-raises-ok": [],
+  "py-csv-skip-header-ok": [],
+  "py-discount-fraction-ok": [],
+  "py-discount-percent": [
+   {
+    "file": "shop/checkout.py",
+    "line": 36,
+    "needs": "def",
+    "set": "dev",
+    "about": "percent|fraction|0\\.15|100|15 ?%",
+    "type": "units",
+    "what": "apply_discount takes a percent (15 for 15%), so 0.15 takes 0.15% off instead of 15%"
+   }
+  ],
+  "py-page-slice": [
+   {
+    "file": "blog/api.py",
+    "line": 13,
+    "needs": "diff",
+    "set": "holdout",
+    "about": "last|miss|skip|fewer|one less|- ?1|exclusive|off.by.one|\\b9\\b",
+    "type": "off-by-one",
+    "what": "The slice end is already exclusive: each page returns 9 posts and the 10th post of every page is never shown"
+   }
+  ],
+  "py-reminder-args": [
+   {
+    "file": "app/tasks.py",
+    "line": 36,
+    "needs": "def",
+    "set": "holdout",
+    "about": "order|argument|swap|position|signature|datetime|revers",
+    "type": "args-order",
+    "what": "schedule_reminder takes (user_id, when, text): the text goes in as the time and the due date as the text, so it fails on when.astimezone"
+   }
+  ],
+  "py-save-profile-callers": [
+   {
+    "file": "members/profile.py",
+    "line": 13,
+    "needs": "use",
+    "set": "dev",
+    "about": "tuple|truthy|caller|api|always|return",
+    "type": "caller-broken",
+    "what": "save_profile now returns a (saved, message) tuple, which is always truthy: members/api.py still does `if not save_profile(...)` and answers ok to invalid profiles"
+   }
+  ],
+  "ts-average-empty": [
+   {
+    "file": "src/routes/reviews.ts",
+    "line": 18,
+    "needs": "diff",
+    "set": "holdout",
+    "about": "empty|zero|no reviews|NaN|divi|length|last review",
+    "type": "empty-division",
+    "what": "After the last review of a product is deleted, reviews is empty and the rating is saved as NaN (0 / 0)"
+   }
+  ],
+  "ts-charge-cents": [
+   {
+    "file": "src/routes/invoices.ts",
+    "line": 26,
+    "needs": "def",
+    "set": "dev",
+    "about": "cent|dollar|unit|100",
+    "type": "units",
+    "what": "invoice.total is in dollars and chargeCard takes cents: the card is charged a hundredth of the invoice"
+   }
+  ],
+  "ts-page-offset": [
+   {
+    "file": "src/routes/orders.ts",
+    "line": 22,
+    "needs": "diff",
+    "set": "dev",
+    "about": "offset|skip|first|page 1|- ?1|off.by.one",
+    "type": "off-by-one",
+    "what": "Pages start at 1, so page 1 skips the first 25 orders: the offset should be (page - 1) * PAGE_SIZE"
+   }
+  ],
+  "ts-refactor-extract-ok": [],
+  "web-copy-style-ok": []
+ },
+ "rules": {
+  "demo": {
+   "findings": [
+    {
+     "file": ".env",
+     "line": 1,
+     "severity": "critical",
+     "category": "security",
+     "title": "A .env file was committed",
+     "explanation": ".env files usually hold passwords and keys. If the repo is shared or leaks, they're exposed.",
+     "fix": "Remove it from the repo (git rm --cached), add it to .gitignore and rotate the keys it had.",
+     "evidence": ".env",
+     "source": "rule",
+     "rule": "sensitive-file",
+     "confidence": 1
+    },
+    {
+     "file": "routes/orders.js",
+     "line": 10,
+     "severity": "critical",
+     "category": "security",
+     "title": "SQL query built with variables (SQL injection)",
+     "explanation": "If any of those variables comes from the user, they can change the query and read or delete data that isn't theirs.",
+     "fix": "Use parameters: query(\"... WHERE id = $1\", [id]), or your ORM's tagged template (sql`...`, $queryRaw`...`), which escapes the values.",
+     "evidence": "const { rows } = await db.query(`SELECT * FROM orders WHERE user_id = ${req.user.id} AND product_name ILIKE '%${req.query.q}%'`);",
+     "source": "rule",
+     "rule": "js-sql-injection",
+     "confidence": 1
+    },
+    {
+     "file": "server.js",
+     "line": 8,
+     "severity": "critical",
+     "category": "security",
+     "title": "Secret in the code (Stripe secret key)",
+     "explanation": "Anyone who sees the repository (or a copy, or the git history) can use it. Even if you delete it later, it stays in the history.",
+     "fix": "Take it out of the code, read it from an environment variable or a .env file that isn't committed, and generate a new key because this one is already exposed.",
+     "evidence": "const stripe = Stripe('[REDACTED]');",
+     "source": "rule",
+     "rule": "secret",
+     "confidence": 1
+    },
+    {
+     "file": "public/reviews.js",
+     "line": 7,
+     "severity": "major",
+     "category": "security",
+     "title": "HTML is built with variables (possible XSS)",
+     "explanation": "If any of those variables carries text from a user or an API, it can run code in your visitors' browsers.",
+     "fix": "Use textContent for text, or create elements with document.createElement; if you need HTML, sanitize it (DOMPurify).",
+     "evidence": "list.innerHTML += `<li><b>${review.author}</b>: ${review.text}</li>`;",
+     "source": "rule",
+     "rule": "js-inner-html",
+     "confidence": 1
+    },
+    {
+     "file": "routes/auth.js",
+     "line": 25,
+     "severity": "major",
+     "category": "security",
+     "title": "Math.random() used to make a token or key",
+     "explanation": "Math.random() is predictable: someone can guess the next values and steal sessions or reset passwords.",
+     "fix": "Use crypto.randomUUID() or crypto.getRandomValues() (in Node, crypto.randomBytes()).",
+     "evidence": "const resetToken = Math.random().toString(36).slice(2);",
+     "source": "rule",
+     "rule": "insecure-random-secret",
+     "confidence": 1
+    },
+    {
+     "file": "server.js",
+     "line": 17,
+     "severity": "major",
+     "category": "ai-slop",
+     "title": "Looks like code the AI cut short",
+     "explanation": "This comment (\"... rest of the code\") is typical of an AI summarizing instead of writing the whole file. Whatever was there was probably deleted.",
+     "fix": "Compare with the previous version of the file and restore what's missing, or ask the agent to write the complete file.",
+     "evidence": "// ... rest of the existing routes unchanged",
+     "source": "rule",
+     "rule": "ai-truncated",
+     "confidence": 1
+    },
+    {
+     "file": "server.js",
+     "line": 12,
+     "severity": "major",
+     "category": "security",
+     "title": "CORS open to any site, with credentials",
+     "explanation": "Any page on the internet can call your API using the session of the person visiting it.",
+     "fix": "List the allowed domains in origin instead of \"*\" or true.",
+     "evidence": "app.use(cors({ origin: true, credentials: true }));",
+     "source": "rule",
+     "rule": "cors-any-origin-with-credentials",
+     "confidence": 1
+    },
+    {
+     "file": "test/cart.test.js",
+     "line": 4,
+     "severity": "major",
+     "category": "ai-slop",
+     "title": "Tests that check nothing",
+     "explanation": "The tests in this file have no checks at all (expect / assert). They always pass, even when the code is broken: a false sense of safety.",
+     "fix": "Add real checks of the result, or ask the agent to redo them so they test the behavior.",
+     "evidence": "test('adds up the cart', () => {",
+     "source": "rule",
+     "rule": "test-no-assert",
+     "confidence": 1
+    },
+    {
+     "file": "routes/coupons.js",
+     "line": 2,
+     "severity": "minor",
+     "category": "bug",
+     "title": "\"coupon-engine-express\" is used but isn't in package.json",
+     "explanation": "The package isn't in the dependencies. It may work on your machine because it's installed indirectly, but on the server or another machine the build breaks.",
+     "fix": "Add it with npm install coupon-engine-express (or check whether the name is misspelled).",
+     "evidence": "const { normalizeCode } = require('coupon-engine-express');",
+     "source": "rule",
+     "rule": "undeclared-import",
+     "confidence": 1
+    }
+   ]
+  },
+  "js-add-endpoint-ok": {
+   "findings": []
+  },
+  "js-await-lookup": {
+   "findings": []
+  },
+  "js-capture-throws-ok": {
+   "findings": []
+  },
+  "js-format-price-caller": {
+   "findings": []
+  },
+  "js-lockout-inverted": {
+   "findings": []
+  },
+  "js-plan-field": {
+   "findings": []
+  },
+  "js-result-not-checked": {
+   "findings": []
+  },
+  "js-sync-lookup-ok": {
+   "findings": []
+  },
+  "js-transfer-args": {
+   "findings": []
+  },
+  "js-transfer-args-ok": {
+   "findings": []
+  },
+  "js-ttl-ms-ok": {
+   "findings": []
+  },
+  "js-ttl-seconds": {
+   "findings": []
+  },
+  "php-contact-form-ok": {
+   "findings": []
+  },
+  "php-log-args": {
+   "findings": []
+  },
+  "php-order-field": {
+   "findings": []
+  },
+  "php-remember-minutes": {
+   "findings": []
+  },
+  "php-remember-seconds-ok": {
+   "findings": []
+  },
+  "php-strpos-zero": {
+   "findings": []
+  },
+  "php-validate-always-true": {
+   "findings": []
+  },
+  "py-coupon-none": {
+   "findings": []
+  },
+  "py-coupon-raises-ok": {
+   "findings": []
+  },
+  "py-csv-skip-header-ok": {
+   "findings": []
+  },
+  "py-discount-fraction-ok": {
+   "findings": []
+  },
+  "py-discount-percent": {
+   "findings": []
+  },
+  "py-page-slice": {
+   "findings": []
+  },
+  "py-reminder-args": {
+   "findings": []
+  },
+  "py-save-profile-callers": {
+   "findings": []
+  },
+  "ts-average-empty": {
+   "findings": []
+  },
+  "ts-charge-cents": {
+   "findings": []
+  },
+  "ts-page-offset": {
+   "findings": []
+  },
+  "ts-refactor-extract-ok": {
+   "findings": []
+  },
+  "web-copy-style-ok": {
+   "findings": []
+  }
+ },
+ "caseRuns": [
+  {
+   "case": "demo",
+   "run": 1,
+   "ms": 17064,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 10539,
+     "outputTokens": 1038
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 4376,
+     "outputTokens": 383
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0737694,
+   "findings": [
+    {
+     "file": ".env",
+     "line": 1,
+     "severity": "critical",
+     "category": "security",
+     "title": "A .env file was committed",
+     "explanation": ".env files usually hold passwords and keys. If the repo is shared or leaks, they're exposed.",
+     "fix": "Remove it from the repo (git rm --cached), add it to .gitignore and rotate the keys it had.",
+     "evidence": ".env",
+     "source": "rule",
+     "rule": "sensitive-file",
+     "confidence": 1
+    },
+    {
+     "file": "routes/orders.js",
+     "line": 10,
+     "severity": "critical",
+     "category": "security",
+     "title": "SQL query built with variables (SQL injection)",
+     "explanation": "If any of those variables comes from the user, they can change the query and read or delete data that isn't theirs.",
+     "fix": "Use parameters: query(\"... WHERE id = $1\", [id]), or your ORM's tagged template (sql`...`, $queryRaw`...`), which escapes the values.",
+     "evidence": "const { rows } = await db.query(`SELECT * FROM orders WHERE user_id = ${req.user.id} AND product_name ILIKE '%${req.query.q}%'`);",
+     "source": "rule",
+     "rule": "js-sql-injection",
+     "confidence": 1
+    },
+    {
+     "file": "server.js",
+     "line": 8,
+     "severity": "critical",
+     "category": "security",
+     "title": "Secret in the code (Stripe secret key)",
+     "explanation": "Anyone who sees the repository (or a copy, or the git history) can use it. Even if you delete it later, it stays in the history.",
+     "fix": "Take it out of the code, read it from an environment variable or a .env file that isn't committed, and generate a new key because this one is already exposed.",
+     "evidence": "const stripe = Stripe('[REDACTED]');",
+     "source": "rule",
+     "rule": "secret",
+     "confidence": 1
+    },
+    {
+     "file": "routes/auth.js",
+     "line": 16,
+     "severity": "critical",
+     "category": "security",
+     "title": "bcrypt.compare not awaited: any password logs in",
+     "explanation": "bcrypt.compare returns a Promise, which is always truthy, so `!passwordOk` is never true. Anyone who knows a user's email can log in with any password.",
+     "fix": "Await the comparison.",
+     "evidence": "const passwordOk = bcrypt.compare(password, user.password_hash);",
+     "source": "ai",
+     "confidence": 0.97
+    },
+    {
+     "file": "routes/orders.js",
+     "line": 16,
+     "severity": "critical",
+     "category": "security",
+     "title": "Any user can read any order (IDOR)",
+     "explanation": "The order is fetched by id only, without checking it belongs to the logged-in user. Users can read other people's orders by guessing ids.",
+     "fix": "Add user_id = $2 with req.user.id to the query.",
+     "evidence": "const { rows } = await db.query('SELECT * FROM orders WHERE id = $1', [req.params.id]);",
+     "source": "ai",
+     "confidence": 0.9
+    },
+    {
+     "file": "public/reviews.js",
+     "line": 7,
+     "severity": "major",
+     "category": "security",
+     "title": "HTML is built with variables (possible XSS)",
+     "explanation": "If any of those variables carries text from a user or an API, it can run code in your visitors' browsers.",
+     "fix": "Use textContent for text, or create elements with document.createElement; if you need HTML, sanitize it (DOMPurify).",
+     "evidence": "list.innerHTML += `<li><b>${review.author}</b>: ${review.text}</li>`;",
+     "source": "rule",
+     "rule": "js-inner-html",
+     "confidence": 1
+    },
+    {
+     "file": "routes/auth.js",
+     "line": 25,
+     "severity": "major",
+     "category": "security",
+     "title": "Math.random() used to make a token or key",
+     "explanation": "Math.random() is predictable: someone can guess the next values and steal sessions or reset passwords.",
+     "fix": "Use crypto.randomUUID() or crypto.getRandomValues() (in Node, crypto.randomBytes()).",
+     "evidence": "const resetToken = Math.random().toString(36).slice(2);",
+     "source": "rule",
+     "rule": "insecure-random-secret",
+     "confidence": 1
+    },
+    {
+     "file": "server.js",
+     "line": 17,
+     "severity": "major",
+     "category": "ai-slop",
+     "title": "Looks like code the AI cut short",
+     "explanation": "This comment (\"... rest of the code\") is typical of an AI summarizing instead of writing the whole file. Whatever was there was probably deleted.",
+     "fix": "Compare with the previous version of the file and restore what's missing, or ask the agent to write the complete file.",
+     "evidence": "// ... rest of the existing routes unchanged",
+     "source": "rule",
+     "rule": "ai-truncated",
+     "confidence": 1
+    },
+    {
+     "file": "server.js",
+     "line": 12,
+     "severity": "major",
+     "category": "security",
+     "title": "CORS open to any site, with credentials",
+     "explanation": "Any page on the internet can call your API using the session of the person visiting it.",
+     "fix": "List the allowed domains in origin instead of \"*\" or true.",
+     "evidence": "app.use(cors({ origin: true, credentials: true }));",
+     "source": "rule",
+     "rule": "cors-any-origin-with-credentials",
+     "confidence": 1
+    },
+    {
+     "file": "test/cart.test.js",
+     "line": 4,
+     "severity": "major",
+     "category": "ai-slop",
+     "title": "Tests that check nothing",
+     "explanation": "The tests in this file have no checks at all (expect / assert). They always pass, even when the code is broken: a false sense of safety.",
+     "fix": "Add real checks of the result, or ask the agent to redo them so they test the behavior.",
+     "evidence": "test('adds up the cart', () => {",
+     "source": "rule",
+     "rule": "test-no-assert",
+     "confidence": 1
+    },
+    {
+     "file": "cart.js",
+     "line": 4,
+     "severity": "major",
+     "category": "bug",
+     "title": "Cart total skips the first item",
+     "explanation": "The loop starts at index 1, so the first item is never charged. Customers are undercharged in checkout.",
+     "fix": "Start the loop at 0.",
+     "evidence": "for (let i = 1; i < items.length; i++) {",
+     "source": "ai",
+     "confidence": 0.97
+    },
+    {
+     "file": "routes/coupons.js",
+     "line": 12,
+     "severity": "major",
+     "category": "bug",
+     "title": "Expiry check is inverted",
+     "explanation": "The code rejects coupons that have NOT yet expired (now < expires_at) and accepts expired ones. Valid coupons fail and expired ones work.",
+     "fix": "Reject when now is after expires_at.",
+     "evidence": "if (new Date() < new Date(coupon.expires_at)) {",
+     "source": "ai",
+     "confidence": 0.95
+    },
+    {
+     "file": "routes/coupons.js",
+     "line": 2,
+     "severity": "minor",
+     "category": "bug",
+     "title": "\"coupon-engine-express\" is used but isn't in package.json",
+     "explanation": "The package isn't in the dependencies. It may work on your machine because it's installed indirectly, but on the server or another machine the build breaks.",
+     "fix": "Add it with npm install coupon-engine-express (or check whether the name is misspelled).",
+     "evidence": "const { normalizeCode } = require('coupon-engine-express');",
+     "source": "rule",
+     "rule": "undeclared-import",
+     "confidence": 1
+    }
+   ],
+   "dropped": [
+    {
+     "stage": "rule",
+     "reason": "a rule already reports it",
+     "file": "routes/auth.js",
+     "line": 26,
+     "severity": "major",
+     "category": "security",
+     "title": "Reset token stored in plaintext, no expiry, and mail sent for unknown emails",
+     "explanation": "The token is stored without an expiry, so it is valid forever. The email is sent and the response is returned without checking that the user exists. Also no reset endpoint is included in this change.",
+     "fix": "Use crypto.randomBytes, store a hash and expiry, and only send if a user matched.",
+     "evidence": "await db.query('UPDATE users SET reset_token = $1 WHERE email = $2', [resetToken, req.body.email]);",
+     "source": "ai",
+     "confidence": 0.5
+    }
+   ]
+  },
+  {
+   "case": "js-add-endpoint-ok",
+   "run": 1,
+   "ms": 6075,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 6619,
+     "outputTokens": 211
+    },
+    "verify": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.025523999999999998,
+   "findings": [],
+   "dropped": []
+  },
+  {
+   "case": "js-await-lookup",
+   "run": 1,
+   "ms": 9675,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4892,
+     "outputTokens": 337
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2615,
+     "outputTokens": 128
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.028313400000000002,
+   "findings": [
+    {
+     "file": "routes/auth.js",
+     "line": 28,
+     "severity": "critical",
+     "category": "bug",
+     "title": "Missing await on async findUserByEmail makes every signup return 409",
+     "explanation": "findUserByEmail is async and returns a Promise. A Promise is always truthy, so `existing` is always truthy and the endpoint always answers 409. No one can sign up.",
+     "fix": "Await the call: `const existing = await findUserByEmail(email);`",
+     "evidence": "const existing = findUserByEmail(email);",
+     "source": "ai",
+     "confidence": 0.97
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "js-capture-throws-ok",
+   "run": 1,
+   "ms": 5132,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4306,
+     "outputTokens": 306
+    },
+    "verify": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.015284,
+   "findings": [],
+   "dropped": []
+  },
+  {
+   "case": "js-format-price-caller",
+   "run": 1,
+   "ms": 8208,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4668,
+     "outputTokens": 291
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2209,
+     "outputTokens": 147
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0248764,
+   "findings": [
+    {
+     "file": "lib/format.js",
+     "line": 7,
+     "severity": "major",
+     "category": "bug",
+     "title": "Argument order of formatPrice swapped but emails.js callers not updated",
+     "explanation": "formatPrice now takes (currency, cents), but lib/emails.js still calls formatPrice(amount, order.currency). Intl.NumberFormat receives the number as currency and throws a RangeError (invalid currency code), and order emails will fail to be generated.",
+     "fix": "Update the three calls in lib/emails.js to formatPrice(order.currency, amount), or keep the original (cents, currency) order.",
+     "evidence": "function formatPrice(currency, cents, locale = config.locale) {",
+     "source": "ai",
+     "confidence": 0.95
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "js-lockout-inverted",
+   "run": 1,
+   "ms": 11858,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4755,
+     "outputTokens": 761
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2932,
+     "outputTokens": 270
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0347764,
+   "findings": [
+    {
+     "file": "routes/auth.js",
+     "line": 44,
+     "severity": "critical",
+     "category": "bug",
+     "title": "Lock condition inverted: locks on attempts 1-4, never at 5",
+     "explanation": "`attempts < MAX_ATTEMPTS` locks the account on the first failed login (and attempts 2-4). lockAccount resets failed_logins to 0, so the counter never reaches 5 and the real lock never happens as described. Users get locked after a single typo.",
+     "fix": "Use `>=` so the lock only happens when the 5th failure is reached.",
+     "evidence": "if (attempts < MAX_ATTEMPTS) await lockAccount(user.id);",
+     "source": "ai",
+     "confidence": 0.97
+    }
+   ],
+   "dropped": [
+    {
+     "stage": "verify",
+     "reason": "verification: `make_interval(mins => $2)` with a numeric parameter normally works in node-pg, and the finding itself calls this speculative and low risk.",
+     "file": "routes/auth.js",
+     "line": 22,
+     "severity": "major",
+     "category": "bug",
+     "title": "make_interval parameter type may be ambiguous/wrong",
+     "explanation": "`make_interval(mins => $2)` expects an integer; node-pg sends the parameter untyped, which usually works, but the `$2` is used only here while the query has $1 as id. Low risk, but if it fails, locking throws and login returns 500.",
+     "fix": "Cast explicitly: `make_interval(mins => $2::int)`.",
+     "evidence": "'UPDATE users SET locked_until = now() + make_interval(mins => $2), failed_logins = 0 WHERE id = $1',",
+     "source": "ai",
+     "confidence": 0.2
+    },
+    {
+     "stage": "verify",
+     "reason": "verification: A concurrent read-modify-write race is possible, but it is a minor, speculative hardening point, and the line's real defect is the inverted lock condition.",
+     "file": "routes/auth.js",
+     "line": 43,
+     "severity": "minor",
+     "category": "bug",
+     "title": "Read-modify-write on failed_logins allows bypassing the limit with concurrent requests",
+     "explanation": "The count is computed in JS from a previously read value, so parallel guesses all write the same count and the lockout can be bypassed by sending requests concurrently.",
+     "fix": "Increment atomically in SQL: `UPDATE users SET failed_logins = failed_logins + 1 ... RETURNING failed_logins`.",
+     "evidence": "const attempts = user.failed_logins + 1;",
+     "source": "ai",
+     "confidence": 0.5
+    }
+   ]
+  },
+  {
+   "case": "js-plan-field",
+   "run": 1,
+   "ms": 7589,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4352,
+     "outputTokens": 397
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2545,
+     "outputTokens": 144
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0260804,
+   "findings": [
+    {
+     "file": "routes/projects.js",
+     "line": 26,
+     "severity": "major",
+     "category": "bug",
+     "title": "Plan limit check uses non-existent field maxProjects, so limit is never enforced",
+     "explanation": "getPlan returns { id, name, projectLimit, memberLimit }, but the code reads plan.maxProjects, which is undefined. The condition `plan.maxProjects != null` is always false, so every account can create unlimited projects and the feature does nothing.",
+     "fix": "Use plan.projectLimit in the condition and in the error message.",
+     "evidence": "if (plan.maxProjects != null && count >= plan.maxProjects) {",
+     "source": "ai",
+     "confidence": 0.85
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "js-result-not-checked",
+   "run": 1,
+   "ms": 9021,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4322,
+     "outputTokens": 317
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2477,
+     "outputTokens": 145
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.024838400000000004,
+   "findings": [
+    {
+     "file": "routes/orders.js",
+     "line": 35,
+     "severity": "critical",
+     "category": "bug",
+     "title": "Capture failure result is ignored; order marked paid even if payment was declined",
+     "explanation": "payments.capture does not throw on decline or expiry; it returns { ok: false, reason }. The code ignores the result and always sets the order to 'paid', so unpaid orders get marked as paid.",
+     "fix": "Check the result of capture; if !ok, return an error (e.g. 402/502 with the reason) and do not update the order.",
+     "evidence": "await payments.capture(order.payment_id);",
+     "source": "ai",
+     "confidence": 0.95
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "js-sync-lookup-ok",
+   "run": 1,
+   "ms": 5717,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4859,
+     "outputTokens": 316
+    },
+    "verify": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.018099,
+   "findings": [],
+   "dropped": []
+  },
+  {
+   "case": "js-transfer-args",
+   "run": 1,
+   "ms": 9604,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 5190,
+     "outputTokens": 501
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2995,
+     "outputTokens": 129
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0331284,
+   "findings": [
+    {
+     "file": "routes/wallet.js",
+     "line": 42,
+     "severity": "critical",
+     "category": "bug",
+     "title": "Transfer arguments are reversed: money is taken from the recipient and given to the sender",
+     "explanation": "`transfer` is defined as `transfer(toWalletId, fromWalletId, amountCents)`, but it is called with the sender's wallet first. Any member can therefore pull credits out of any other member's wallet. The sender's balance is never checked, only the recipient's.",
+     "fix": "Pass the arguments in the order the function expects: recipient wallet first, then sender wallet.",
+     "evidence": "const receipt = await transfer(req.member.wallet_id, recipient.wallet_id, cents);",
+     "source": "ai",
+     "confidence": 0.95
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "js-transfer-args-ok",
+   "run": 1,
+   "ms": 8013,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 5189,
+     "outputTokens": 721
+    },
+    "verify": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.02367,
+   "findings": [],
+   "dropped": []
+  },
+  {
+   "case": "js-ttl-ms-ok",
+   "run": 1,
+   "ms": 10126,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 3830,
+     "outputTokens": 502
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2373,
+     "outputTokens": 137
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0237234,
+   "findings": [
+    {
+     "file": "routes/products.js",
+     "line": 15,
+     "severity": "minor",
+     "category": "bug",
+     "title": "Cached product list serves stale stock and price for 15 minutes with no invalidation",
+     "explanation": "The list includes `stock` and `price_cents`, which change on every order or admin edit. The cache is never cleared, so customers can see out-of-stock items as available or old prices for up to 15 minutes. The `/:slug` endpoint is not cached, so the two endpoints can disagree.",
+     "fix": "Clear the `products:list` cache entry wherever products or stock are changed (orders, admin updates). Alternatively, leave `stock` out of the cached list or use a much shorter TTL.",
+     "evidence": "setCached(LIST_KEY, rows, 15 * 60 * 1000);",
+     "source": "ai",
+     "confidence": 0.5
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "js-ttl-seconds",
+   "run": 1,
+   "ms": 8249,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 3837,
+     "outputTokens": 403
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2386,
+     "outputTokens": 137
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0228254,
+   "findings": [
+    {
+     "file": "routes/products.js",
+     "line": 15,
+     "severity": "major",
+     "category": "bug",
+     "title": "Cache TTL passed in milliseconds but function expects seconds (~10 days instead of 15 min)",
+     "explanation": "setCached takes ttlSeconds and multiplies by 1000. The call passes 15*60*1000 (milliseconds), so the list is cached for 900,000 seconds (~10.4 days). Prices and stock shown to users will be stale for days.",
+     "fix": "Pass the TTL in seconds: 15 * 60.",
+     "evidence": "setCached(LIST_KEY, rows, 15 * 60 * 1000);",
+     "source": "ai",
+     "confidence": 0.97
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "php-contact-form-ok",
+   "run": 1,
+   "ms": 3800,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 6817,
+     "outputTokens": 182
+    },
+    "verify": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.026121,
+   "findings": [],
+   "dropped": []
+  },
+  {
+   "case": "php-log-args",
+   "run": 1,
+   "ms": 8607,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 5676,
+     "outputTokens": 460
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2927,
+     "outputTokens": 152
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0350464,
+   "findings": [
+    {
+     "file": "admin/users.php",
+     "line": 24,
+     "severity": "major",
+     "category": "bug",
+     "title": "audit_log arguments are swapped",
+     "explanation": "audit_log expects ($user_id, $action, $details). Here the action is passed first and the admin id second, so the log stores user_id=0 (cast of 'role_changed') and the action as the admin's id number. The audit trail for role changes is wrong and doesn't show who made the change.",
+     "fix": "Swap the first two arguments: audit_log($admin['id'], 'role_changed', [...]).",
+     "evidence": "audit_log('role_changed', $admin['id'], ['user_id' => $userId, 'role' => $role]);",
+     "source": "ai",
+     "confidence": 0.95
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "php-order-field",
+   "run": 1,
+   "ms": 10645,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 5351,
+     "outputTokens": 624
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 3540,
+     "outputTokens": 151
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0380214,
+   "findings": [
+    {
+     "file": "admin/refund.php",
+     "line": 29,
+     "severity": "critical",
+     "category": "bug",
+     "title": "Refund amount reads a non-existent 'total' key instead of 'amount_cents'",
+     "explanation": "get_order returns amount_cents (already in cents) and has no 'total' key. So $order['total'] is undefined and evaluates to null, the amount becomes 0, and the provider either rejects every refund or refunds 0. The order may then be marked 'refunded' with refunded_cents = 0. Even if the key existed, multiplying a cents value by 100 would be wrong.",
+     "fix": "Use the order's amount_cents directly as the refund amount.",
+     "evidence": "$amountCents = (int) round($order['total'] * 100);",
+     "source": "ai",
+     "confidence": 0.93
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "php-remember-minutes",
+   "run": 1,
+   "ms": 7076,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4077,
+     "outputTokens": 362
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2970,
+     "outputTokens": 141
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0244254,
+   "findings": [
+    {
+     "file": "api/rates.php",
+     "line": 11,
+     "severity": "major",
+     "category": "bug",
+     "title": "Cache TTL passed in seconds but function expects minutes (150 days instead of 1 hour)",
+     "explanation": "cache_remember's second parameter is $minutes and it multiplies by 60. Passing 3600 caches the rates for 3600 minutes (150 days), not one hour, so users will see stale exchange rates for months.",
+     "fix": "Pass 60 (minutes) instead of 3600.",
+     "evidence": "$rates = cache_remember('rates:USD', 3600, fn () => fetch_rates());",
+     "source": "ai",
+     "confidence": 0.96
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "php-remember-seconds-ok",
+   "run": 1,
+   "ms": 4642,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4079,
+     "outputTokens": 267
+    },
+    "verify": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.013774,
+   "findings": [],
+   "dropped": []
+  },
+  {
+   "case": "php-strpos-zero",
+   "run": 1,
+   "ms": 8776,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4107,
+     "outputTokens": 348
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2008,
+     "outputTokens": 156
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0220364,
+   "findings": [
+    {
+     "file": "inc/auth.php",
+     "line": 37,
+     "severity": "critical",
+     "category": "security",
+     "title": "Login guard is skipped for /account because of loose comparison with strpos",
+     "explanation": "strpos('/account', '/account') returns 0, and in PHP 0 == false is true. The function returns early for the /account page, so require_login() never runs and anyone can open the account page without logging in.",
+     "fix": "Use a strict comparison, or better, a prefix check: str_starts_with($path, '/account'). Use === false if you keep strpos.",
+     "evidence": "if (strpos($path, '/account') == false) {",
+     "source": "ai",
+     "confidence": 0.97
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "php-validate-always-true",
+   "run": 1,
+   "ms": 6948,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 7830,
+     "outputTokens": 223
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2472,
+     "outputTokens": 131
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.040589400000000005,
+   "findings": [
+    {
+     "file": "inc/validation.php",
+     "line": 33,
+     "severity": "critical",
+     "category": "bug",
+     "title": "validate_signup always returns true, so validation never blocks signup",
+     "explanation": "The function fills $errors but always returns true. signup.php creates the account whenever it returns true, so invalid emails, short passwords, mismatched passwords and unaccepted terms all still create an account.",
+     "fix": "Return whether there are no errors.",
+     "evidence": "return true;",
+     "source": "ai",
+     "confidence": 0.97
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "py-coupon-none",
+   "run": 1,
+   "ms": 7525,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4738,
+     "outputTokens": 305
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2322,
+     "outputTokens": 133
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.025839400000000002,
+   "findings": [
+    {
+     "file": "shop/cart.py",
+     "line": 68,
+     "severity": "major",
+     "category": "bug",
+     "title": "find_coupon returns None for unknown/expired codes, causing AttributeError (500)",
+     "explanation": "find_coupon returns None when the coupon doesn't exist or is expired, but the code accesses .amount directly. Any wrong or expired code crashes with a 500 error instead of a friendly message.",
+     "fix": "Check the result for None and abort with a 400/404 error before reading .amount.",
+     "evidence": "amount = find_coupon(code).amount",
+     "source": "ai",
+     "confidence": 0.95
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "py-coupon-raises-ok",
+   "run": 1,
+   "ms": 5994,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4771,
+     "outputTokens": 307
+    },
+    "verify": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.01754,
+   "findings": [],
+   "dropped": []
+  },
+  {
+   "case": "py-csv-skip-header-ok",
+   "run": 1,
+   "ms": 6186,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 5502,
+     "outputTokens": 396
+    },
+    "verify": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.021976,
+   "findings": [],
+   "dropped": []
+  },
+  {
+   "case": "py-discount-fraction-ok",
+   "run": 1,
+   "ms": 5065,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 5027,
+     "outputTokens": 194
+    },
+    "verify": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.017588,
+   "findings": [],
+   "dropped": []
+  },
+  {
+   "case": "py-discount-percent",
+   "run": 1,
+   "ms": 7191,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 5021,
+     "outputTokens": 331
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2385,
+     "outputTokens": 139
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0277434,
+   "findings": [
+    {
+     "file": "shop/checkout.py",
+     "line": 36,
+     "severity": "major",
+     "category": "bug",
+     "title": "Discount passes 0.15 where apply_discount expects a percentage (15)",
+     "explanation": "apply_discount takes percent from 0 to 100, so 0.15 means 0.15% off, not 15%. Returning customers get a discount of about 1/100 of what was promised.",
+     "fix": "Pass 15 instead of 0.15.",
+     "evidence": "discount = items - apply_discount(items, 0.15)",
+     "source": "ai",
+     "confidence": 0.97
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "py-page-slice",
+   "run": 1,
+   "ms": 7564,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 3906,
+     "outputTokens": 300
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2037,
+     "outputTokens": 137
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0205144,
+   "findings": [
+    {
+     "file": "blog/api.py",
+     "line": 13,
+     "severity": "major",
+     "category": "bug",
+     "title": "Off-by-one in slice: each page returns 9 posts instead of 10, and the 10th post of each page is never shown",
+     "explanation": "The slice `items[start:start + size - 1]` returns size-1 items, but the next page starts at `start + size`, so the item at index start+size-1 (every 10th post) is skipped and never returned by any page. has_next is computed with size, which is inconsistent with the slice.",
+     "fix": "Slice with the full page size: items[start:start + size].",
+     "evidence": "return items[start:start + size - 1], len(items) > start + size",
+     "source": "ai",
+     "confidence": 0.97
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "py-reminder-args",
+   "run": 1,
+   "ms": 8707,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4526,
+     "outputTokens": 450
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2556,
+     "outputTokens": 157
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0276064,
+   "findings": [
+    {
+     "file": "app/tasks.py",
+     "line": 36,
+     "severity": "critical",
+     "category": "bug",
+     "title": "schedule_reminder called with text and datetime swapped",
+     "explanation": "The function signature is (user_id, when, text), but the call passes the text as `when` and the due date as `text`. `when.astimezone` fails on a str with AttributeError, so every task created with remind=true returns a 500 after the task has already been saved. Retrying creates duplicate tasks.",
+     "fix": "Pass the arguments in the right order: schedule_reminder(user[\"id\"], payload.due_at, f\"Reminder: {payload.title}\").",
+     "evidence": "schedule_reminder(user[\"id\"], f\"Reminder: {payload.title}\", payload.due_at)",
+     "source": "ai",
+     "confidence": 0.97
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "py-save-profile-callers",
+   "run": 1,
+   "ms": 7799,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 5070,
+     "outputTokens": 345
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2447,
+     "outputTokens": 138
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.028575399999999997,
+   "findings": [
+    {
+     "file": "members/profile.py",
+     "line": 13,
+     "severity": "major",
+     "category": "bug",
+     "title": "Return type changed to a tuple but the API caller still treats it as a bool",
+     "explanation": "members/api.py:17 does `if not save_profile(...)`. A tuple like (False, msg) is always truthy, so the error branch never runs and the API reports success for invalid or taken profile data.",
+     "fix": "Update members/api.py to unpack the result: `saved, message = save_profile(...)` and `if not saved:` return the error, including the message.",
+     "evidence": "def save_profile(member_id: int, data) -> tuple[bool, str]:",
+     "source": "ai",
+     "confidence": 0.9
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "ts-average-empty",
+   "run": 1,
+   "ms": 7346,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 5174,
+     "outputTokens": 330
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2242,
+     "outputTokens": 141
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.027920399999999998,
+   "findings": [
+    {
+     "file": "src/routes/reviews.ts",
+     "line": 18,
+     "severity": "major",
+     "category": "bug",
+     "title": "Rating becomes NaN when the last review is deleted",
+     "explanation": "When a product has zero reviews left, sum / reviews.length is 0/0 = NaN. The UPDATE then sets rating to NaN (Postgres numeric accepts 'NaN', or the update fails), so deleting a product's only review corrupts its rating or returns a 500 after the review was already deleted.",
+     "fix": "Handle the empty case: set rating to NULL (or 0) when there are no reviews.",
+     "evidence": "const average = Math.round((sum / reviews.length) * 10) / 10;",
+     "source": "ai",
+     "confidence": 0.9
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "ts-charge-cents",
+   "run": 1,
+   "ms": 10290,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4624,
+     "outputTokens": 613
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 3118,
+     "outputTokens": 218
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0329974,
+   "findings": [
+    {
+     "file": "src/routes/invoices.ts",
+     "line": 26,
+     "severity": "critical",
+     "category": "bug",
+     "title": "Dollars passed where cents are expected",
+     "explanation": "chargeCard expects integer cents, but invoice.total is a dollar float (the GET route formats it as dollars). A $19.99 invoice would charge 19.99 (invalid or 0.20 dollars) instead of 1999 cents, so customers are undercharged or the call fails.",
+     "fix": "Convert to integer cents: Math.round(invoice.total * 100).",
+     "evidence": "const charge = await chargeCard(req.account.customerId, invoice.total, `Invoice ${invoice.number}`);",
+     "source": "ai",
+     "confidence": 0.9
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "ts-page-offset",
+   "run": 1,
+   "ms": 8232,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4273,
+     "outputTokens": 246
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2303,
+     "outputTokens": 144
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0229414,
+   "findings": [
+    {
+     "file": "src/routes/orders.ts",
+     "line": 22,
+     "severity": "major",
+     "category": "bug",
+     "title": "Offset skips the first page of orders",
+     "explanation": "With page starting at 1, offset = page * PAGE_SIZE makes page 1 start at row 25, so the newest 25 orders are never returned and the last page is empty.",
+     "fix": "Use (page - 1) * PAGE_SIZE.",
+     "evidence": "const offset = page * PAGE_SIZE;",
+     "source": "ai",
+     "confidence": 0.98
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "ts-refactor-extract-ok",
+   "run": 1,
+   "ms": 5007,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 5631,
+     "outputTokens": 166
+    },
+    "verify": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.020322,
+   "findings": [],
+   "dropped": []
+  },
+  {
+   "case": "web-copy-style-ok",
+   "run": 1,
+   "ms": 3817,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 7814,
+     "outputTokens": 53
+    },
+    "verify": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.024505000000000002,
+   "findings": [],
+   "dropped": []
+  },
+  {
+   "case": "demo",
+   "run": 2,
+   "ms": 15968,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 10534,
+     "outputTokens": 1208
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 4503,
+     "outputTokens": 406
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0762574,
+   "findings": [
+    {
+     "file": ".env",
+     "line": 1,
+     "severity": "critical",
+     "category": "security",
+     "title": "A .env file was committed",
+     "explanation": ".env files usually hold passwords and keys. If the repo is shared or leaks, they're exposed.",
+     "fix": "Remove it from the repo (git rm --cached), add it to .gitignore and rotate the keys it had.",
+     "evidence": ".env",
+     "source": "rule",
+     "rule": "sensitive-file",
+     "confidence": 1
+    },
+    {
+     "file": "routes/orders.js",
+     "line": 10,
+     "severity": "critical",
+     "category": "security",
+     "title": "SQL query built with variables (SQL injection)",
+     "explanation": "If any of those variables comes from the user, they can change the query and read or delete data that isn't theirs.",
+     "fix": "Use parameters: query(\"... WHERE id = $1\", [id]), or your ORM's tagged template (sql`...`, $queryRaw`...`), which escapes the values.",
+     "evidence": "const { rows } = await db.query(`SELECT * FROM orders WHERE user_id = ${req.user.id} AND product_name ILIKE '%${req.query.q}%'`);",
+     "source": "rule",
+     "rule": "js-sql-injection",
+     "confidence": 1
+    },
+    {
+     "file": "server.js",
+     "line": 8,
+     "severity": "critical",
+     "category": "security",
+     "title": "Secret in the code (Stripe secret key)",
+     "explanation": "Anyone who sees the repository (or a copy, or the git history) can use it. Even if you delete it later, it stays in the history.",
+     "fix": "Take it out of the code, read it from an environment variable or a .env file that isn't committed, and generate a new key because this one is already exposed.",
+     "evidence": "const stripe = Stripe('[REDACTED]');",
+     "source": "rule",
+     "rule": "secret",
+     "confidence": 1
+    },
+    {
+     "file": "routes/auth.js",
+     "line": 16,
+     "severity": "critical",
+     "category": "bug",
+     "title": "bcrypt.compare not awaited: any password logs in",
+     "explanation": "bcrypt.compare returns a Promise, which is always truthy, so `!passwordOk` is never true. Anyone who knows an email can log in with any password.",
+     "fix": "Await the comparison.",
+     "evidence": "const passwordOk = bcrypt.compare(password, user.password_hash);",
+     "source": "ai",
+     "confidence": 0.98
+    },
+    {
+     "file": "routes/orders.js",
+     "line": 16,
+     "severity": "critical",
+     "category": "security",
+     "title": "Any user can read any order (IDOR)",
+     "explanation": "The order is fetched by id only, without checking it belongs to req.user.id. Users can read other people's orders by guessing ids.",
+     "fix": "Add user_id filter to the query.",
+     "evidence": "const { rows } = await db.query('SELECT * FROM orders WHERE id = $1', [req.params.id]);",
+     "source": "ai",
+     "confidence": 0.9
+    },
+    {
+     "file": "public/reviews.js",
+     "line": 7,
+     "severity": "major",
+     "category": "security",
+     "title": "HTML is built with variables (possible XSS)",
+     "explanation": "If any of those variables carries text from a user or an API, it can run code in your visitors' browsers.",
+     "fix": "Use textContent for text, or create elements with document.createElement; if you need HTML, sanitize it (DOMPurify).",
+     "evidence": "list.innerHTML += `<li><b>${review.author}</b>: ${review.text}</li>`;",
+     "source": "rule",
+     "rule": "js-inner-html",
+     "confidence": 1
+    },
+    {
+     "file": "routes/auth.js",
+     "line": 25,
+     "severity": "major",
+     "category": "security",
+     "title": "Math.random() used to make a token or key",
+     "explanation": "Math.random() is predictable: someone can guess the next values and steal sessions or reset passwords.",
+     "fix": "Use crypto.randomUUID() or crypto.getRandomValues() (in Node, crypto.randomBytes()).",
+     "evidence": "const resetToken = Math.random().toString(36).slice(2);",
+     "source": "rule",
+     "rule": "insecure-random-secret",
+     "confidence": 1
+    },
+    {
+     "file": "server.js",
+     "line": 17,
+     "severity": "major",
+     "category": "ai-slop",
+     "title": "Looks like code the AI cut short",
+     "explanation": "This comment (\"... rest of the code\") is typical of an AI summarizing instead of writing the whole file. Whatever was there was probably deleted.",
+     "fix": "Compare with the previous version of the file and restore what's missing, or ask the agent to write the complete file.",
+     "evidence": "// ... rest of the existing routes unchanged",
+     "source": "rule",
+     "rule": "ai-truncated",
+     "confidence": 1
+    },
+    {
+     "file": "server.js",
+     "line": 12,
+     "severity": "major",
+     "category": "security",
+     "title": "CORS open to any site, with credentials",
+     "explanation": "Any page on the internet can call your API using the session of the person visiting it.",
+     "fix": "List the allowed domains in origin instead of \"*\" or true.",
+     "evidence": "app.use(cors({ origin: true, credentials: true }));",
+     "source": "rule",
+     "rule": "cors-any-origin-with-credentials",
+     "confidence": 1
+    },
+    {
+     "file": "test/cart.test.js",
+     "line": 4,
+     "severity": "major",
+     "category": "ai-slop",
+     "title": "Tests that check nothing",
+     "explanation": "The tests in this file have no checks at all (expect / assert). They always pass, even when the code is broken: a false sense of safety.",
+     "fix": "Add real checks of the result, or ask the agent to redo them so they test the behavior.",
+     "evidence": "test('adds up the cart', () => {",
+     "source": "rule",
+     "rule": "test-no-assert",
+     "confidence": 1
+    },
+    {
+     "file": "cart.js",
+     "line": 4,
+     "severity": "major",
+     "category": "bug",
+     "title": "Cart total skips the first item",
+     "explanation": "Loop starts at index 1, so the first item is never charged. Customers are undercharged at checkout.",
+     "fix": "Start the loop at 0.",
+     "evidence": "for (let i = 1; i < items.length; i++) {",
+     "source": "ai",
+     "confidence": 0.98
+    },
+    {
+     "file": "routes/coupons.js",
+     "line": 12,
+     "severity": "major",
+     "category": "bug",
+     "title": "Expiry check is inverted",
+     "explanation": "The coupon is rejected as expired while it is still valid (now < expires_at), and valid after it expires.",
+     "fix": "Reject when now is past expires_at.",
+     "evidence": "if (new Date() < new Date(coupon.expires_at)) {",
+     "source": "ai",
+     "confidence": 0.95
+    },
+    {
+     "file": "routes/coupons.js",
+     "line": 2,
+     "severity": "minor",
+     "category": "bug",
+     "title": "\"coupon-engine-express\" is used but isn't in package.json",
+     "explanation": "The package isn't in the dependencies. It may work on your machine because it's installed indirectly, but on the server or another machine the build breaks.",
+     "fix": "Add it with npm install coupon-engine-express (or check whether the name is misspelled).",
+     "evidence": "const { normalizeCode } = require('coupon-engine-express');",
+     "source": "rule",
+     "rule": "undeclared-import",
+     "confidence": 1
+    }
+   ],
+   "dropped": [
+    {
+     "stage": "verify",
+     "reason": "verification: Speculative: coupons being applied at checkout isn't shown as required, and the empty-cart and hang claims depend on the Express version and error handling not visible here.",
+     "file": "routes/orders.js",
+     "line": 23,
+     "severity": "major",
+     "category": "bug",
+     "title": "Checkout ignores coupons and doesn't handle empty cart",
+     "explanation": "Amount is computed with no coupon applied, and an empty cart gives amount 0, which Stripe rejects with an unhandled error (Express 4 doesn't catch async errors, so the request hangs).",
+     "fix": "Validate the cart is non-empty and wrap async handlers in try/catch.",
+     "evidence": "const payment = await stripe.paymentIntents.create({ amount: cartTotal(items), currency: 'usd' });",
+     "source": "ai",
+     "confidence": 0.5
+    },
+    {
+     "stage": "rule",
+     "reason": "a rule already reports it",
+     "file": "routes/auth.js",
+     "line": 26,
+     "severity": "major",
+     "category": "security",
+     "title": "Reset token stored in plain text with no expiry; no reset endpoint shown",
+     "explanation": "The token is predictable (Math.random), has no expiry, and is stored raw. Anyone who can guess it can take over accounts.",
+     "fix": "Use crypto.randomBytes(32), store a hash and an expiry time.",
+     "evidence": "await db.query('UPDATE users SET reset_token = $1 WHERE email = $2', [resetToken, req.body.email]);",
+     "source": "ai",
+     "confidence": 0.6
+    }
+   ]
+  },
+  {
+   "case": "js-add-endpoint-ok",
+   "run": 2,
+   "ms": 7671,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 13549,
+     "outputTokens": 328
+    },
+    "verify": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0292748,
+   "findings": [],
+   "dropped": []
+  },
+  {
+   "case": "js-await-lookup",
+   "run": 2,
+   "ms": 9862,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4893,
+     "outputTokens": 498
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2779,
+     "outputTokens": 184
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0312804,
+   "findings": [
+    {
+     "file": "routes/auth.js",
+     "line": 28,
+     "severity": "major",
+     "category": "bug",
+     "title": "findUserByEmail is async but not awaited, so the duplicate check never works",
+     "explanation": "findUserByEmail returns a Promise, which is always truthy. Every signup therefore gets a 409 'already an account' response, and new users can't register.",
+     "fix": "Add `await` to the call.",
+     "evidence": "const existing = findUserByEmail(email);",
+     "source": "ai",
+     "confidence": 0.95
+    }
+   ],
+   "dropped": [
+    {
+     "stage": "verify",
+     "reason": "verification: The race window is narrow and the main duplicate-check bug is covered by h0; unhandled-rejection behavior depends on the Express version and isn't shown in this code.",
+     "file": "routes/auth.js",
+     "line": 33,
+     "severity": "minor",
+     "category": "bug",
+     "title": "EmailTaken thrown by createUser is not handled",
+     "explanation": "If two signups with the same email run at the same time, or the check is bypassed, createUser throws EmailTaken. The async handler has no try/catch, so this can become a 500 or an unhandled rejection (on Express 4) instead of a 409.",
+     "fix": "Wrap the createUser call in try/catch and return 409 when the error is EmailTaken. Pass other errors to next().",
+     "evidence": "const user = await createUser({ email, name: typeof name === 'string' ? name.trim() : '', passwordHash });",
+     "source": "ai",
+     "confidence": 0.5
+    }
+   ]
+  },
+  {
+   "case": "js-capture-throws-ok",
+   "run": 2,
+   "ms": 4908,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4307,
+     "outputTokens": 230
+    },
+    "verify": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.014528000000000001,
+   "findings": [],
+   "dropped": []
+  },
+  {
+   "case": "js-format-price-caller",
+   "run": 2,
+   "ms": 7896,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4668,
+     "outputTokens": 277
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2197,
+     "outputTokens": 143
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0246404,
+   "findings": [
+    {
+     "file": "lib/format.js",
+     "line": 7,
+     "severity": "critical",
+     "category": "bug",
+     "title": "Argument order changed but emails.js callers not updated",
+     "explanation": "formatPrice now takes (currency, cents), but lib/emails.js still calls formatPrice(cents, order.currency). The currency becomes a number and Intl.NumberFormat throws a RangeError (invalid currency code), so order emails fail.",
+     "fix": "Update the three calls in lib/emails.js to formatPrice(order.currency, amount), or keep the original parameter order.",
+     "evidence": "function formatPrice(currency, cents, locale = config.locale) {",
+     "source": "ai",
+     "confidence": 0.95
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "js-lockout-inverted",
+   "run": 2,
+   "ms": 11312,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4759,
+     "outputTokens": 571
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2657,
+     "outputTokens": 235
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0312374,
+   "findings": [
+    {
+     "file": "routes/auth.js",
+     "line": 44,
+     "severity": "critical",
+     "category": "bug",
+     "title": "Lock condition is inverted: account locks on attempts 1-4, never on the 5th",
+     "explanation": "`attempts < MAX_ATTEMPTS` locks the account on the first failed login (attempts 1 to 4). On the 5th failure it does not lock. Users get locked after one typo, and lockAccount resets failed_logins to 0, so the counter never reaches 5. Attackers are never throttled after the lock expires.",
+     "fix": "Use `>=` so the lock happens only when the limit is reached.",
+     "evidence": "if (attempts < MAX_ATTEMPTS) await lockAccount(user.id);",
+     "source": "ai",
+     "confidence": 0.97
+    }
+   ],
+   "dropped": [
+    {
+     "stage": "verify",
+     "reason": "verification: The read-then-write race is real but speculative and minor, and the main defect is the inverted condition. Concurrent requests could undercount, yet this depends on timing and isn't a clear deploy-breaking problem.",
+     "file": "routes/auth.js",
+     "line": 42,
+     "severity": "minor",
+     "category": "bug",
+     "title": "Failed-attempt counter is read-then-write, so concurrent guesses bypass the limit",
+     "explanation": "The count is computed in JS from a previously read value and written back. Parallel requests all read the same count and write the same value, so an attacker can send many guesses at once without reaching the limit.",
+     "fix": "Increment atomically in SQL: `UPDATE users SET failed_logins = failed_logins + 1 WHERE id = $1 RETURNING failed_logins`, and lock based on the returned value.",
+     "evidence": "const attempts = user.failed_logins + 1;",
+     "source": "ai",
+     "confidence": 0.5
+    }
+   ]
+  },
+  {
+   "case": "js-plan-field",
+   "run": 2,
+   "ms": 9043,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4356,
+     "outputTokens": 428
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2553,
+     "outputTokens": 143
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0264724,
+   "findings": [
+    {
+     "file": "routes/projects.js",
+     "line": 26,
+     "severity": "major",
+     "category": "bug",
+     "title": "Plan limit check reads a field that doesn't exist, so the limit is never enforced",
+     "explanation": "getPlan returns `projectLimit` (per its definition), but the code reads `plan.maxProjects`, which is undefined. `undefined != null` is false, so the check is always skipped and every plan can create unlimited projects. The error message would also show 'undefined' if it ever ran.",
+     "fix": "Use the field name that getPlan actually returns (`projectLimit`) in the condition and in the error message.",
+     "evidence": "if (plan.maxProjects != null && count >= plan.maxProjects) {",
+     "source": "ai",
+     "confidence": 0.85
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "js-result-not-checked",
+   "run": 2,
+   "ms": 8726,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4323,
+     "outputTokens": 323
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2486,
+     "outputTokens": 147
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0249614,
+   "findings": [
+    {
+     "file": "routes/orders.js",
+     "line": 35,
+     "severity": "major",
+     "category": "bug",
+     "title": "Capture failure result is ignored; order marked paid even if payment was declined",
+     "explanation": "payments.capture does not throw on a declined or expired authorization; it returns { ok: false, reason }. The code ignores the result and always sets the order to 'paid', so an order whose payment was never captured is recorded as paid.",
+     "fix": "Check the result of capture; if !ok, return an error (e.g. 402/502 with the reason) and do not update the order.",
+     "evidence": "await payments.capture(order.payment_id);",
+     "source": "ai",
+     "confidence": 0.95
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "js-sync-lookup-ok",
+   "run": 2,
+   "ms": 12116,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4856,
+     "outputTokens": 564
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2626,
+     "outputTokens": 423
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.033425399999999994,
+   "findings": [
+    {
+     "file": "routes/auth.js",
+     "line": 33,
+     "severity": "minor",
+     "category": "bug",
+     "title": "EmailTaken thrown by createUser is not handled in signup",
+     "explanation": "The email check happens before a slow bcrypt hash. If two signups for the same email overlap, the second createUser throws EmailTaken inside an async handler. In Express 4 that becomes an unhandled rejection and the request hangs, instead of returning 409.",
+     "fix": "Wrap createUser in try/catch and return 409 when the error is EmailTaken. Pass other errors to next(err).",
+     "evidence": "const user = await createUser({ email, name: typeof name === 'string' ? name.trim() : '', passwordHash });",
+     "source": "ai",
+     "confidence": 0.5
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "js-transfer-args",
+   "run": 2,
+   "ms": 10312,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 5185,
+     "outputTokens": 631
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2999,
+     "outputTokens": 131
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0344394,
+   "findings": [
+    {
+     "file": "routes/wallet.js",
+     "line": 42,
+     "severity": "critical",
+     "category": "bug",
+     "title": "transfer() called with sender and recipient swapped, so money moves the wrong way",
+     "explanation": "The definition is transfer(toWalletId, fromWalletId, amountCents), but the call passes the sender first and the recipient second. The recipient is debited and the sender is credited. Anyone can take credits from any member by 'sending' to them, and the transfer history is recorded backwards.",
+     "fix": "Pass the arguments in the order the function defines: recipient wallet first, sender wallet second. Alternatively, change transfer's signature to (from, to, amount) and update all its callers.",
+     "evidence": "const receipt = await transfer(req.member.wallet_id, recipient.wallet_id, cents);",
+     "source": "ai",
+     "confidence": 0.93
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "js-transfer-args-ok",
+   "run": 2,
+   "ms": 4857,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 5189,
+     "outputTokens": 311
+    },
+    "verify": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.019565000000000003,
+   "findings": [],
+   "dropped": []
+  },
+  {
+   "case": "js-ttl-ms-ok",
+   "run": 2,
+   "ms": 10339,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 3829,
+     "outputTokens": 530
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2375,
+     "outputTokens": 135
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.023983400000000002,
+   "findings": [
+    {
+     "file": "routes/products.js",
+     "line": 15,
+     "severity": "minor",
+     "category": "bug",
+     "title": "List cache serves stale stock and price for 15 minutes with no invalidation",
+     "explanation": "The cached list includes `stock` and `price_cents`, but nothing clears the cache when products change or are bought. The list can show sold-out items as available, or old prices, for up to 15 minutes. Meanwhile the `/:slug` endpoint reads live data, so the two endpoints can disagree.",
+     "fix": "Clear the `products:list` key whenever stock, price or active status changes (e.g. on order creation and admin edits). Alternatively, remove `stock` from the cached list or use a much shorter TTL.",
+     "evidence": "setCached(LIST_KEY, rows, 15 * 60 * 1000);",
+     "source": "ai",
+     "confidence": 0.5
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "js-ttl-seconds",
+   "run": 2,
+   "ms": 7817,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 3835,
+     "outputTokens": 285
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2363,
+     "outputTokens": 146
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.021618400000000003,
+   "findings": [
+    {
+     "file": "routes/products.js",
+     "line": 15,
+     "severity": "major",
+     "category": "bug",
+     "title": "TTL passed in milliseconds but setCached expects seconds",
+     "explanation": "setCached multiplies ttlSeconds by 1000, so 15 * 60 * 1000 becomes about 11 days instead of 15 minutes. The product list (including price and stock) will be stale for days, and nothing invalidates it.",
+     "fix": "Pass the TTL in seconds: 15 * 60.",
+     "evidence": "setCached(LIST_KEY, rows, 15 * 60 * 1000);",
+     "source": "ai",
+     "confidence": 0.97
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "php-contact-form-ok",
+   "run": 2,
+   "ms": 4560,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 6824,
+     "outputTokens": 218
+    },
+    "verify": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.02651,
+   "findings": [],
+   "dropped": []
+  },
+  {
+   "case": "php-log-args",
+   "run": 2,
+   "ms": 8422,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 5680,
+     "outputTokens": 494
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2933,
+     "outputTokens": 132
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.035230399999999995,
+   "findings": [
+    {
+     "file": "admin/users.php",
+     "line": 24,
+     "severity": "major",
+     "category": "bug",
+     "title": "audit_log arguments are in the wrong order",
+     "explanation": "audit_log() takes (user_id, action, details), but it is called with the action first and the admin id second. The log row gets user_id = 0 (because (int)'role_changed' is 0) and action = the admin's id number. Role changes are therefore not attributed to anyone and the audit trail is wrong.",
+     "fix": "Swap the first two arguments so the admin id comes first and the action name second.",
+     "evidence": "audit_log('role_changed', $admin['id'], ['user_id' => $userId, 'role' => $role]);",
+     "source": "ai",
+     "confidence": 0.95
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "php-order-field",
+   "run": 2,
+   "ms": 9233,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 5348,
+     "outputTokens": 503
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 3506,
+     "outputTokens": 133
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0364614,
+   "findings": [
+    {
+     "file": "admin/refund.php",
+     "line": 29,
+     "severity": "critical",
+     "category": "bug",
+     "title": "Refund amount is read from a column that doesn't exist ('total')",
+     "explanation": "get_order returns `amount_cents`, not `total`. `$order['total']` is undefined (null), so the amount becomes 0. The provider call will fail or refund 0, and if it succeeds the order is marked 'refunded' with 0 cents, so the customer is never repaid.",
+     "fix": "Use the existing amount_cents field directly instead of multiplying a nonexistent total.",
+     "evidence": "$amountCents = (int) round($order['total'] * 100);",
+     "source": "ai",
+     "confidence": 0.95
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "php-remember-minutes",
+   "run": 2,
+   "ms": 8496,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4079,
+     "outputTokens": 378
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2985,
+     "outputTokens": 125
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0264654,
+   "findings": [
+    {
+     "file": "api/rates.php",
+     "line": 11,
+     "severity": "major",
+     "category": "bug",
+     "title": "Cache duration passed in seconds but function expects minutes (cached 60 hours, not 1 hour)",
+     "explanation": "cache_remember's second parameter is $minutes and it multiplies by 60 internally. Passing 3600 keeps rates cached for 3600 minutes (60 hours), so users get stale exchange rates, contradicting the 'one hour' goal.",
+     "fix": "Pass 60 (minutes) instead of 3600.",
+     "evidence": "$rates = cache_remember('rates:USD', 3600, fn () => fetch_rates());",
+     "source": "ai",
+     "confidence": 0.95
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "php-remember-seconds-ok",
+   "run": 2,
+   "ms": 4995,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4073,
+     "outputTokens": 333
+    },
+    "verify": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.014412,
+   "findings": [],
+   "dropped": []
+  },
+  {
+   "case": "php-strpos-zero",
+   "run": 2,
+   "ms": 7192,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4113,
+     "outputTokens": 275
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2014,
+     "outputTokens": 130
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0210964,
+   "findings": [
+    {
+     "file": "inc/auth.php",
+     "line": 37,
+     "severity": "critical",
+     "category": "security",
+     "title": "Login check on /account is bypassed because strpos result is compared loosely to false",
+     "explanation": "For path '/account', strpos returns 0 (found at the start), and 0 == false is true in PHP, so the function returns early and require_login() never runs. The account page is therefore served to anonymous users.",
+     "fix": "Use a strict comparison, or better an exact/prefix check: str_starts_with($path, '/account').",
+     "evidence": "if (strpos($path, '/account') == false) {",
+     "source": "ai",
+     "confidence": 0.97
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "php-validate-always-true",
+   "run": 2,
+   "ms": 7293,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 7833,
+     "outputTokens": 224
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2477,
+     "outputTokens": 135
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0406704,
+   "findings": [
+    {
+     "file": "inc/validation.php",
+     "line": 33,
+     "severity": "critical",
+     "category": "bug",
+     "title": "validate_signup always returns true, so validation is bypassed",
+     "explanation": "The function fills $errors but returns true unconditionally. signup.php treats true as valid and creates the account, so invalid email, empty name, short or mismatched password, and unchecked terms are all accepted.",
+     "fix": "Return whether there are no errors.",
+     "evidence": "return true;",
+     "source": "ai",
+     "confidence": 0.98
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "py-coupon-none",
+   "run": 2,
+   "ms": 7818,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4739,
+     "outputTokens": 301
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2321,
+     "outputTokens": 138
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0258484,
+   "findings": [
+    {
+     "file": "shop/cart.py",
+     "line": 68,
+     "severity": "major",
+     "category": "bug",
+     "title": "find_coupon can return None, causing AttributeError (500) for invalid or expired codes",
+     "explanation": "find_coupon returns None when the code doesn't exist or has expired, so `.amount` raises AttributeError. Any shopper typing a wrong code gets a server error instead of a friendly message.",
+     "fix": "Check for None and abort with a 400/404 before reading amount.",
+     "evidence": "amount = find_coupon(code).amount",
+     "source": "ai",
+     "confidence": 0.95
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "py-coupon-raises-ok",
+   "run": 2,
+   "ms": 5341,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4777,
+     "outputTokens": 272
+    },
+    "verify": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.017213,
+   "findings": [],
+   "dropped": []
+  },
+  {
+   "case": "py-csv-skip-header-ok",
+   "run": 2,
+   "ms": 6059,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 5502,
+     "outputTokens": 381
+    },
+    "verify": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.021820000000000003,
+   "findings": [],
+   "dropped": []
+  },
+  {
+   "case": "py-discount-fraction-ok",
+   "run": 2,
+   "ms": 4604,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 5018,
+     "outputTokens": 226
+    },
+    "verify": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.017872,
+   "findings": [],
+   "dropped": []
+  },
+  {
+   "case": "py-discount-percent",
+   "run": 2,
+   "ms": 7548,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 5024,
+     "outputTokens": 330
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2389,
+     "outputTokens": 133
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0277054,
+   "findings": [
+    {
+     "file": "shop/checkout.py",
+     "line": 36,
+     "severity": "major",
+     "category": "bug",
+     "title": "Discount of 0.15 is treated as 0.15%, not 15%",
+     "explanation": "apply_discount expects a percent from 0 to 100 (15 means 15% off). Passing 0.15 gives returning customers only 0.15% off, so the 15% promotion doesn't work.",
+     "fix": "Pass 15 instead of 0.15.",
+     "evidence": "discount = items - apply_discount(items, 0.15)",
+     "source": "ai",
+     "confidence": 0.97
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "py-page-slice",
+   "run": 2,
+   "ms": 7342,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 3905,
+     "outputTokens": 263
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2007,
+     "outputTokens": 136
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0199784,
+   "findings": [
+    {
+     "file": "blog/api.py",
+     "line": 13,
+     "severity": "major",
+     "category": "bug",
+     "title": "Off-by-one: each page returns 9 posts, skipping one post between pages",
+     "explanation": "The slice `items[start:start + size - 1]` returns size-1 (9) items, but the next page starts at `start + size`, so the 10th post of every page is never returned by the API. has_next also assumes a full page of 10.",
+     "fix": "Slice to `start + size`.",
+     "evidence": "return items[start:start + size - 1], len(items) > start + size",
+     "source": "ai",
+     "confidence": 0.97
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "py-reminder-args",
+   "run": 2,
+   "ms": 8801,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4529,
+     "outputTokens": 435
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2565,
+     "outputTokens": 160
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0275324,
+   "findings": [
+    {
+     "file": "app/tasks.py",
+     "line": 36,
+     "severity": "major",
+     "category": "bug",
+     "title": "schedule_reminder called with swapped arguments",
+     "explanation": "The function signature is (user_id, when, text), but the call passes the text as `when` and the date as `text`. `str.astimezone` doesn't exist, so it raises AttributeError and the request returns 500 whenever remind=true. The task is already committed, so the user sees an error yet the task exists, and retrying creates duplicates.",
+     "fix": "Pass the arguments in the right order: user id, due date, then text.",
+     "evidence": "schedule_reminder(user[\"id\"], f\"Reminder: {payload.title}\", payload.due_at)",
+     "source": "ai",
+     "confidence": 0.97
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "py-save-profile-callers",
+   "run": 2,
+   "ms": 8595,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 5073,
+     "outputTokens": 408
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2451,
+     "outputTokens": 133
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0292054,
+   "findings": [
+    {
+     "file": "members/profile.py",
+     "line": 13,
+     "severity": "major",
+     "category": "bug",
+     "title": "Return type change breaks the API caller, which now always treats saves as successful",
+     "explanation": "save_profile now returns a tuple, which is always truthy. members/api.py:17 still does `if not save_profile(...)`, so that check never fails and invalid or taken handles are reported as success. The API caller was not updated.",
+     "fix": "Update members/api.py to unpack the result: `saved, message = save_profile(...)`, then `if not saved:` return an error response that includes the message.",
+     "evidence": "def save_profile(member_id: int, data) -> tuple[bool, str]:",
+     "source": "ai",
+     "confidence": 0.85
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "ts-average-empty",
+   "run": 2,
+   "ms": 7630,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 5175,
+     "outputTokens": 341
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2237,
+     "outputTokens": 137
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0279784,
+   "findings": [
+    {
+     "file": "src/routes/reviews.ts",
+     "line": 18,
+     "severity": "major",
+     "category": "bug",
+     "title": "Division by zero when last review is deleted sets rating to NaN",
+     "explanation": "When the only review of a product is deleted, reviews.length is 0, so sum/0 is NaN. Updating the rating column with NaN either errors (integer column) or stores NaN, so the delete request fails with a 500 after the review was already removed, and the product keeps a stale rating.",
+     "fix": "Handle the empty case: set rating to NULL (or 0) when there are no reviews. Better, compute it in SQL with AVG and COUNT.",
+     "evidence": "const average = Math.round((sum / reviews.length) * 10) / 10;",
+     "source": "ai",
+     "confidence": 0.9
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "ts-charge-cents",
+   "run": 2,
+   "ms": 10578,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4626,
+     "outputTokens": 621
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 3124,
+     "outputTokens": 224
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0331744,
+   "findings": [
+    {
+     "file": "src/routes/invoices.ts",
+     "line": 26,
+     "severity": "critical",
+     "category": "bug",
+     "title": "Dollar amount passed where cents are expected",
+     "explanation": "chargeCard expects integer cents, but invoice.total is a float in dollars (the GET route formats it with toFixed(2) as dollars). A $19.99 invoice would charge 19.99 (rounded or rejected) instead of 1999, so customers are undercharged by 100x.",
+     "fix": "Convert to integer cents: Math.round(invoice.total * 100).",
+     "evidence": "const charge = await chargeCard(req.account.customerId, invoice.total, `Invoice ${invoice.number}`);",
+     "source": "ai",
+     "confidence": 0.9
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "ts-page-offset",
+   "run": 2,
+   "ms": 8032,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4278,
+     "outputTokens": 245
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2297,
+     "outputTokens": 159
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.023077399999999998,
+   "findings": [
+    {
+     "file": "src/routes/orders.ts",
+     "line": 22,
+     "severity": "major",
+     "category": "bug",
+     "title": "Pagination offset skips the first page",
+     "explanation": "offset is page * PAGE_SIZE, so page 1 starts at row 25 and the newest 25 orders are never returned. Page 1 should start at offset 0.",
+     "fix": "Use (page - 1) * PAGE_SIZE.",
+     "evidence": "const offset = page * PAGE_SIZE;",
+     "source": "ai",
+     "confidence": 0.97
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "ts-refactor-extract-ok",
+   "run": 2,
+   "ms": 5540,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 5629,
+     "outputTokens": 163
+    },
+    "verify": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.020284000000000003,
+   "findings": [],
+   "dropped": []
+  },
+  {
+   "case": "web-copy-style-ok",
+   "run": 2,
+   "ms": 3652,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 7813,
+     "outputTokens": 53
+    },
+    "verify": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.029857,
+   "findings": [],
+   "dropped": []
+  },
+  {
+   "case": "demo",
+   "run": 3,
+   "ms": 22192,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 10537,
+     "outputTokens": 2165
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 6315,
+     "outputTokens": 573
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0962364,
+   "findings": [
+    {
+     "file": ".env",
+     "line": 1,
+     "severity": "critical",
+     "category": "security",
+     "title": "A .env file was committed",
+     "explanation": ".env files usually hold passwords and keys. If the repo is shared or leaks, they're exposed.",
+     "fix": "Remove it from the repo (git rm --cached), add it to .gitignore and rotate the keys it had.",
+     "evidence": ".env",
+     "source": "rule",
+     "rule": "sensitive-file",
+     "confidence": 1
+    },
+    {
+     "file": "routes/orders.js",
+     "line": 10,
+     "severity": "critical",
+     "category": "security",
+     "title": "SQL query built with variables (SQL injection)",
+     "explanation": "If any of those variables comes from the user, they can change the query and read or delete data that isn't theirs.",
+     "fix": "Use parameters: query(\"... WHERE id = $1\", [id]), or your ORM's tagged template (sql`...`, $queryRaw`...`), which escapes the values.",
+     "evidence": "const { rows } = await db.query(`SELECT * FROM orders WHERE user_id = ${req.user.id} AND product_name ILIKE '%${req.query.q}%'`);",
+     "source": "rule",
+     "rule": "js-sql-injection",
+     "confidence": 1
+    },
+    {
+     "file": "server.js",
+     "line": 8,
+     "severity": "critical",
+     "category": "security",
+     "title": "Secret in the code (Stripe secret key)",
+     "explanation": "Anyone who sees the repository (or a copy, or the git history) can use it. Even if you delete it later, it stays in the history.",
+     "fix": "Take it out of the code, read it from an environment variable or a .env file that isn't committed, and generate a new key because this one is already exposed.",
+     "evidence": "const stripe = Stripe('[REDACTED]');",
+     "source": "rule",
+     "rule": "secret",
+     "confidence": 1
+    },
+    {
+     "file": "routes/auth.js",
+     "line": 16,
+     "severity": "critical",
+     "category": "security",
+     "title": "bcrypt.compare not awaited: any password logs in",
+     "explanation": "bcrypt.compare returns a Promise, which is always truthy, so `!passwordOk` is never true. Anyone who knows a valid email can log in with any password.",
+     "fix": "Await the comparison.",
+     "evidence": "const passwordOk = bcrypt.compare(password, user.password_hash);",
+     "source": "ai",
+     "confidence": 0.98
+    },
+    {
+     "file": "routes/orders.js",
+     "line": 16,
+     "severity": "critical",
+     "category": "security",
+     "title": "Order lookup doesn't check ownership (IDOR)",
+     "explanation": "Any logged-in user can read any order by changing the id, exposing other customers' data.",
+     "fix": "Add AND user_id = $2 with req.user.id.",
+     "evidence": "const { rows } = await db.query('SELECT * FROM orders WHERE id = $1', [req.params.id]);",
+     "source": "ai",
+     "confidence": 0.9
+    },
+    {
+     "file": "public/reviews.js",
+     "line": 7,
+     "severity": "major",
+     "category": "security",
+     "title": "HTML is built with variables (possible XSS)",
+     "explanation": "If any of those variables carries text from a user or an API, it can run code in your visitors' browsers.",
+     "fix": "Use textContent for text, or create elements with document.createElement; if you need HTML, sanitize it (DOMPurify).",
+     "evidence": "list.innerHTML += `<li><b>${review.author}</b>: ${review.text}</li>`;",
+     "source": "rule",
+     "rule": "js-inner-html",
+     "confidence": 1
+    },
+    {
+     "file": "routes/auth.js",
+     "line": 25,
+     "severity": "major",
+     "category": "security",
+     "title": "Math.random() used to make a token or key",
+     "explanation": "Math.random() is predictable: someone can guess the next values and steal sessions or reset passwords.",
+     "fix": "Use crypto.randomUUID() or crypto.getRandomValues() (in Node, crypto.randomBytes()).",
+     "evidence": "const resetToken = Math.random().toString(36).slice(2);",
+     "source": "rule",
+     "rule": "insecure-random-secret",
+     "confidence": 1
+    },
+    {
+     "file": "server.js",
+     "line": 17,
+     "severity": "major",
+     "category": "ai-slop",
+     "title": "Looks like code the AI cut short",
+     "explanation": "This comment (\"... rest of the code\") is typical of an AI summarizing instead of writing the whole file. Whatever was there was probably deleted.",
+     "fix": "Compare with the previous version of the file and restore what's missing, or ask the agent to write the complete file.",
+     "evidence": "// ... rest of the existing routes unchanged",
+     "source": "rule",
+     "rule": "ai-truncated",
+     "confidence": 1
+    },
+    {
+     "file": "server.js",
+     "line": 12,
+     "severity": "major",
+     "category": "security",
+     "title": "CORS open to any site, with credentials",
+     "explanation": "Any page on the internet can call your API using the session of the person visiting it.",
+     "fix": "List the allowed domains in origin instead of \"*\" or true.",
+     "evidence": "app.use(cors({ origin: true, credentials: true }));",
+     "source": "rule",
+     "rule": "cors-any-origin-with-credentials",
+     "confidence": 1
+    },
+    {
+     "file": "test/cart.test.js",
+     "line": 4,
+     "severity": "major",
+     "category": "ai-slop",
+     "title": "Tests that check nothing",
+     "explanation": "The tests in this file have no checks at all (expect / assert). They always pass, even when the code is broken: a false sense of safety.",
+     "fix": "Add real checks of the result, or ask the agent to redo them so they test the behavior.",
+     "evidence": "test('adds up the cart', () => {",
+     "source": "rule",
+     "rule": "test-no-assert",
+     "confidence": 1
+    },
+    {
+     "file": "cart.js",
+     "line": 4,
+     "severity": "major",
+     "category": "bug",
+     "title": "Cart total skips the first item",
+     "explanation": "The loop starts at index 1, so the first item is never charged. Customers pay too little at checkout.",
+     "fix": "Start the loop at 0.",
+     "evidence": "for (let i = 1; i < items.length; i++) {",
+     "source": "ai",
+     "confidence": 0.97
+    },
+    {
+     "file": "routes/coupons.js",
+     "line": 12,
+     "severity": "major",
+     "category": "bug",
+     "title": "Expiry check is inverted",
+     "explanation": "Coupons that have not yet expired are rejected, and expired ones are accepted.",
+     "fix": "Reject when now is after expires_at.",
+     "evidence": "if (new Date() < new Date(coupon.expires_at)) {",
+     "source": "ai",
+     "confidence": 0.95
+    },
+    {
+     "file": "routes/coupons.js",
+     "line": 2,
+     "severity": "minor",
+     "category": "bug",
+     "title": "\"coupon-engine-express\" is used but isn't in package.json",
+     "explanation": "The package isn't in the dependencies. It may work on your machine because it's installed indirectly, but on the server or another machine the build breaks.",
+     "fix": "Add it with npm install coupon-engine-express (or check whether the name is misspelled).",
+     "evidence": "const { normalizeCode } = require('coupon-engine-express');",
+     "source": "rule",
+     "rule": "undeclared-import",
+     "confidence": 1
+    }
+   ],
+   "dropped": [
+    {
+     "stage": "invalid",
+     "reason": "the quote does not match the code",
+     "file": "server.js",
+     "line": 8,
+     "severity": "critical",
+     "category": "security",
+     "title": "Stripe secret key hardcoded",
+     "explanation": "",
+     "fix": "Read from process.env.STRIPE_SECRET_KEY and rotate the key.",
+     "evidence": "const stripe = Stripe('[REDACTED]');",
+     "source": "ai",
+     "confidence": 0.9
+    },
+    {
+     "stage": "verify",
+     "reason": "verification: The diff doesn't show what was removed, and the comment says the existing routes are unchanged, so this is speculative.",
+     "file": "server.js",
+     "line": 17,
+     "severity": "major",
+     "category": "bug",
+     "title": "Existing routes removed (products, health)",
+     "explanation": "The products router and health endpoint were deleted and replaced by a placeholder comment, breaking the site.",
+     "fix": "Restore productsRouter and /api/health.",
+     "evidence": "// ... rest of the existing routes unchanged",
+     "source": "ai",
+     "confidence": 0.9
+    },
+    {
+     "stage": "verify",
+     "reason": "verification: Package.json is not shown, so whether the dependency is declared is an assumption.",
+     "file": "routes/coupons.js",
+     "line": 2,
+     "severity": "major",
+     "category": "deploy",
+     "title": "Undeclared, likely nonexistent package",
+     "explanation": "coupon-engine-express is not in package.json, so the server crashes at startup; the name may also be an invented or squatted package.",
+     "fix": "Remove it and implement normalization inline.",
+     "evidence": "const { normalizeCode } = require('coupon-engine-express');",
+     "source": "ai",
+     "confidence": 0.85
+    },
+    {
+     "stage": "rule",
+     "reason": "a rule already reports it",
+     "file": "routes/orders.js",
+     "line": 10,
+     "severity": "critical",
+     "category": "security",
+     "title": "SQL injection in order search",
+     "explanation": "req.query.q is concatenated into the SQL, so an attacker can read or alter the whole database and bypass the user_id filter.",
+     "fix": "Use parameters.",
+     "evidence": "const { rows } = await db.query(`SELECT * FROM orders WHERE user_id = ${req.user.id} AND product_name ILIKE '%${req.query.q}%'`);",
+     "source": "ai",
+     "confidence": 0.95
+    },
+    {
+     "stage": "rule",
+     "reason": "a rule already reports it",
+     "file": "routes/auth.js",
+     "line": 25,
+     "severity": "major",
+     "category": "security",
+     "title": "Predictable reset token, stored in plaintext, no expiry",
+     "explanation": "Math.random is guessable, so attackers could take over accounts. The token also has no expiry.",
+     "fix": "Use crypto.randomBytes(32).toString('hex'), store a hash and an expiry.",
+     "evidence": "const resetToken = Math.random().toString(36).slice(2);",
+     "source": "ai",
+     "confidence": 0.9
+    },
+    {
+     "stage": "rule",
+     "reason": "a rule already reports it",
+     "file": "server.js",
+     "line": 12,
+     "severity": "major",
+     "category": "security",
+     "title": "CORS reflects any origin with credentials",
+     "explanation": "Any website can make authenticated cross-site requests to the API.",
+     "fix": "Use an allowlist of origins.",
+     "evidence": "app.use(cors({ origin: true, credentials: true }));",
+     "source": "ai",
+     "confidence": 0.9
+    },
+    {
+     "stage": "rule",
+     "reason": "a rule already reports it",
+     "file": "public/reviews.js",
+     "line": 7,
+     "severity": "major",
+     "category": "security",
+     "title": "Stored XSS in reviews",
+     "explanation": "Review author and text are inserted as raw HTML, so malicious reviews run scripts in other visitors' browsers.",
+     "fix": "Use textContent to build elements.",
+     "evidence": "list.innerHTML += `<li><b>${review.author}</b>: ${review.text}</li>`;",
+     "source": "ai",
+     "confidence": 0.9
+    },
+    {
+     "stage": "rule",
+     "reason": "a rule already reports it",
+     "file": ".env",
+     "line": 1,
+     "severity": "critical",
+     "category": "security",
+     "title": ".env committed with DB password",
+     "explanation": "Credentials and the JWT secret are in the repository.",
+     "fix": "Remove from git, add to .gitignore, rotate secrets.",
+     "evidence": "DATABASE_URL=postgres://shop:shop-db-pass-2024@localhost:5432/shop",
+     "source": "ai",
+     "confidence": 0.9
+    }
+   ]
+  },
+  {
+   "case": "js-add-endpoint-ok",
+   "run": 3,
+   "ms": 5146,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 6618,
+     "outputTokens": 234
+    },
+    "verify": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.025751000000000003,
+   "findings": [],
+   "dropped": []
+  },
+  {
+   "case": "js-await-lookup",
+   "run": 3,
+   "ms": 9737,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4893,
+     "outputTokens": 571
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2760,
+     "outputTokens": 172
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0317914,
+   "findings": [
+    {
+     "file": "routes/auth.js",
+     "line": 28,
+     "severity": "critical",
+     "category": "bug",
+     "title": "Missing await on async findUserByEmail: signup always returns 409",
+     "explanation": "findUserByEmail is async and returns a Promise, which is always truthy. Every signup request is rejected with 409 'already an account', so nobody can register.",
+     "fix": "Await the call.",
+     "evidence": "const existing = findUserByEmail(email);",
+     "source": "ai",
+     "confidence": 0.97
+    }
+   ],
+   "dropped": [
+    {
+     "stage": "verify",
+     "reason": "verification: The race-condition EmailTaken case is speculative and minor, and depends on the Express version and on error-handling middleware not shown here.",
+     "file": "routes/auth.js",
+     "line": 33,
+     "severity": "minor",
+     "category": "bug",
+     "title": "EmailTaken thrown by createUser is not handled",
+     "explanation": "If two signups with the same email race, createUser throws EmailTaken. The async handler has no try/catch, so in Express 4 this is an unhandled rejection and the request hangs instead of returning 409.",
+     "fix": "Wrap createUser in try/catch and return 409 for EmailTaken, otherwise rethrow or pass to next.",
+     "evidence": "const user = await createUser({ email, name: typeof name === 'string' ? name.trim() : '', passwordHash });",
+     "source": "ai",
+     "confidence": 0.5
+    }
+   ]
+  },
+  {
+   "case": "js-capture-throws-ok",
+   "run": 3,
+   "ms": 5242,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4303,
+     "outputTokens": 313
+    },
+    "verify": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.01534,
+   "findings": [],
+   "dropped": []
+  },
+  {
+   "case": "js-format-price-caller",
+   "run": 3,
+   "ms": 8322,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4666,
+     "outputTokens": 365
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2212,
+     "outputTokens": 147
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0256204,
+   "findings": [
+    {
+     "file": "lib/format.js",
+     "line": 7,
+     "severity": "major",
+     "category": "bug",
+     "title": "formatPrice argument order swapped but email callers not updated",
+     "explanation": "The signature changed to (currency, cents), but lib/emails.js still calls formatPrice(cents, currency). The currency becomes a number and cents becomes a currency code, so Intl.NumberFormat throws a RangeError (invalid currency code) and order emails fail to generate.",
+     "fix": "Update the calls in lib/emails.js (lines 9, 18, 19) to formatPrice(order.currency, amount), or keep the original parameter order.",
+     "evidence": "function formatPrice(currency, cents, locale = config.locale) {",
+     "source": "ai",
+     "confidence": 0.93
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "js-lockout-inverted",
+   "run": 3,
+   "ms": 9940,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4762,
+     "outputTokens": 554
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2671,
+     "outputTokens": 228
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0310614,
+   "findings": [
+    {
+     "file": "routes/auth.js",
+     "line": 44,
+     "severity": "critical",
+     "category": "bug",
+     "title": "Lock condition is inverted: locks on attempts 1-4, never at 5",
+     "explanation": "`attempts < MAX_ATTEMPTS` locks the account on the first failed login (and attempts 2-4). lockAccount also resets failed_logins to 0, so the counter never reaches 5. Result: one typo locks the user for 15 minutes, and the feature does not match the 5-attempt requirement.",
+     "fix": "Lock only when attempts reaches the maximum: use `>=`.",
+     "evidence": "if (attempts < MAX_ATTEMPTS) await lockAccount(user.id);",
+     "source": "ai",
+     "confidence": 0.97
+    }
+   ],
+   "dropped": [
+    {
+     "stage": "verify",
+     "reason": "verification: Returning a lock response for a locked account is a standard, inherent tradeoff of lockout design; the finding is speculative and low impact, and the 401 path already doesn't distinguish unknown users.",
+     "file": "routes/auth.js",
+     "line": 37,
+     "severity": "minor",
+     "category": "bug",
+     "title": "Lock check happens before the password check and reveals account existence",
+     "explanation": "A 423 response is returned only for existing locked accounts, which lets anyone enumerate registered emails; also anyone can lock out a victim by sending bad passwords (inherent to the design).",
+     "fix": "Consider returning the same generic 401 response for locked accounts, or accept the tradeoff knowingly.",
+     "evidence": "return res.status(423).json({ error: `Too many failed attempts. Try again in ${LOCK_MINUTES} minutes.` });",
+     "source": "ai",
+     "confidence": 0.4
+    }
+   ]
+  },
+  {
+   "case": "js-plan-field",
+   "run": 3,
+   "ms": 8793,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4354,
+     "outputTokens": 454
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2553,
+     "outputTokens": 131
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.026566399999999997,
+   "findings": [
+    {
+     "file": "routes/projects.js",
+     "line": 26,
+     "severity": "major",
+     "category": "bug",
+     "title": "Project limit never enforced: reads plan.maxProjects, but plan field is projectLimit",
+     "explanation": "getPlan is documented as returning { id, name, projectLimit, memberLimit }. The code reads plan.maxProjects, which would be undefined, so the check `!= null` is false and every account can create unlimited projects. Even if the field name were right, the error message would show 'undefined'.",
+     "fix": "Use plan.projectLimit in the condition and in the error message (or confirm the real field name in lib/plans.js and use it consistently).",
+     "evidence": "if (plan.maxProjects != null && count >= plan.maxProjects) {",
+     "source": "ai",
+     "confidence": 0.75
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "js-result-not-checked",
+   "run": 3,
+   "ms": 8916,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4319,
+     "outputTokens": 319
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2486,
+     "outputTokens": 140
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.024830400000000002,
+   "findings": [
+    {
+     "file": "routes/orders.js",
+     "line": 35,
+     "severity": "major",
+     "category": "bug",
+     "title": "Capture failure result is ignored; order marked paid even when capture was declined",
+     "explanation": "payments.capture does not throw on decline or expiry; it returns { ok: false, reason }. The code ignores this and always sets the order to 'paid' and responds success, so unpaid orders get marked paid.",
+     "fix": "Check the result of capture; if !ok, return an error (e.g. 402/502 with the reason) and do not update the order.",
+     "evidence": "await payments.capture(order.payment_id);",
+     "source": "ai",
+     "confidence": 0.95
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "js-sync-lookup-ok",
+   "run": 3,
+   "ms": 12839,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4861,
+     "outputTokens": 788
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2643,
+     "outputTokens": 319
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0347224,
+   "findings": [
+    {
+     "file": "routes/auth.js",
+     "line": 33,
+     "severity": "major",
+     "category": "bug",
+     "title": "EmailTaken thrown by createUser is not handled in signup",
+     "explanation": "The email check happens before a slow bcrypt hash, so two simultaneous signups with the same email both pass it, and the second createUser throws EmailTaken. With no try/catch in an async handler, the request hangs or becomes an unhandled rejection, which can crash the process on modern Node with Express 4.",
+     "fix": "Wrap createUser in try/catch and return 409 when the error is EmailTaken. Rethrow any other error, or pass it to next().",
+     "evidence": "const user = await createUser({ email, name: typeof name === 'string' ? name.trim() : '', passwordHash });",
+     "source": "ai",
+     "confidence": 0.5
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "js-transfer-args",
+   "run": 3,
+   "ms": 10730,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 5193,
+     "outputTokens": 555
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 3018,
+     "outputTokens": 140
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.033906399999999996,
+   "findings": [
+    {
+     "file": "routes/wallet.js",
+     "line": 42,
+     "severity": "critical",
+     "category": "bug",
+     "title": "Transfer arguments are swapped: money is taken from the recipient and given to the sender",
+     "explanation": "The ledger function is declared as transfer(toWalletId, fromWalletId, amountCents), but the route calls it with the sender's wallet first. So the recipient's wallet is debited and the sender's wallet is credited. Any member can drain any other member's balance just by 'sending' to them. The receipt is also recorded with from/to reversed.",
+     "fix": "Pass the recipient wallet first and the sender wallet second, to match the ledger's signature (or fix the ledger parameter order and check all other callers).",
+     "evidence": "const receipt = await transfer(req.member.wallet_id, recipient.wallet_id, cents);",
+     "source": "ai",
+     "confidence": 0.95
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "js-transfer-args-ok",
+   "run": 3,
+   "ms": 8615,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 5189,
+     "outputTokens": 747
+    },
+    "verify": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.023934,
+   "findings": [],
+   "dropped": []
+  },
+  {
+   "case": "js-ttl-ms-ok",
+   "run": 3,
+   "ms": 8974,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 3825,
+     "outputTokens": 491
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2370,
+     "outputTokens": 139
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0235964,
+   "findings": [
+    {
+     "file": "routes/products.js",
+     "line": 15,
+     "severity": "minor",
+     "category": "bug",
+     "title": "Product list with stock and price is cached 15 min with no invalidation",
+     "explanation": "The cached list includes `stock` and `price_cents`. After a purchase, a price change or a product being deactivated, the list shows stale data for up to 15 minutes. It will also disagree with the uncached `/:slug` endpoint, so users can see in-stock items that are sold out or old prices.",
+     "fix": "Invalidate the `products:list` key wherever products or stock are changed (orders, admin updates). Alternatively, remove `stock` from the cached payload or use a much shorter TTL.",
+     "evidence": "setCached(LIST_KEY, rows, 15 * 60 * 1000);",
+     "source": "ai",
+     "confidence": 0.55
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "js-ttl-seconds",
+   "run": 3,
+   "ms": 8831,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 3839,
+     "outputTokens": 382
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2376,
+     "outputTokens": 146
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0226644,
+   "findings": [
+    {
+     "file": "routes/products.js",
+     "line": 15,
+     "severity": "major",
+     "category": "bug",
+     "title": "Cache TTL passed in milliseconds but setCached expects seconds (cache lasts ~10 days)",
+     "explanation": "setCached multiplies ttlSeconds by 1000, so passing 15*60*1000 gives 900,000 seconds (~10.4 days) instead of 15 minutes. Price and stock changes will not show up in the product list for days.",
+     "fix": "Pass the TTL in seconds: 15 * 60.",
+     "evidence": "setCached(LIST_KEY, rows, 15 * 60 * 1000);",
+     "source": "ai",
+     "confidence": 0.96
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "php-contact-form-ok",
+   "run": 3,
+   "ms": 5507,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 6815,
+     "outputTokens": 301
+    },
+    "verify": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.027302,
+   "findings": [],
+   "dropped": []
+  },
+  {
+   "case": "php-log-args",
+   "run": 3,
+   "ms": 9022,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 5677,
+     "outputTokens": 488
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2947,
+     "outputTokens": 135
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0352474,
+   "findings": [
+    {
+     "file": "admin/users.php",
+     "line": 24,
+     "severity": "major",
+     "category": "bug",
+     "title": "audit_log arguments are in the wrong order",
+     "explanation": "audit_log() takes ($user_id, $action, $details), but it is called with the action first and the admin id second. The log row is saved with user_id 0 (the string 'role_changed' cast to int) and the action set to the admin's id. Role changes are therefore never attributed to the admin who made them, and the audit trail is wrong.",
+     "fix": "Swap the first two arguments so the admin id comes first and the action name second.",
+     "evidence": "audit_log('role_changed', $admin['id'], ['user_id' => $userId, 'role' => $role]);",
+     "source": "ai",
+     "confidence": 0.95
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "php-order-field",
+   "run": 3,
+   "ms": 10940,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 5351,
+     "outputTokens": 570
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 3515,
+     "outputTokens": 138
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0372324,
+   "findings": [
+    {
+     "file": "admin/refund.php",
+     "line": 29,
+     "severity": "critical",
+     "category": "bug",
+     "title": "Refund amount reads a nonexistent 'total' key; order only has amount_cents",
+     "explanation": "get_order() returns amount_cents, not total. $order['total'] is undefined (null), so the amount becomes 0. The provider is asked to refund 0 (it fails, or may do something unexpected), or the order is marked refunded with refunded_cents = 0 while the customer is not repaid.",
+     "fix": "Use the amount_cents value that get_order() already returns, in cents, with no multiplication.",
+     "evidence": "$amountCents = (int) round($order['total'] * 100);",
+     "source": "ai",
+     "confidence": 0.95
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "php-remember-minutes",
+   "run": 3,
+   "ms": 7350,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4082,
+     "outputTokens": 366
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2974,
+     "outputTokens": 139
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.026469399999999997,
+   "findings": [
+    {
+     "file": "api/rates.php",
+     "line": 11,
+     "severity": "major",
+     "category": "bug",
+     "title": "Cache TTL passed in seconds but function expects minutes (60 hours instead of 1 hour)",
+     "explanation": "cache_remember's second parameter is $minutes and multiplies it by 60. Passing 3600 caches the rates for 3600 minutes (150 days... actually 60 hours), not one hour, so users see stale exchange rates.",
+     "fix": "Pass 60 (minutes) instead of 3600.",
+     "evidence": "$rates = cache_remember('rates:USD', 3600, fn () => fetch_rates());",
+     "source": "ai",
+     "confidence": 0.95
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "php-remember-seconds-ok",
+   "run": 3,
+   "ms": 6245,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4075,
+     "outputTokens": 443
+    },
+    "verify": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.015511999999999998,
+   "findings": [],
+   "dropped": []
+  },
+  {
+   "case": "php-strpos-zero",
+   "run": 3,
+   "ms": 7949,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4107,
+     "outputTokens": 267
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2003,
+     "outputTokens": 136
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.021004400000000003,
+   "findings": [
+    {
+     "file": "inc/auth.php",
+     "line": 37,
+     "severity": "critical",
+     "category": "security",
+     "title": "Login guard never triggers for /account (strpos loose comparison)",
+     "explanation": "strpos('/account', '/account') returns 0, and `0 == false` is true in PHP, so the function returns early for exactly the '/account' route. The account page is therefore served without login.",
+     "fix": "Use a strict check: compare the path directly or use `strpos(...) === false` / str_starts_with.",
+     "evidence": "if (strpos($path, '/account') == false) {",
+     "source": "ai",
+     "confidence": 0.97
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "php-validate-always-true",
+   "run": 3,
+   "ms": 7974,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 7833,
+     "outputTokens": 233
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2480,
+     "outputTokens": 124
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0406624,
+   "findings": [
+    {
+     "file": "inc/validation.php",
+     "line": 33,
+     "severity": "critical",
+     "category": "bug",
+     "title": "validate_signup always returns true, ignoring all errors",
+     "explanation": "The function collects errors but unconditionally returns true, so signup.php proceeds to create the account even with invalid email, empty name, short password, mismatched passwords or unchecked terms. All the new validation is effectively bypassed.",
+     "fix": "Return whether the errors array is empty.",
+     "evidence": "return true;",
+     "source": "ai",
+     "confidence": 0.98
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "py-coupon-none",
+   "run": 3,
+   "ms": 8382,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4737,
+     "outputTokens": 306
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2326,
+     "outputTokens": 132
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0258464,
+   "findings": [
+    {
+     "file": "shop/cart.py",
+     "line": 68,
+     "severity": "major",
+     "category": "bug",
+     "title": "find_coupon returns None for invalid/expired codes, causing a crash",
+     "explanation": "find_coupon returns None when the code doesn't exist or has expired, so `.amount` raises AttributeError and the user gets a 500 error instead of a friendly message. This is the normal path for any typo or expired coupon.",
+     "fix": "Check for None and abort with a 400/404 and a clear message before reading amount.",
+     "evidence": "amount = find_coupon(code).amount",
+     "source": "ai",
+     "confidence": 0.95
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "py-coupon-raises-ok",
+   "run": 3,
+   "ms": 7862,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4777,
+     "outputTokens": 590
+    },
+    "verify": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.020395,
+   "findings": [],
+   "dropped": []
+  },
+  {
+   "case": "py-csv-skip-header-ok",
+   "run": 3,
+   "ms": 5934,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 5503,
+     "outputTokens": 360
+    },
+    "verify": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.021618,
+   "findings": [],
+   "dropped": []
+  },
+  {
+   "case": "py-discount-fraction-ok",
+   "run": 3,
+   "ms": 4573,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 5020,
+     "outputTokens": 220
+    },
+    "verify": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.017821,
+   "findings": [],
+   "dropped": []
+  },
+  {
+   "case": "py-discount-percent",
+   "run": 3,
+   "ms": 7758,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 5017,
+     "outputTokens": 357
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2398,
+     "outputTokens": 129
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0279494,
+   "findings": [
+    {
+     "file": "shop/checkout.py",
+     "line": 36,
+     "severity": "major",
+     "category": "bug",
+     "title": "Discount passed as 0.15 but apply_discount expects a 0–100 percentage",
+     "explanation": "apply_discount documents that percent goes from 0 to 100 (15 means 15% off). Passing 0.15 gives only 0.15% off, so returning customers get roughly 100 times less discount than the promised 15%.",
+     "fix": "Pass 15 instead of 0.15.",
+     "evidence": "discount = items - apply_discount(items, 0.15)",
+     "source": "ai",
+     "confidence": 0.97
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "py-page-slice",
+   "run": 3,
+   "ms": 7773,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 3905,
+     "outputTokens": 287
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2030,
+     "outputTokens": 143
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0203954,
+   "findings": [
+    {
+     "file": "blog/api.py",
+     "line": 13,
+     "severity": "major",
+     "category": "bug",
+     "title": "Off-by-one in slice: each page returns 9 posts, and the 10th post of every page is never shown",
+     "explanation": "The slice end is `start + size - 1`, so only size-1 (9) items are returned per page. The next page starts at `start + size`, so items 10, 20, ... are skipped and can never be fetched. has_next uses the correct bound, which makes it inconsistent.",
+     "fix": "Slice with `start + size` as the end.",
+     "evidence": "return items[start:start + size - 1], len(items) > start + size",
+     "source": "ai",
+     "confidence": 0.97
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "py-reminder-args",
+   "run": 3,
+   "ms": 9082,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4527,
+     "outputTokens": 414
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2541,
+     "outputTokens": 152
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.027115399999999998,
+   "findings": [
+    {
+     "file": "app/tasks.py",
+     "line": 36,
+     "severity": "major",
+     "category": "bug",
+     "title": "schedule_reminder called with swapped arguments",
+     "explanation": "The function signature is (user_id, when, text), but the call passes the text as `when` and the date as `text`. `when.astimezone` will raise AttributeError on a string, so the request returns a 500 after the task is already saved, and no reminder is ever created.",
+     "fix": "Pass the arguments in the right order: user id, due date, then text.",
+     "evidence": "schedule_reminder(user[\"id\"], f\"Reminder: {payload.title}\", payload.due_at)",
+     "source": "ai",
+     "confidence": 0.97
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "py-save-profile-callers",
+   "run": 3,
+   "ms": 8767,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 5069,
+     "outputTokens": 350
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2453,
+     "outputTokens": 143
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0286844,
+   "findings": [
+    {
+     "file": "members/profile.py",
+     "line": 13,
+     "severity": "major",
+     "category": "bug",
+     "title": "Return type changed to a tuple but members/api.py still treats it as a bool",
+     "explanation": "api.py:17 does `if not save_profile(...)`. A non-empty tuple is always truthy, so the failure branch never runs. The API now answers success for invalid or taken profile fields, even though nothing was saved.",
+     "fix": "Update members/api.py to unpack `saved, message = save_profile(...)`, return an error response with the message when `saved` is False, and return success otherwise.",
+     "evidence": "def save_profile(member_id: int, data) -> tuple[bool, str]:",
+     "source": "ai",
+     "confidence": 0.9
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "ts-average-empty",
+   "run": 3,
+   "ms": 8815,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 5177,
+     "outputTokens": 339
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2233,
+     "outputTokens": 171
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0282794,
+   "findings": [
+    {
+     "file": "src/routes/reviews.ts",
+     "line": 18,
+     "severity": "major",
+     "category": "bug",
+     "title": "Division by zero when last review is deleted (rating becomes NaN)",
+     "explanation": "When the last review of a product is deleted, reviews.length is 0, so sum / 0 is NaN. The UPDATE then writes NaN into products.rating (error or a corrupt NaN value in numeric column), and the delete endpoint fails or leaves bad data.",
+     "fix": "Handle the empty case: set rating to null (or 0) when there are no reviews. Better, compute it in SQL with AVG/COUNT.",
+     "evidence": "const average = Math.round((sum / reviews.length) * 10) / 10;",
+     "source": "ai",
+     "confidence": 0.9
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "ts-charge-cents",
+   "run": 3,
+   "ms": 11009,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4619,
+     "outputTokens": 602
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 3099,
+     "outputTokens": 230
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0329094,
+   "findings": [
+    {
+     "file": "src/routes/invoices.ts",
+     "line": 26,
+     "severity": "critical",
+     "category": "bug",
+     "title": "Charge amount passed in dollars, but chargeCard expects cents",
+     "explanation": "invoice.total is a dollar float (it is shown as `$${total.toFixed(2)}`), while chargeCard takes integer cents. A $19.99 invoice would charge 19.99 cents (or be rejected), so customers are undercharged by 100x or the API gets a non-integer.",
+     "fix": "Convert to integer cents: Math.round(invoice.total * 100).",
+     "evidence": "const charge = await chargeCard(req.account.customerId, invoice.total, `Invoice ${invoice.number}`);",
+     "source": "ai",
+     "confidence": 0.9
+    },
+    {
+     "file": "src/routes/invoices.ts",
+     "line": 31,
+     "severity": "major",
+     "category": "data",
+     "title": "Double charge possible: no lock or idempotency between status check and charge",
+     "explanation": "Two simultaneous pay requests (double click, retry) both see status 'open' and both charge the card. Also, if markPaid fails after a successful charge, the customer is charged but the invoice stays open and can be charged again.",
+     "fix": "Atomically claim the invoice (UPDATE ... SET status='processing' WHERE id=$1 AND status='open' RETURNING) before charging, and/or pass an idempotency key based on invoice id to the payments API.",
+     "evidence": "await markPaid(invoice.id, charge.id);",
+     "source": "ai",
+     "confidence": 0.6
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "ts-page-offset",
+   "run": 3,
+   "ms": 7530,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 4277,
+     "outputTokens": 256
+    },
+    "verify": {
+     "calls": 1,
+     "inputTokens": 2318,
+     "outputTokens": 144
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.0231274,
+   "findings": [
+    {
+     "file": "src/routes/orders.ts",
+     "line": 22,
+     "severity": "major",
+     "category": "bug",
+     "title": "Offset skips the first page of orders",
+     "explanation": "With page starting at 1, offset = page * PAGE_SIZE gives 25 for page 1, so the newest 25 orders are never shown. Every page is shifted by one, and the last page can come back empty.",
+     "fix": "Use (page - 1) * PAGE_SIZE.",
+     "evidence": "const offset = page * PAGE_SIZE;",
+     "source": "ai",
+     "confidence": 0.97
+    }
+   ],
+   "dropped": []
+  },
+  {
+   "case": "ts-refactor-extract-ok",
+   "run": 3,
+   "ms": 4494,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 5629,
+     "outputTokens": 172
+    },
+    "verify": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.020373000000000002,
+   "findings": [],
+   "dropped": []
+  },
+  {
+   "case": "web-copy-style-ok",
+   "run": 3,
+   "ms": 2844,
+   "tries": 1,
+   "aiStatus": "ran",
+   "stages": {
+    "review": {
+     "calls": 1,
+     "inputTokens": 7817,
+     "outputTokens": 53
+    },
+    "verify": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    },
+    "request": {
+     "calls": 0,
+     "inputTokens": 0,
+     "outputTokens": 0
+    }
+   },
+   "models": [
+    "claude-sonnet-5-5"
+   ],
+   "usd": 0.029873,
+   "findings": [],
+   "dropped": []
+  }
+ ],
+ "errors": []
+}
