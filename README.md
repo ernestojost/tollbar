@@ -24,9 +24,9 @@ npx @ernestojost/tollbar demo
 
 A sample shop with 13 planted bugs, in a temporary folder. Your repos aren't touched.
 
-![Real output of tollbar demo: 13 of 13 planted problems caught, 9 by rules in 0.9 s and 4 by the AI in 14 s](https://ernestojost.github.io/tollbar/demo.png)
+![Animated recording of tollbar demo: 13 of 13 planted problems caught, 9 by rules in 0.9 s and 4 by the AI in 14 s](https://ernestojost.github.io/tollbar/demo.gif)
 
-Real output, nothing edited. The rules catch 9 in about a second. The other 4 are logic bugs, so they need an AI: here, Claude Code with Sonnet. Without one, the demo lists them as "needs AI". We planted these bugs ourselves. `tollbar eval` measures tollbar on bugs you already fixed in your own repo.
+Real output, nothing edited (the recording only speeds up the wait for the AI). The rules catch 9 in about a second. The other 4 are logic bugs, so they need an AI: here, Claude Code with Sonnet. Without one, the demo lists them as "needs AI". We planted these bugs ourselves. `tollbar eval` measures tollbar on bugs you already fixed in your own repo.
 
 ## How it works
 
