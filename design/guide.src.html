@@ -2159,6 +2159,7 @@ and no --yes, nothing done) · 3 drift with --strict · 4 the AI didn't review e
 <footer>
   <div class="wrap">
     <span>tollbar · ⟦MIT license¦licencia MIT⟧</span>
+    <span>⟦Visits are counted without cookies or personal data¦Las visitas se cuentan sin cookies ni datos personales⟧</span>
     <a href="index.html">⟦Home¦Inicio⟧</a>
     <a href="https://github.com/ernestojost/tollbar">GitHub</a>
     <a href="https://github.com/ernestojost/tollbar#readme">README</a>
@@ -2208,6 +2209,24 @@ and no --yes, nothing done) · 3 drift with --strict · 4 the AI didn't review e
   }
   var m=d.querySelector('.toc-m');
   if(m)all('a',m).forEach(function(a){a.addEventListener('click',function(){m.open=false})});
+})();
+</script>
+<script>
+/* Visit counter: no cookies and no personal data. It counts the page, the site you came from and which commands get copied. */
+(function(){
+  var U='https://stats.reddevs.net/hit.php';
+  function send(o){try{o.p=location.pathname;var b=JSON.stringify(o);if(navigator.sendBeacon)navigator.sendBeacon(U,b);else fetch(U,{method:'POST',body:b,keepalive:true,mode:'no-cors'})}catch(e){/* a failed count must never break the page */}}
+  var r='';try{r=document.referrer?new URL(document.referrer).hostname:''}catch(e){/* odd referrer: count it as direct */}
+  var q=new URLSearchParams(location.search);
+  send({r:r,u:q.get('ref')||q.get('utm_source')||''});
+  document.addEventListener('click',function(e){
+    var el=e.target.closest&&e.target.closest('[data-copy],[data-copy-el],a[href]');if(!el)return;
+    if(el.hasAttribute('data-copy'))return send({e:'copy:'+el.getAttribute('data-copy').slice(0,55)});
+    if(el.hasAttribute('data-copy-el'))return send({e:'copy:'+el.getAttribute('data-copy-el').slice(0,55)});
+    var h=el.getAttribute('href')||'';
+    if(/github\.com\/ernestojost\/tollbar/.test(h))send({e:'out:github'});
+    else if(/npmjs\.com/.test(h))send({e:'out:npm'});
+  },true);
 })();
 </script>
 </body>
