@@ -894,7 +894,7 @@ tollbar stats</pre>
 /* Visit counter: no cookies and no personal data. It counts the page, the site you came from and which commands get copied. */
 (function(){
   var U='https://stats.reddevs.net/hit.php';
-  function send(o){try{o.p=location.pathname;var b=JSON.stringify(o);if(navigator.sendBeacon)navigator.sendBeacon(U,b);else fetch(U,{method:'POST',body:b,keepalive:true,mode:'no-cors'})}catch(e){/* a failed count must never break the page */}}
+  function send(o){try{o.p=location.pathname;fetch(U,{method:'POST',body:JSON.stringify(o),keepalive:true,mode:'no-cors'}).catch(function(){/* a failed count must never break the page */})}catch(e){/* same: never break the page */}}
   var r='';try{r=document.referrer?new URL(document.referrer).hostname:''}catch(e){/* odd referrer: count it as direct */}
   var q=new URLSearchParams(location.search);
   send({r:r,u:q.get('ref')||q.get('utm_source')||''});
