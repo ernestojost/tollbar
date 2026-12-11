@@ -112,7 +112,7 @@ tollbar hook install --ai     # also review the logic (15-40 s each time)
 tollbar hook uninstall        # take it out again (other hooks stay as they were)
 ```
 
-When the agent finishes a task, tollbar reviews that session's work, including what the agent already committed. If something is serious, it hands it back so the agent fixes it before stopping. If not, you won't notice: rules only takes under 2 s. It blocks at most once per task, and you decide on false alarms, not the agent. [How the hook behaves](https://ernestojost.github.io/tollbar/guide.html#claude-code-stop-hook).
+When the agent finishes a task, tollbar reviews that session's work, including what the agent already committed. Only that session's files: two sessions in the same repo each get their own review. If something is serious, it hands it back so the agent fixes it before stopping. If not, you won't notice: rules only takes under 2 s. It blocks at most once per task, and you decide on false alarms, not the agent. [How the hook behaves](https://ernestojost.github.io/tollbar/guide.html#claude-code-stop-hook).
 
 **With `--ai`, it also compares what you asked with what changed.** What you asked for and didn't get goes back to the agent. Changes nobody asked for are shown to you, not to the agent. Outside the hook, pass the request yourself: `tollbar review --since <commit> --task "what you asked"`. [How it works and what is sent](https://ernestojost.github.io/tollbar/guide.html#what-you-asked-vs-what-changed).
 
@@ -129,10 +129,14 @@ It's rules only by default. [Guide: the plugin](https://ernestojost.github.io/to
 ## Codex, Cursor and other agents
 
 ```bash
+tollbar hook install --codex       # Codex's Stop hook (add --global for every project)
+tollbar hook install --cursor      # Cursor's stop hook (add --global for every project)
 tollbar hook install --agents      # adds a short block to AGENTS.md
 ```
 
-Agents that read `AGENTS.md` (Codex, Cursor, Copilot, Gemini CLI and others) then run `tollbar review --gate major` before they say a task is done, and fix what's serious. It's an instruction the agent follows, not a hook, so nothing forces it. The git hooks still apply to everyone. [Options](https://ernestojost.github.io/tollbar/guide.html#codex-cursor-and-other-agents-agentsmd).
+Codex and Cursor get the same hook as Claude Code: when the agent says it's done, tollbar reviews the changes and hands back what's serious, at most once per task. Codex asks you to trust a new hook in `/hooks` first.
+
+Other agents that read `AGENTS.md` (Copilot, Gemini CLI and others) then run `tollbar review --gate major` before they say a task is done, and fix what's serious. That one is an instruction the agent follows, not a hook. The git hooks still apply to everyone. [Options](https://ernestojost.github.io/tollbar/guide.html#codex-cursor-and-other-agents-agentsmd).
 
 ## At work: local only, with your company's Claude
 

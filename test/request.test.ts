@@ -82,7 +82,7 @@ function reset(over: Partial<typeof script> = {}) {
 }
 const count = (k: Kind) => calls.filter((c) => c.kind === k).length;
 
-const ENV_KEYS = ['TOLLBAR_CONFIG', 'TOLLBAR_TEST_KEY', 'TOLLBAR_USAGE_FILE', 'TOLLBAR_CACHE_SECRET_FILE', 'TOLLBAR_SESSIONS_DIR'] as const;
+const ENV_KEYS = ['TOLLBAR_CONFIG', 'TOLLBAR_TEST_KEY', 'TOLLBAR_USAGE_FILE', 'TOLLBAR_CACHE_SECRET_FILE', 'TOLLBAR_SESSIONS_DIR', 'TOLLBAR_STOP_SCOPE'] as const;
 
 /** A repo with a committed base and a working-tree change, and a personal config pointing at the fake AI. */
 function setup(opts: { verify?: boolean; requestCheck?: boolean | null; provider?: string } = {}) {
@@ -114,6 +114,9 @@ function setup(opts: { verify?: boolean; requestCheck?: boolean | null; provider
   process.env.TOLLBAR_USAGE_FILE = join(parent, 'usage.json');
   process.env.TOLLBAR_CACHE_SECRET_FILE = join(parent, 'cache-secret');
   process.env.TOLLBAR_SESSIONS_DIR = join(parent, 'sessions');
+  // These transcripts hold only typed messages (the test writes the files, not an agent's tools), so
+  // attribution would leave every file out: it has its own tests in attribution.test.ts.
+  process.env.TOLLBAR_STOP_SCOPE = 'all';
   return {
     dir,
     parent,

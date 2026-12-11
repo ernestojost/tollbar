@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { claudeStop, installHook } from '../src/hook.ts';
-import { headAt, loadSession, sessionStart } from '../src/session.ts';
+import { headAt, loadSession, repoEntry, sessionStart } from '../src/session.ts';
 
 function setup() {
   const parent = mkdtempSync(join(tmpdir(), 'tollbar-s-'));
@@ -52,7 +52,8 @@ test('the Stop hook sees what the agent committed during the session', async () 
   try {
     const before = s.sh('rev-parse', 'HEAD');
     sessionStart({ session_id: 'abc', cwd: s.dir });
-    assert.equal(loadSession('abc')!.repos[s.sh('rev-parse', '--show-toplevel')].reviewedHead, before);
+    assert.equal(repoEntry(loadSession('abc')!, s.sh('rev-parse', '--show-toplevel'))!.reviewedHead, before);
+    assert.equal(repoEntry(loadSession('abc')!, s.dir)!.reviewedHead, before, 'any spelling of the root finds the same entry');
     s.commitBug('ui.js');
 
     // Without a session the tree looks clean: nothing to say (the blind spot this fixes).

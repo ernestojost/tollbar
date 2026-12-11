@@ -83,6 +83,11 @@ export interface Config {
    * when the AI is Claude Code itself or a local model; on: with any AI; off: the conversation is never read.
    */
   requestCheck: 'auto' | 'on' | 'off';
+  /**
+   * What the agent's Stop hook reviews (stop_scope). session: only the files this agent session changed,
+   * read from its transcript; all: every uncommitted change, whoever made it (the behavior before 0.3.25).
+   */
+  stopScope: 'session' | 'all';
   /** Where the config was loaded from, if anywhere. */
   source?: string;
   /** Settings from the repo's file that were not applied, explained for the person. */
@@ -382,6 +387,7 @@ export function loadConfig(root: string): Config {
     requireAi: raw.require_ai === true,
     cache: raw.cache !== false,
     requestCheck: raw.request_check === true ? 'on' : raw.request_check === false ? 'off' : 'auto',
+    stopScope: raw.stop_scope === 'all' ? 'all' : 'session',
     source,
     warnings,
   };

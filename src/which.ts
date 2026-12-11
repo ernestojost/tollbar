@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { delimiter, join } from 'node:path';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { delimiter, dirname, join } from 'node:path';
 
 export interface Resolved {
   cmd: string;
@@ -51,4 +51,57 @@ export function shimTarget(shimPath: string, dir: string): string | undefined {
   if (!last) return undefined;
   const full = join(dir, last);
   return existsSync(full) ? full : undefined;
+}
+
+/** -1, 0 or 1, comparing x.y.z numerically (anything after a dash is ignored). */
+export function compareVersions(a: string, b: string): number {
+  const pa = a.split('-')[0].split('.').map(Number);
+  const pb = b.split('-')[0].split('.').map(Number);
+  for (let i = 0; i < 3; i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d < 0 ? -1 : 1;
+  }
+  return 0;
+}
+
+/** The tollbar version a command runs: the package.json above the script it starts. undefined: can't tell. */
+export function tollbarVersionAt(command: string): string | undefined {
+  try {
+    let dir = dirname(/\.cmd$/i.test(command) ? (shimTarget(command, dirname(command)) ?? command) : realpathSync(command));
+    for (let i = 0; i < 4; i++) {
+      const pkg = join(dir, 'package.json');
+      if (existsSync(pkg)) {
+        const j = JSON.parse(readFileSync(pkg, 'utf8'));
+        return j.name === '@ernestojost/tollbar' && typeof j.version === 'string' ? j.version : undefined;
+      }
+      dir = dirname(dir);
+    }
+  } catch {
+    // an odd shim or an unreadable package.json: the version stays unknown
+  }
+  return undefined;
+}
+
+/**
+ * Every tollbar install this machine may run, in PATH order. On Windows npm's global folder is added
+ * even when this shell doesn't have it on its PATH: that's the one PowerShell, VS Code and the agents'
+ * hooks usually find, while Git Bash (with nvm, say) may find another one.
+ */
+export function tollbarInstalls(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): Array<{ path: string; version?: string }> {
+  const win = platform === 'win32';
+  const dirs = (env.PATH ?? env.Path ?? '').split(win ? ';' : ':').filter(Boolean);
+  if (win && env.APPDATA) dirs.push(join(env.APPDATA, 'npm'));
+  const names = win ? ['tollbar.cmd', 'tollbar.exe'] : ['tollbar'];
+  const seen = new Set<string>();
+  const out: Array<{ path: string; version?: string }> = [];
+  for (const dir of dirs) {
+    for (const name of names) {
+      const p = join(dir, name);
+      const key = win ? p.toLowerCase() : p;
+      if (seen.has(key) || !existsSync(p)) continue;
+      seen.add(key);
+      out.push({ path: p, version: tollbarVersionAt(p) });
+    }
+  }
+  return out;
 }

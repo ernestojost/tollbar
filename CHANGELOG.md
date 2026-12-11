@@ -2,6 +2,14 @@
 
 What changed in each version of tollbar, newest first. The npm package is [`@ernestojost/tollbar`](https://www.npmjs.com/package/@ernestojost/tollbar); every release also has a `vX.Y.Z` tag, and the GitHub Action follows the moving `v0` tag. Dates are the day the version reached npm (UTC).
 
+## 0.3.25 — 2026-12-11
+
+- **Each session reviews its own work.** The Claude Code hook now reviews only the files that session changed. It reads Claude Code's session file on your disk for the tool names, file paths and times (never the conversation, and nothing is sent). Two sessions in the same repo, or in a folder full of repos, each get their own review. `stop_scope: all` (or `TOLLBAR_STOP_SCOPE=all`) reviews every change, as before.
+- **One review per stop.** When the hook is installed twice (in settings and through the plugin), only one of them reviews.
+- **Codex and Cursor hooks.** `tollbar hook install --codex` and `--cursor` add tollbar to `.codex/hooks.json` or `.cursor/hooks.json` (`--global` for every project). When the agent says it's done, tollbar reviews the changes and hands back what's serious, at most once per task.
+- **`tollbar status` warns about old or duplicate installs** of tollbar on your PATH, and lists the Codex and Cursor hooks.
+- **The plugin uses the newest tollbar it finds**, and names the version and path when it asks you to update.
+
 ## 0.3.24 — 2026-12-11
 
 Docs and package only: tollbar itself works the same as 0.3.23.

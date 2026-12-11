@@ -10,19 +10,87 @@ import { fileURLToPath } from 'node:url';
 
 /** The events the plugin forwards, with how long tollbar may take (a little under the hook timeouts). */
 export const EVENTS = { 'session-start': 8_000, 'claude-stop': 290_000 };
-export const MIN_CLI = '0.3.17';
+export const MIN_CLI = '0.3.25';
 
-/** The tollbar command on the PATH, if there is one. Nothing is run. */
-export function findTollbar(env = process.env, platform = process.platform) {
+/** Every tollbar command on the PATH, in PATH order. Nothing is run. */
+export function findTollbars(env = process.env, platform = process.platform) {
   const dirs = (env.PATH ?? env.Path ?? '').split(platform === 'win32' ? ';' : ':').filter(Boolean);
   const names = platform === 'win32' ? ['tollbar.cmd', 'tollbar.exe', 'tollbar.bat'] : ['tollbar'];
+  const out = [];
   for (const dir of dirs) {
     for (const name of names) {
       const p = join(dir, name);
-      if (existsSync(p)) return p;
+      if (existsSync(p) && !out.includes(p)) out.push(p);
     }
   }
+  return out;
+}
+
+/** The first tollbar command on the PATH, if there is one. */
+export function findTollbar(env = process.env, platform = process.platform) {
+  return findTollbars(env, platform)[0];
+}
+
+/** Which tollbar version a command runs: the package.json above the script it starts. undefined: can't tell. */
+export function cliVersion(found) {
+  try {
+    let dir = dirname(/\.cmd$/i.test(found) ? (shimTarget(found) ?? found) : realpathSync(found));
+    for (let i = 0; i < 4; i++) {
+      const pkg = join(dir, 'package.json');
+      if (existsSync(pkg)) {
+        const j = JSON.parse(readFileSync(pkg, 'utf8'));
+        return j.name === '@ernestojost/tollbar' && typeof j.version === 'string' ? j.version : undefined;
+      }
+      dir = dirname(dir);
+    }
+  } catch {
+    // an odd shim or an unreadable package.json: the version stays unknown
+  }
   return undefined;
+}
+
+/** -1, 0 or 1, comparing x.y.z numerically (anything after a dash is ignored). */
+export function compareVersions(a, b) {
+  const pa = String(a).split('-')[0].split('.').map(Number);
+  const pb = String(b).split('-')[0].split('.').map(Number);
+  for (let i = 0; i < 3; i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d < 0 ? -1 : 1;
+  }
+  return 0;
+}
+
+/**
+ * With several tollbar installs on the PATH (an old global one and a newer one, say), the newest one;
+ * the first one when no version can be read.
+ */
+export function pickTollbar(found) {
+  let best;
+  for (const path of found) {
+    const version = cliVersion(path);
+    if (!best || (version && (!best.version || compareVersions(version, best.version) > 0))) best = { path, version };
+  }
+  return best;
+}
+
+/** Whether this folder's (or the user's) Claude Code settings already run tollbar's Stop hook themselves. */
+export function settingsRunTollbar(env = process.env) {
+  const files = [];
+  if (env.CLAUDE_PROJECT_DIR) files.push(join(env.CLAUDE_PROJECT_DIR, '.claude', 'settings.local.json'), join(env.CLAUDE_PROJECT_DIR, '.claude', 'settings.json'));
+  files.push(join(env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude'), 'settings.json'));
+  for (const file of files) {
+    try {
+      const stop = JSON.parse(readFileSync(file, 'utf8'))?.hooks?.Stop;
+      for (const group of Array.isArray(stop) ? stop : []) {
+        for (const h of Array.isArray(group?.hooks) ? group.hooks : []) {
+          if (typeof h?.command === 'string' && h.command.trim().startsWith('tollbar hook claude-stop')) return true;
+        }
+      }
+    } catch {
+      // missing or broken settings: it says nothing about tollbar
+    }
+  }
+  return false;
 }
 
 /** The script an npm .cmd shim runs (same rule as src/which.ts), so no shell is needed on Windows. */
@@ -85,7 +153,8 @@ function pluginVersion() {
 export function run(event, env = process.env) {
   // TOLLBAR_INNER: tollbar's own call to claude, which may load this plugin too. Never review it.
   if (!Object.hasOwn(EVENTS, event) || env.TOLLBAR_INNER) return 0;
-  const found = findTollbar(env);
+  const pick = pickTollbar(findTollbars(env));
+  const found = pick?.path;
   if (!found) {
     if (event === 'session-start') {
       tellOnce(
@@ -96,6 +165,9 @@ export function run(event, env = process.env) {
     }
     return 0;
   }
+  const old = pick.version && compareVersions(pick.version, MIN_CLI) < 0;
+  // A tollbar older than 0.3.17 doesn't know the plugin: if the settings run it too, it would review twice.
+  if (event === 'claude-stop' && old && compareVersions(pick.version, '0.3.17') < 0 && settingsRunTollbar(env)) return 0;
   const args = ['hook', event, ...(event === 'claude-stop' && isOn(env.CLAUDE_PLUGIN_OPTION_AI) ? ['--ai'] : [])];
   const opts = { stdio: 'inherit', windowsHide: true, timeout: EVENTS[event], env: { ...env, TOLLBAR_PLUGIN: pluginVersion() } };
   const script = /\.cmd$/i.test(found) ? shimTarget(found) : undefined;
@@ -122,12 +194,14 @@ export function run(event, env = process.env) {
     } catch {
       // no beat file: this tollbar doesn't know the plugin (older than MIN_CLI)
     }
-    if (fresh) forget(env);
+    if (fresh && !old) forget(env);
     else {
+      // Said once per version found: updating to another old one says it again.
+      const which = pick.version ? `tollbar ${pick.version} (${found})` : `your tollbar (${found})`;
       tellOnce(
         env,
-        'old',
-        `tollbar plugin: your tollbar is older than ${MIN_CLI}. It still reviews, but a repo that also has "tollbar hook install" gets reviewed twice. Update: npm install -g @ernestojost/tollbar@latest`,
+        `old:${pick.version ?? 'unknown'}`,
+        `tollbar plugin: ${which} is older than ${MIN_CLI}. It still reviews, but it can't tell this session's changes from another session's, and a repo that also has "tollbar hook install" may get reviewed twice. Update: npm install -g @ernestojost/tollbar@latest`,
       );
     }
   }

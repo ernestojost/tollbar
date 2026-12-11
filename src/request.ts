@@ -121,7 +121,7 @@ export function clipMiddle(text: string, max: number): string {
 }
 
 /** Lines of a file from the end, read in chunks (transcripts can be hundreds of MB). */
-function* linesFromEnd(path: string, maxBytes: number, deadline: number): Generator<string, boolean> {
+export function* linesFromEnd(path: string, maxBytes: number, deadline: number): Generator<string, boolean> {
   let fd: number;
   try {
     fd = openSync(path, 'r');

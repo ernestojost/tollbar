@@ -37,6 +37,9 @@ Uso:
                               devuelve al agente lo que haya que arreglar (con --ai también compara
                               lo que le pediste con lo que cambió). En todos tus repos a la vez: el
                               plugin de Claude Code (claude plugin install tollbar@tollbar)
+  tollbar hook install --codex | --cursor [--ai] [--global]
+                              Lo mismo para Codex (.codex/hooks.json) o Cursor (.cursor/hooks.json);
+                              --global: en ~/.codex o ~/.cursor, para todos tus proyectos
   tollbar hook install --git [--ai]
                               Revisa antes de cada git push y lo frena si hay algo grave
                               (sirve con cualquier remoto, sin conectarle nada)
@@ -46,8 +49,8 @@ Uso:
   tollbar hook install --agents [--ai] [--local] [--file CLAUDE.md] [--print]
                               Agrega a AGENTS.md un bloque que le pide al agente (Codex, Cursor, Copilot...)
                               correr tollbar antes de decir que terminó (--print: solo lo muestra)
-  tollbar hook uninstall [--git | --pre-commit | --agents] [--local]
-                              Saca el hook de tollbar (de Claude Code, el pre-push con --git, el pre-commit o el bloque de AGENTS.md);
+  tollbar hook uninstall [--git | --pre-commit | --agents | --codex | --cursor] [--local | --global]
+                              Saca el hook de tollbar (de Claude Code, el pre-push con --git, el pre-commit, el bloque de AGENTS.md, Codex o Cursor);
                               los hooks que no son de tollbar quedan como estaban
   tollbar stats              Cuántos hallazgos se arreglaron, cuántos fueron falsas alarmas
   tollbar eval [--limit 10] [--no-ai]
@@ -115,6 +118,9 @@ Usage:
                               back to the agent whatever needs fixing (with --ai it also compares
                               what you asked with what changed). Every repo at once: the Claude
                               Code plugin (claude plugin install tollbar@tollbar)
+  tollbar hook install --codex | --cursor [--ai] [--global]
+                              The same for Codex (.codex/hooks.json) or Cursor (.cursor/hooks.json);
+                              --global: in ~/.codex or ~/.cursor, for all your projects
   tollbar hook install --git [--ai]
                               Review before every git push and stop it if something is serious
                               (works with any remote, nothing to connect)
@@ -124,8 +130,8 @@ Usage:
   tollbar hook install --agents [--ai] [--local] [--file CLAUDE.md] [--print]
                               Add a block to AGENTS.md that asks coding agents (Codex, Cursor, Copilot...)
                               to run tollbar before they say a task is done (--print: only show it)
-  tollbar hook uninstall [--git | --pre-commit | --agents] [--local]
-                              Remove tollbar's hook (Claude Code's, the pre-push one with --git, the pre-commit one or the AGENTS.md block);
+  tollbar hook uninstall [--git | --pre-commit | --agents | --codex | --cursor] [--local | --global]
+                              Remove tollbar's hook (Claude Code's, the pre-push one with --git, the pre-commit one, the AGENTS.md block, Codex's or Cursor's);
                               hooks that aren't tollbar's stay as they were
   tollbar stats              How many findings got fixed, how many were false alarms
   tollbar eval [--limit 10] [--no-ai]
@@ -249,6 +255,8 @@ async function main(argv: string[]): Promise<number> {
       since: { type: 'string' },
       'pre-commit': { type: 'boolean' },
       agents: { type: 'boolean' },
+      codex: { type: 'boolean' },
+      cursor: { type: 'boolean' },
       file: { type: 'string' },
       print: { type: 'boolean' },
       gate: { type: 'string' },
@@ -384,8 +392,51 @@ async function main(argv: string[]): Promise<number> {
 
   if (cmd === 'hook') {
     const sub = positionals[1];
-    const { agentsBlock, claudeHookIn, claudeSettingsPath, claudeStop, installAgents, installGitHook, installHook, preCommit, prePush, uninstallAgents, uninstallGitHook, uninstallHook } = await import('./hook.ts');
+    const { agentHookIn, agentHooksPath, agentsBlock, claudeHookIn, claudeSettingsPath, claudeStop, installAgentHook, installAgents, installGitHook, installHook, preCommit, prePush, uninstallAgentHook, uninstallAgents, uninstallGitHook, uninstallHook } = await import('./hook.ts');
     const agentsFile = values.file ? resolve(cwd, values.file) : undefined;
+    const target = values.codex ? 'codex' : values.cursor ? 'cursor' : undefined;
+    if (target && (sub === 'install' || sub === 'uninstall')) {
+      const name = target === 'codex' ? 'Codex' : 'Cursor';
+      const global = Boolean(values.global);
+      if (sub === 'uninstall') {
+        const r = uninstallAgentHook(target, cwd, { global });
+        if (r.deleted) console.log(t(`Saqué los hooks de tollbar y ${r.path} quedó vacío, así que lo borré.`, `Removed tollbar's hooks; ${r.path} was left empty, so it was deleted.`));
+        else if (r.removed) console.log(t(`Saqué los hooks de tollbar de ${r.path}. Los otros hooks quedan como estaban.`, `Removed tollbar's hooks from ${r.path}. Other hooks stay as they were.`));
+        else {
+          console.log(t(`No hay hook de tollbar en ${r.path}.`, `There is no tollbar hook in ${r.path}.`));
+          const other = agentHooksPath(target, cwd, !global);
+          if (agentHookIn(target, other)) console.log(t(`Está en ${other}: tollbar hook uninstall --${target}${global ? '' : ' --global'}`, `It is in ${other}: tollbar hook uninstall --${target}${global ? '' : ' --global'}`));
+        }
+        return 0;
+      }
+      const r = installAgentHook(target, cwd, { ai: Boolean(values.ai), global });
+      const where = global ? t('en todos tus proyectos', 'in every project') : t('en este proyecto', 'in this project');
+      const trust =
+        target === 'codex'
+          ? t(
+              '\nCodex pide revisar y aprobar cada hook nuevo antes de correrlo: abrí /hooks en Codex (o Settings > Hooks en la app) y aprobá los de tollbar.' +
+                (global ? '' : ' Los hooks de un proyecto solo corren si el proyecto es de confianza para Codex.'),
+              '\nCodex asks you to review and trust each new hook before it runs: open /hooks in Codex (or Settings > Hooks in the app) and trust tollbar\'s.' +
+                (global ? '' : " A project's hooks only run when Codex trusts the project."),
+            )
+          : t(
+              '\nCursor lo toma solo (si no, reiniciá Cursor). Lo devuelve al agente como mensaje nuevo, a lo sumo una vez por tarea.',
+              '\nCursor picks it up by itself (restart Cursor if it does not). Findings go back to the agent as a new message, at most once per task.',
+            );
+      console.log(
+        t(
+          `${r.replaced ? 'Actualizado' : 'Agregado'} el hook de ${name} en ${r.path}:\n  ${r.command}\n\n` +
+            `Desde ahora, cuando ${name} termine una tarea ${where}, tollbar revisa los cambios y, si hay algo importante, se los devuelve al agente para que los arregle antes de decir "listo".` +
+            trust +
+            (values.ai ? '' : '\nCon --ai también revisa la lógica con tu IA (tarda más: 15-40 s por vez).'),
+          `${r.replaced ? 'Updated' : 'Added'} the ${name} hook in ${r.path}:\n  ${r.command}\n\n` +
+            `From now on, when ${name} finishes a task ${where}, tollbar reviews the changes and, if something is serious, hands it back to the agent to fix before saying "done".` +
+            trust +
+            (values.ai ? '' : '\nWith --ai it also reviews the logic with your AI (slower: 15-40 s each time).'),
+        ),
+      );
+      return 0;
+    }
     if (sub === 'uninstall' && values.agents) {
       const r = uninstallAgents(cwd, agentsFile);
       if (r.deleted) console.log(t(`Saqué el bloque de tollbar y ${r.path} quedó vacío, así que lo borré.`, `Removed tollbar's block; ${r.path} was left empty, so it was deleted.`));
@@ -579,14 +630,20 @@ async function main(argv: string[]): Promise<number> {
       });
       for (const r of d.saved ?? (d.result ? [d.result] : [])) saveLastReview(r);
       // reason goes to the agent; systemMessage is shown to the person (changes nobody asked for).
-      const out = { ...(d.block ? { decision: 'block', reason: d.reason } : {}), ...(d.notice ? { systemMessage: d.notice } : {}) };
+      // Cursor's own hooks read followup_message (it also maps decision/reason for hooks written for Claude Code).
+      const { agentOf } = await import('./stopinput.ts');
+      const cursor = agentOf(input) === 'cursor';
+      const out = {
+        ...(d.block ? { decision: 'block', reason: d.reason, ...(cursor ? { followup_message: d.reason } : {}) } : {}),
+        ...(d.notice ? { systemMessage: d.notice } : {}),
+      };
       if (Object.keys(out).length) process.stdout.write(JSON.stringify(out) + '\n');
       return 0;
     }
     throw new Error(
       t(
-        'Uso: tollbar hook install [--ai] [--local]  ·  tollbar hook install --git | --pre-commit | --agents [--ai]  ·  tollbar hook uninstall [--git | --pre-commit | --agents] [--local]',
-        'Usage: tollbar hook install [--ai] [--local]  ·  tollbar hook install --git | --pre-commit | --agents [--ai]  ·  tollbar hook uninstall [--git | --pre-commit | --agents] [--local]',
+        'Uso: tollbar hook install [--ai] [--local]  ·  tollbar hook install --git | --pre-commit | --agents | --codex | --cursor [--ai]  ·  tollbar hook uninstall [--git | --pre-commit | --agents | --codex | --cursor] [--local | --global]',
+        'Usage: tollbar hook install [--ai] [--local]  ·  tollbar hook install --git | --pre-commit | --agents | --codex | --cursor [--ai]  ·  tollbar hook uninstall [--git | --pre-commit | --agents | --codex | --cursor] [--local | --global]',
       ),
     );
   }

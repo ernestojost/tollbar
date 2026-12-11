@@ -63,6 +63,11 @@ export interface ReviewOptions extends RangeOptions {
   cache?: boolean;
   /** What was asked (--task, or the Claude Code conversation): also compared with the change. */
   request?: RequestInput;
+  /**
+   * Only these files belong to the change (the Stop hook: the files this agent session touched).
+   * Everything else is left out of the rules, the AI and the request check, and isn't mentioned.
+   */
+  onlyFiles?: (path: string, status: FileDiff['status']) => boolean;
   onProgress?: (msg: string) => void;
 }
 
@@ -148,6 +153,8 @@ export interface ReviewResult {
   /** The model ids the AI reported (an alias like "sonnet" resolves to one of these). */
   aiModels: string[];
   durationMs: number;
+  /** With onlyFiles: how many changed files were kept, and how many were left out as someone else's. */
+  scoped?: { kept: number; left: number };
   /** red: something major or worse; yellow: only minor; green: nothing. */
   light: 'red' | 'yellow' | 'green';
   gate: Severity | 'none';
@@ -376,6 +383,13 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
       } catch {}
     }
   }
+  let scoped: ReviewResult['scoped'];
+  if (opts.onlyFiles) {
+    const keep = opts.onlyFiles;
+    const kept = all.filter((f) => keep(f.path, f.status));
+    scoped = { kept: kept.length, left: all.length - kept.length };
+    all.splice(0, all.length, ...kept);
+  }
 
   const skipped: string[] = [];
   const files = all.filter((f) => {
@@ -426,6 +440,7 @@ export async function review(opts: ReviewOptions): Promise<ReviewResult> {
     stages: { review: { calls: 0, inputTokens: 0, outputTokens: 0 }, verify: { calls: 0, inputTokens: 0, outputTokens: 0 }, request: { calls: 0, inputTokens: 0, outputTokens: 0 } },
     aiModels: [],
     durationMs: 0,
+    ...(scoped ? { scoped } : {}),
     light: 'green',
     gate: config.gate,
     blocked: false,

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,7 +11,7 @@ import { collectStatus, renderStatus } from '../src/status.ts';
 import { VERSION } from '../src/version.ts';
 import { onPath, resolveCommand, shimTarget as cliShimTarget } from '../src/which.ts';
 // @ts-ignore: plain JavaScript on purpose (it must run without tollbar's dependencies)
-import { EVENTS, shimTarget } from '../plugin/scripts/run.mjs';
+import { compareVersions, EVENTS, pickTollbar, settingsRunTollbar, shimTarget } from '../plugin/scripts/run.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const BIN = join(ROOT, 'bin', 'tollbar.mjs');
@@ -205,7 +205,7 @@ test('launcher: an older tollbar (no beat) is reported once; an up-to-date one c
   const l = launcherSetup();
   try {
     const old = l.run('session-start', {});
-    assert.match(JSON.parse(old.stdout.trim()).systemMessage, /older than 0\.3\.17/);
+    assert.match(JSON.parse(old.stdout.trim()).systemMessage, /older than 0\.3\.25/);
     assert.equal(l.run('session-start', {}).stdout, '');
     const fresh = l.run('session-start', { FAKE_BEAT: '1' });
     assert.equal(fresh.stdout, '');
@@ -458,5 +458,46 @@ test('claude plugin validate accepts the marketplace and the plugin', { skip: !o
     rmSync(env.CLAUDE_CONFIG_DIR, { recursive: true, force: true });
     assert.equal(r.status, 0, `${target}: ${r.stdout}${r.stderr}`);
     assert.match(r.stdout, /Validation passed/);
+  }
+});
+
+test('launcher: with two tollbar installs it runs the newest; versions compare as numbers', () => {
+  assert.equal(compareVersions('0.3.9', '0.3.25'), -1);
+  assert.equal(compareVersions('0.3.25', '0.3.25'), 0);
+  assert.equal(compareVersions('1.0.0-beta.1', '0.9.9'), 1);
+  const dir = mkdtempSync(join(tmpdir(), 'tollbar-pick-'));
+  try {
+    // Two npm-style installs: a shim in a bin folder, the package two levels down.
+    const install = (name: string, version: string) => {
+      const pkg = join(dir, name, 'node_modules', '@ernestojost', 'tollbar');
+      mkdirSync(join(pkg, 'bin'), { recursive: true });
+      writeFileSync(join(pkg, 'package.json'), JSON.stringify({ name: '@ernestojost/tollbar', version }));
+      writeFileSync(join(pkg, 'bin', 'tollbar.mjs'), '');
+      if (WIN) {
+        writeFileSync(join(dir, name, 'tollbar.cmd'), '@ECHO off\r\n"%_prog%"  "%dp0%\\node_modules\\@ernestojost\\tollbar\\bin\\tollbar.mjs" %*\r\n');
+        return join(dir, name, 'tollbar.cmd');
+      }
+      symlinkSync(join(pkg, 'bin', 'tollbar.mjs'), join(dir, name, 'tollbar'));
+      return join(dir, name, 'tollbar');
+    };
+    const old = install('old', '0.3.16');
+    const fresh = install('new', '0.3.25');
+    assert.deepEqual(pickTollbar([old, fresh]), { path: fresh, version: '0.3.25' });
+    assert.deepEqual(pickTollbar([fresh, old]), { path: fresh, version: '0.3.25' });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('launcher: knows when the folder\'s settings already run tollbar\'s Stop hook', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'tollbar-set-'));
+  try {
+    const env = { CLAUDE_PROJECT_DIR: dir, CLAUDE_CONFIG_DIR: join(dir, 'home') } as NodeJS.ProcessEnv;
+    assert.equal(settingsRunTollbar(env), false);
+    mkdirSync(join(dir, '.claude'));
+    writeFileSync(join(dir, '.claude', 'settings.local.json'), JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: 'command', command: 'tollbar hook claude-stop --ai' }] }] } }));
+    assert.equal(settingsRunTollbar(env), true);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });

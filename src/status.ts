@@ -5,13 +5,13 @@ import { spentThisMonth } from './budget.ts';
 import { CONFIG_FILES, isCi, isTrusted, loadConfig, userConfigPath, type Config } from './config.ts';
 import { DEPLOY_REF, git, repoRoot, verify } from './git.ts';
 import { readHistory } from './history.ts';
-import { agentsState, claudeHookIn, hookState, type PrePushState } from './hook.ts';
+import { agentHookIn, agentHooksPath, agentsState, claudeHookIn, hookState, type AgentTarget, type PrePushState } from './hook.ts';
 import { destination, host } from './destination.ts';
 import { PLUGIN_ID, pluginEnabled, readPluginBeat, settingsHookFor } from './plugin.ts';
 import { requestAllowed } from './request.ts';
 import { lang, t } from './i18n.ts';
 import { claudeVersion, gitIgnores, modeLabel, ollamaModels, profileLabel, readUserConfig, testAi, testLine, workflowPath, workflowState } from './setup.ts';
-import { onPath } from './which.ts';
+import { compareVersions, onPath, tollbarInstalls } from './which.ts';
 
 /**
  * `tollbar status`: the setup that applies in this repo, in plain words. It never calls the AI
@@ -51,6 +51,8 @@ export interface Status {
     agents: Array<{ path: string; ai: boolean; tracked: boolean; ignored: boolean }>;
     /** tollbar's Stop hook in a folder above the repo, or in the user's Claude Code settings. */
     claudeElsewhere: Array<{ path: string; ai: boolean; user: boolean }>;
+    /** tollbar's Stop hook in Codex's and Cursor's hooks files (the project's or the user's). */
+    agentHooks: Array<{ target: AgentTarget; path: string; ai: boolean; global: boolean }>;
     workflow?: { path: string; state: 'tollbar' | 'foreign' };
     deploy?: { sha: string; commitsSince: number };
     last?: { at: string; light: string; blocked: boolean; durationMs: number; source: string; ai: string | null };
@@ -133,6 +135,13 @@ function repoStatus(root: string): NonNullable<Status['repo']> {
     preCommit: { ...h.preCommit, hooksPath: h.hooksPath },
     claude: h.claude.map((c) => ({ ...c, ignored: gitIgnores(root, c.local ? '.claude/settings.local.json' : '.claude/settings.json') })),
     claudeElsewhere: claudeElsewhere(root),
+    agentHooks: (['codex', 'cursor'] as const).flatMap((target) =>
+      [false, true].flatMap((global) => {
+        const path = agentHooksPath(target, root, global);
+        const h = agentHookIn(target, path);
+        return h ? [{ target, path, ai: h.ai, global }] : [];
+      }),
+    ),
     agents: [undefined, 'CLAUDE.md', 'GEMINI.md']
       .map((f) => agentsState(root, f))
       .filter((a) => a.state === 'tollbar')
@@ -185,6 +194,18 @@ export async function collectStatus(cwd: string, opts: { version: string; check?
       if (!s.ai.check.ok) problems.push(t(`La prueba de la IA ${testLine(s.ai.check, cfg.ai.provider)}`, `The AI test ${testLine(s.ai.check, cfg.ai.provider)}`));
     }
   }
+  // Several installs (an old global one and a newer one): the hooks may run the old one.
+  const installs = tollbarInstalls();
+  const older = installs.filter((i) => i.version && compareVersions(i.version, opts.version) < 0);
+  if (older.length || new Set(installs.map((i) => i.version ?? '?')).size > 1) {
+    const list = installs.map((i) => `${i.path} (${i.version ?? t('versión desconocida', 'unknown version')})`).join(', ');
+    problems.push(
+      t(
+        `Hay ${installs.length === 1 ? 'una instalación vieja' : `${installs.length} instalaciones`} de tollbar: ${list}. Los hooks pueden estar corriendo una vieja (según qué PATH vea cada programa). Actualizá: npm install -g @ernestojost/tollbar@latest, y borrá las que sobren.`,
+        `There ${installs.length === 1 ? 'is an old tollbar install' : `are ${installs.length} tollbar installs`}: ${list}. Hooks may be running an old one (it depends on the PATH each program sees). Update: npm install -g @ernestojost/tollbar@latest, and remove the extra ones.`,
+      ),
+    );
+  }
   const pl = pluginEnabled(root ?? cwd);
   if (pl) {
     const beat = readPluginBeat();
@@ -203,7 +224,7 @@ export async function collectStatus(cwd: string, opts: { version: string; check?
             ? 'on'
             : 'provider';
     }
-    const hooked = s.repo.prePush.state === 'tollbar' || s.repo.preCommit.state === 'tollbar' || s.repo.prePush.manual || s.repo.preCommit.manual || s.repo.claude.length > 0 || s.repo.agents.length > 0 || pluginReviews;
+    const hooked = s.repo.prePush.state === 'tollbar' || s.repo.preCommit.state === 'tollbar' || s.repo.prePush.manual || s.repo.preCommit.manual || s.repo.claude.length > 0 || s.repo.agents.length > 0 || s.repo.agentHooks.length > 0 || pluginReviews;
     if (hooked && !onPath('tollbar')) {
       problems.push(
         t(
@@ -347,7 +368,15 @@ export function renderStatus(s: Status): string {
       const git = a.ignored ? t('ignorado por git', 'ignored by git') : t('va con el repo si lo commiteás', 'goes with the repo if you commit it');
       return `${t('activo', 'on')}, ${modeLabel(a.ai).padEnd(12)} (${rel(a.path)}, ${git})`;
     });
-    if (!agentLines.length) agentLines.push(t('no instalado (bloque en AGENTS.md para Codex, Cursor y otros)', 'not installed (block in AGENTS.md for Codex, Cursor and others)'));
+    for (const h of r.agentHooks) {
+      const name = h.target === 'codex' ? 'Codex' : 'Cursor';
+      agentLines.push(
+        h.global
+          ? t(`hook de ${name} activo para todos tus proyectos, ${modeLabel(h.ai)} (${h.path})`, `${name} hook on for all your projects, ${modeLabel(h.ai)} (${h.path})`)
+          : t(`hook de ${name} activo, ${modeLabel(h.ai)} (${rel(h.path)})`, `${name} hook on, ${modeLabel(h.ai)} (${rel(h.path)})`),
+      );
+    }
+    if (!agentLines.length) agentLines.push(t('no instalado (tollbar hook install --codex o --cursor, o el bloque de AGENTS.md)', 'not installed (tollbar hook install --codex or --cursor, or the AGENTS.md block)'));
     for (const [i, l] of agentLines.entries()) out.push(`${col('')}${sub(i ? '' : t('otros agentes', 'other agents'))}${l}`);
     if (r.workflow) out.push(`${col('')}${sub('GitHub Actions')}${r.workflow.state === 'tollbar' ? rel(r.workflow.path) : t(`${rel(r.workflow.path)} existe pero no es de tollbar`, `${rel(r.workflow.path)} exists but isn't tollbar's`)}`);
     const dep = r.deploy

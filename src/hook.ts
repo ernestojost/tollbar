@@ -1,10 +1,13 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { git, hasLocalChanges, repoRoot, verify } from './git.ts';
 import { appendHistory } from './history.ts';
 import { codePrompt, notDonePrompt, renderText, requestNotice, sevLabel } from './report.ts';
 import { review, type ReviewResult } from './review.ts';
-import { loadSession, saveSession, sessionBase } from './session.ts';
+import { acquireStopLock, loadSession, repoEntry, saveSession, sessionBase, setRepoEntry, type SessionState } from './session.ts';
+import { candidateRoots, fileIsMine, pathKey, scanTranscript, type Scan } from './attribution.ts';
+import { normalizeStop, type StopContext, type StopInput } from './stopinput.ts';
 import { loadConfig } from './config.ts';
 import { isRequestFinding, requestAllowed, requestFromTranscript, type RequestInput } from './request.ts';
 import { SEVERITY_RANK, type Finding, type Severity } from './types.ts';
@@ -16,18 +19,8 @@ import { hookManager, managerCalls, managerFile, managerSnippet } from './manage
  * If something major or worse shows up, block the stop and hand the findings back to the agent.
  * Docs: https://code.claude.com/docs/en/hooks (Stop: decision "block" + reason; stop_hook_active).
  */
-export interface HookInput {
-  cwd?: string;
-  session_id?: string;
-  stop_hook_active?: boolean;
-  hook_event_name?: string;
-  /** The session's conversation (JSONL): what the person asked, for the request check (hook with AI). */
-  transcript_path?: string;
-  /** The agent's final message: the transcript may not have it yet when Stop fires. */
-  last_assistant_message?: string;
-  background_tasks?: unknown[];
-  permission_mode?: string;
-}
+/** What the agent sends on stdin when it is about to finish: Claude Code, Codex or Cursor (see stopinput.ts). */
+export type HookInput = StopInput;
 
 export interface HookDecision {
   block: boolean;
@@ -86,39 +79,95 @@ export function changedRecently(root: string, minutes: number): boolean {
   return false;
 }
 
+/** Stops in a row that may send the agent back, for agents that don't say it's already a second round. */
+const MAX_BLOCKS_IN_A_ROW = 3;
+/** A second hook for the same stop that starts after the first one finished. */
+const SAME_STOP_MS = 15_000;
+
+/** stop_scope from the config of the folder the session works in; TOLLBAR_STOP_SCOPE wins. */
+function stopScope(dir: string): 'session' | 'all' {
+  const env = process.env.TOLLBAR_STOP_SCOPE?.trim().toLowerCase();
+  if (env === 'all' || env === 'session') return env;
+  try {
+    return loadConfig(dir).stopScope;
+  } catch {
+    return 'session'; // a broken config: the review below reports it
+  }
+}
+
 export async function claudeStop(input: HookInput, opts: { ai: boolean; gate: Severity; checkRegistry?: false }): Promise<HookDecision> {
+  const ctx = normalizeStop(input);
   // Already continuing because of us once: let it stop, never loop.
-  if (input.stop_hook_active) return { block: false, skipped: 'stop_hook_active' };
-  const cwd = input.cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd();
-  const session = input.session_id ? loadSession(input.session_id) : undefined;
-  // What to review in each repo: what the agent committed this session (if anything) plus what is uncommitted.
-  const plans: Array<{ root: string; since?: { base: string; commits: number } }> = [];
+  if (ctx.loop) return { block: false, skipped: 'stop_hook_active' };
+  if (ctx.status !== 'completed') return { block: false, skipped: `status: ${ctx.status}` };
+  const lock = ctx.sessionId ? acquireStopLock(ctx.sessionId) : { release() {} };
+  // The same stop is already being reviewed by another hook (the plugin and a settings entry): stay quiet.
+  if (!lock) return { block: false, skipped: 'otra revisión de este mismo Stop en curso' };
+  try {
+    return await stopReview(input, ctx, opts);
+  } finally {
+    lock.release();
+  }
+}
+
+async function stopReview(input: HookInput, ctx: StopContext, opts: { ai: boolean; gate: Severity; checkRegistry?: false }): Promise<HookDecision> {
+  const cwd = ctx.cwd;
+  const session = ctx.sessionId ? loadSession(ctx.sessionId) : undefined;
+  if (session && ctx.turnKey && session.lastStop?.key === ctx.turnKey && Date.now() - session.lastStop.at < SAME_STOP_MS) {
+    return { block: false, skipped: 'este Stop ya se revisó' };
+  }
   let single: string | undefined;
   try {
     single = repoRoot(cwd);
   } catch {
     // not inside a repo: a workspace folder, handled below
   }
-  // A workspace folder with many repos: the ones this session touched.
-  for (const root of single ? [single] : reposUnder(cwd)) {
-    const since = session ? sessionBase(root, session) : undefined;
-    if (since || (hasLocalChanges(root) && (single || changedRecently(root, RECENT_MINUTES)))) plans.push({ root, since });
+  const repos = single ? [single] : reposUnder(cwd);
+
+  // Which files are this session's: read from the Claude Code transcript. Without it (another agent,
+  // an old Claude Code, stop_scope: all), every uncommitted change counts, as before.
+  let scan: Scan | undefined;
+  if (session && ctx.transcriptPath && (ctx.agent === 'claude' || ctx.agent === 'unknown') && stopScope(single ?? cwd) === 'session') {
+    const read = scanTranscript(ctx.transcriptPath, session.scan, { repos: single ? undefined : repos });
+    if (read.ok) scan = read;
   }
+  const touched = new Set(session?.touched ?? []);
+  const mineNow: string[] = [];
+
+  // What to review in each repo: what the agent committed this session (if anything) plus what is uncommitted.
+  const plans: Array<{ root: string; since?: { base: string; commits: number } }> = [];
+  // A workspace folder with many repos: the ones this session touched.
+  for (const root of scan && !single ? candidateRoots(repos, scan, touched) : repos) {
+    const since = session ? sessionBase(root, session) : undefined;
+    if (since || (hasLocalChanges(root) && (single || scan || changedRecently(root, RECENT_MINUTES)))) plans.push({ root, since });
+  }
+  const remember = (next: SessionState) => {
+    if (!session) return;
+    if (scan) {
+      next.scan = scan.next;
+      next.touched = [...touched, ...mineNow.filter((p) => !touched.has(p))];
+    }
+    saveSession(ctx.sessionId, next);
+  };
   if (!plans.length) {
     // Start counting from here when there is no start point yet (no SessionStart hook: an older
     // install), or when HEAD moved to commits that aren't this session's (a branch switch, a pull):
     // the next Stop then sees exactly what gets committed from now on.
     const head = single && session ? verify(single, 'HEAD') : '';
-    if (single && session && head && session.repos[single]?.reviewedHead !== head) {
-      saveSession(input.session_id, { ...session, repos: { ...session.repos, [single]: { reviewedHead: head, at: Date.now() } } });
+    if (session) {
+      const next = { ...session, repos: { ...session.repos } };
+      const moved = Boolean(single && head && repoEntry(session, single)?.reviewedHead !== head);
+      if (moved) setRepoEntry(next, single!, { reviewedHead: head, at: Date.now() });
+      if (scan || moved) remember(next);
     }
     return { block: false, skipped: 'no hay cambios sin commitear' };
   }
 
-  // What the person asked, read once from the conversation: only with the AI hook, and only where
-  // the settings allow reading it (request_check; by default only when the AI is Claude Code itself).
+  // What the person asked, read once from the conversation: only with the AI hook, only from a Claude
+  // Code transcript, and only where the settings allow reading it (request_check; by default only
+  // when the AI is Claude Code itself).
   let request: RequestInput | undefined;
-  if (opts.ai) {
+  if (opts.ai && ctx.agent !== 'codex' && ctx.agent !== 'cursor') {
     try {
       if (requestAllowed(loadConfig(plans[0].root), 'transcript')) request = requestFromTranscript(input, session, { repos: plans.length, root: plans[0].root });
     } catch {
@@ -132,9 +181,19 @@ export async function claudeStop(input: HookInput, opts: { ai: boolean; gate: Se
   let last: ReviewResult | undefined;
   const handedBack = new Set(session?.handedBack ?? []);
   let requestChecked = Boolean(request);
+  let scoped = false;
   for (const { root, since } of plans) {
     const head = verify(root, 'HEAD');
     const reviewedAt = Date.now();
+    const rootKey = pathKey(root);
+    const onlyFiles = scan
+      ? (p: string) => {
+          const abs = join(root, p);
+          const v = fileIsMine(abs, scan!, touched, { rootKey, mode: single ? 'single' : 'workspace' });
+          if (v === 'mine') mineNow.push(pathKey(abs));
+          return v === 'mine' || (v === 'unknown' && Boolean(single));
+        }
+      : undefined;
     const range = since
       ? {
           since: since.base,
@@ -144,7 +203,7 @@ export async function claudeStop(input: HookInput, opts: { ai: boolean; gate: Se
           ),
         }
       : { uncommitted: true };
-    const prior = session?.repos[root];
+    const prior = session ? repoEntry(session, root) : undefined;
     const result = await review({
       cwd: root,
       ...range,
@@ -153,12 +212,16 @@ export async function claudeStop(input: HookInput, opts: { ai: boolean; gate: Se
       maxFindings: 10,
       checkRegistry: opts.checkRegistry,
       request: request && { ...request, lastHash: prior?.requestHash },
+      onlyFiles,
     });
+    const checked = result.request?.status === 'checked';
+    if (session && head) setRepoEntry(session, root, { reviewedHead: head, at: reviewedAt, requestHash: checked ? result.request!.hash : prior?.requestHash });
+    // Nothing here was this session's work (another session's commits or edits): not reviewed, not shown.
+    if (result.scoped && result.scoped.kept === 0) continue;
+    if (result.scoped?.left) scoped = true;
     appendHistory(result, 'hook');
     last = result;
-    const checked = result.request?.status === 'checked';
     if (request && !checked) requestChecked = false;
-    if (session && head) session.repos[root] = { reviewedHead: head, at: reviewedAt, requestHash: checked ? result.request!.hash : prior?.requestHash };
 
     // Each problem is handed back once per session: if the agent explained it away, it doesn't come back every turn.
     const fresh = [...result.findings, ...result.hidden.filter((f) => f.category === 'unrequested')].filter((f) => !handedBack.has(f.id));
@@ -180,11 +243,17 @@ export async function claudeStop(input: HookInput, opts: { ai: boolean; gate: Se
       notices.push({ root, findings: forPerson, number: (f) => order.indexOf(f) + 1 });
     }
   }
+
+  // Agents that don't say "this is already a second round" (Cursor, unknown ones): after a few stops
+  // in a row that sent the agent back, tell the person instead of sending it back again.
+  const brake = (ctx.agent === 'cursor' || ctx.agent === 'unknown') && (session?.blocks ?? 0) >= MAX_BLOCKS_IN_A_ROW;
+  const willBlock = blocking.length > 0 && !brake;
   if (session) {
-    const next = { ...session, handedBack: [...handedBack] };
+    const next: SessionState = { ...session, handedBack: [...handedBack], blocks: willBlock ? (session.blocks ?? 0) + 1 : 0 };
     // Messages up to here have been compared: from now on only newer ones are "current".
     if (request && requestChecked && request.newestAt) next.requestAt = request.newestAt;
-    saveSession(input.session_id, next);
+    if (ctx.turnKey) next.lastStop = { at: Date.now(), key: ctx.turnKey };
+    remember(next);
   }
 
   const many = plans.length > 1;
@@ -196,7 +265,7 @@ export async function claudeStop(input: HookInput, opts: { ai: boolean; gate: Se
       })
       .filter(Boolean)
       .join('\n\n') || undefined;
-  if (!blocking.length) return { block: false, notice, result: saved[0] ?? last, saved };
+  if (!blocking.length) return { block: false, notice, result: saved[0] ?? last, saved, ...(saved.length ? {} : { skipped: 'ningún cambio es de esta sesión' }) };
 
   const committed = plans.some((p) => p.since);
   const anyCode = blocking.some((r) => r.findings.some((f) => !isRequestFinding(f)));
@@ -215,7 +284,9 @@ export async function claudeStop(input: HookInput, opts: { ai: boolean; gate: Se
       ? t('tollbar comparó lo que pidió el usuario con los cambios de esta sesión.', "tollbar compared what the user asked with this session's changes.")
       : committed
         ? t(`tollbar revisó el trabajo de esta sesión (lo commiteado y lo que no) y encontró problemas que hay que resolver antes de terminar:`, `tollbar reviewed this session's work (committed and not) and found problems to fix before finishing:`)
-        : t(`tollbar revisó los cambios sin commitear y encontró problemas que hay que resolver antes de terminar:`, `tollbar reviewed the uncommitted changes and found problems to fix before finishing:`),
+        : scoped
+          ? t(`tollbar revisó los archivos que cambió esta sesión y encontró problemas que hay que resolver antes de terminar:`, `tollbar reviewed the files this session changed and found problems to fix before finishing:`)
+          : t(`tollbar revisó los cambios sin commitear y encontró problemas que hay que resolver antes de terminar:`, `tollbar reviewed the uncommitted changes and found problems to fix before finishing:`),
     ...blocking.flatMap((r) => ['', ...(many ? [t(`En ${r.root}:`, `In ${r.root}:`)] : []), body(r)]),
     '',
     t(
@@ -224,6 +295,14 @@ export async function claudeStop(input: HookInput, opts: { ai: boolean; gate: Se
     ),
   ].join('\n');
   const firstBlocking = saved.find((r) => r.root === blocking[0].root) ?? blocking[0];
+  if (brake) {
+    // Shown to the person instead: the agent was already sent back several times in a row.
+    const told = t(
+      `tollbar no le devuelve más hallazgos al agente en esta ronda (ya lo hizo ${MAX_BLOCKS_IN_A_ROW} veces seguidas). Para verlos: tollbar review --uncommitted.`,
+      `tollbar won't send more findings back to the agent this round (it already did ${MAX_BLOCKS_IN_A_ROW} times in a row). To see them: tollbar review --uncommitted.`,
+    );
+    return { block: false, notice: [notice, told].filter(Boolean).join('\n\n'), result: firstBlocking, saved };
+  }
   return { block: true, reason, notice, result: firstBlocking, saved };
 }
 
@@ -346,6 +425,112 @@ export function uninstallHook(cwd: string, opts: { local: boolean }): { path: st
   return { path, removed, deleted: false };
 }
 
+
+// ---------------------------------------------------------------------------
+// Codex and Cursor: the same Stop review, wired into their own hook files.
+// Codex: https://developers.openai.com/codex/hooks (same events and answer as Claude Code).
+// Cursor: https://cursor.com/docs/hooks (camelCase events, flat entries, loop_limit).
+
+export type AgentTarget = 'codex' | 'cursor';
+
+/** Where the agent's hooks file is: the project's (.codex/ or .cursor/) or the user's (~/.codex, ~/.cursor). */
+export function agentHooksPath(target: AgentTarget, cwd: string, global: boolean): string {
+  if (target === 'codex') return global ? join(process.env.CODEX_HOME || join(homedir(), '.codex'), 'hooks.json') : join(hookRoot(cwd), '.codex', 'hooks.json');
+  return global ? join(homedir(), '.cursor', 'hooks.json') : join(hookRoot(cwd), '.cursor', 'hooks.json');
+}
+
+const CURSOR_EVENTS = { stop: 'stop', start: 'sessionStart' } as const;
+
+function cursorEntries(settings: any, event: string): any[] {
+  const list = settings?.hooks?.[event];
+  return Array.isArray(list) ? list : [];
+}
+
+/** tollbar's Stop hook in a Codex or Cursor hooks file, if it is there. */
+export function agentHookIn(target: AgentTarget, path: string): { ai: boolean } | undefined {
+  let settings: any;
+  try {
+    settings = readSettings(path);
+  } catch {
+    return undefined;
+  }
+  const h =
+    target === 'codex'
+      ? findEntry(settings, 'Stop', HOOK_MARK)
+      : cursorEntries(settings, CURSOR_EVENTS.stop).find((x: any) => typeof x?.command === 'string' && x.command.startsWith(HOOK_MARK));
+  return h ? { ai: /\s--ai\b/.test(h.command) } : undefined;
+}
+
+/**
+ * Adds (or updates) tollbar's Stop and session-start hooks in Codex's or Cursor's hooks file. Every
+ * other hook stays as it was. Cursor gets loop_limit 1: tollbar sends the agent back at most once a turn.
+ */
+export function installAgentHook(target: AgentTarget, cwd: string, opts: { ai: boolean; global: boolean }): { path: string; command: string; replaced: boolean } {
+  const path = agentHooksPath(target, cwd, opts.global);
+  const settings: any = readSettings(path);
+  const command = `${HOOK_MARK}${opts.ai ? ' --ai' : ''}`;
+  const timeout = opts.ai ? 300 : 60;
+  let replaced: boolean;
+  if (target === 'codex') {
+    replaced = upsertEntry(settings, 'Stop', HOOK_MARK, { type: 'command', command, timeout, statusMessage: 'tollbar: reviewing the changes' });
+    upsertEntry(settings, 'SessionStart', SESSION_MARK, { type: 'command', command: SESSION_MARK, timeout: 10 });
+  } else {
+    settings.version ??= 1;
+    settings.hooks ??= {};
+    const put = (event: string, mark: string, entry: Record<string, unknown>): boolean => {
+      const list = cursorEntries(settings, event).filter((x: any) => !(typeof x?.command === 'string' && x.command.startsWith(mark)));
+      const had = list.length !== cursorEntries(settings, event).length;
+      settings.hooks[event] = [...list, entry];
+      return had;
+    };
+    replaced = put(CURSOR_EVENTS.stop, HOOK_MARK, { command, timeout, loop_limit: 1 });
+    put(CURSOR_EVENTS.start, SESSION_MARK, { command: SESSION_MARK, timeout: 10 });
+  }
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, JSON.stringify(settings, null, 2) + '\n', 'utf8');
+  return { path, command, replaced };
+}
+
+/** Takes tollbar's hooks out of Codex's or Cursor's hooks file; a file left with nothing else is deleted. */
+export function uninstallAgentHook(target: AgentTarget, cwd: string, opts: { global: boolean }): { path: string; removed: number; deleted: boolean } {
+  const path = agentHooksPath(target, cwd, opts.global);
+  if (!existsSync(path)) return { path, removed: 0, deleted: false };
+  const settings: any = readSettings(path);
+  let removed = 0;
+  if (target === 'codex') {
+    for (const event of ['Stop', 'SessionStart']) {
+      const list = settings?.hooks?.[event];
+      if (!Array.isArray(list)) continue;
+      const groups = list
+        .map((group: any) => {
+          if (!Array.isArray(group?.hooks)) return group;
+          const kept = group.hooks.filter((h: any) => !isTollbarEntry(h));
+          removed += group.hooks.length - kept.length;
+          return kept.length === group.hooks.length ? group : { ...group, hooks: kept };
+        })
+        .filter((group: any) => !Array.isArray(group?.hooks) || group.hooks.length > 0);
+      if (groups.length) settings.hooks[event] = groups;
+      else delete settings.hooks[event];
+    }
+  } else {
+    for (const event of Object.values(CURSOR_EVENTS)) {
+      const list = cursorEntries(settings, event);
+      const kept = list.filter((h: any) => !isTollbarEntry(h));
+      removed += list.length - kept.length;
+      if (kept.length) settings.hooks[event] = kept;
+      else if (settings.hooks) delete settings.hooks[event];
+    }
+  }
+  if (!removed) return { path, removed: 0, deleted: false };
+  if (settings.hooks && !Object.keys(settings.hooks).length) delete settings.hooks;
+  const left = Object.keys(settings).filter((k) => !(target === 'cursor' && k === 'version'));
+  if (!left.length) {
+    rmSync(path);
+    return { path, removed, deleted: true };
+  }
+  writeFileSync(path, JSON.stringify(settings, null, 2) + '\n', 'utf8');
+  return { path, removed, deleted: false };
+}
 
 // ---------------------------------------------------------------------------
 // git pre-push hook: review what is about to leave the machine, without any connection to the remote.
