@@ -44,7 +44,15 @@
     "php",
     "github-action",
     "pre-deploy",
-    "vibe-coding"
+    "vibe-coding",
+    "claude-code",
+    "claude-code-plugin",
+    "ai-code-review",
+    "pre-commit",
+    "git-hooks",
+    "security",
+    "ollama",
+    "code-quality"
   ],
   "repository": {
     "type": "git",
