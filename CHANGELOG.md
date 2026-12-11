@@ -2,6 +2,15 @@
 
 What changed in each version of tollbar, newest first. The npm package is [`@ernestojost/tollbar`](https://www.npmjs.com/package/@ernestojost/tollbar); every release also has a `vX.Y.Z` tag, and the GitHub Action follows the moving `v0` tag. Dates are the day the version reached npm (UTC).
 
+## 0.3.24 — 2026-12-11
+
+Docs and package only: tollbar itself works the same as 0.3.23.
+
+- A shorter README, which is also the npm page. Reference details moved to the guide, with a link from each section.
+- The plugin's README says what it runs and what leaves your machine.
+- The GitHub Action is named "tollbar code review", so it can be listed on the GitHub Marketplace. Workflows keep using `ernestojost/tollbar@v0`.
+- More npm keywords, so tollbar shows up in searches for Claude Code, pre-commit and AI code review.
+
 ## 0.3.23 — 2026-12-11
 
 Docs only: tollbar itself works the same as 0.3.22.
