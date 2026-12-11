@@ -11,7 +11,6 @@
   <a href="https://ernestojost.github.io/tollbar/">Website</a> ·
   <a href="https://ernestojost.github.io/tollbar/guide.html">Full guide</a> ·
   <a href="https://github.com/ernestojost/tollbar/blob/main/docs/caught.md">Real bugs it caught</a> ·
-  <a href="https://github.com/ernestojost/tollbar/blob/main/docs/blind-spots.md">What it doesn't see</a> ·
   <a href="https://github.com/ernestojost/tollbar/blob/main/CHANGELOG.md">Changelog</a>
   <br><br>
   <a href="https://github.com/ernestojost/tollbar/actions/workflows/ci.yml"><img src="https://github.com/ernestojost/tollbar/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
@@ -289,9 +288,7 @@ tollbar eval --limit 10    # would tollbar have caught the bugs you already fixe
 2. tollbar reviews that commit as if it were new;
 3. it checks whether those lines were flagged.
 
-Many "fix" commits are about design or copy, which no review can see, so read the misses one by one.
-
-Real bugs tollbar caught, with what it printed at the time: [Caught for real](docs/caught.md). What it misses, and why: [What tollbar doesn't see](docs/blind-spots.md).
+Real bugs tollbar caught, with what it printed at the time: [Caught for real](docs/caught.md).
 
 A [benchmark](docs/benchmark.md) of 33 small changes with bugs we planted ourselves, reviewed 3 times each with Sonnet: 0.3.21 caught 36 of 36 bugs that need the code of a function the change calls (0.3.17: 11 and 12 of 36), with 6 false alarms in 36 clean reviews, none blocking (0.3.17: 9 and 11, with 6 and 8 blocking). The benchmark lives in the repo, not in the npm package: clone it and run `npm run bench`.
 

@@ -2,12 +2,17 @@
 
 What changed in each version of tollbar, newest first. The npm package is [`@ernestojost/tollbar`](https://www.npmjs.com/package/@ernestojost/tollbar); every release also has a `vX.Y.Z` tag, and the GitHub Action follows the moving `v0` tag. Dates are the day the version reached npm (UTC).
 
+## 0.3.23 — 2026-12-11
+
+Docs only: tollbar itself works the same as 0.3.22.
+
+- Removed the docs/blind-spots.md page and its links from the README (the npm page), the guide and the website.
+
 ## 0.3.22 — 2026-12-10
 
 Docs and package only: tollbar itself works the same as 0.3.21.
 
 - The README, which is also the npm page, now shows tollbar with images: the demo run, how a review works, one finding in full, where it runs, and `--dry-run`. Every terminal image is real output.
-- New page: [What tollbar doesn't see](docs/blind-spots.md), with every miss of `tollbar eval` on the author's two projects and why.
 - CHANGELOG.md ships in the npm package.
 
 ## 0.3.21 — 2026-12-09

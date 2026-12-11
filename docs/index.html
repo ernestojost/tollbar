@@ -690,7 +690,7 @@ budget_usd_month: 5   <span class="c"># monthly cap</span></pre>
 <div class="wrap duo">
   <div>
     <h2><span class="en">A false alarm? Say so once.</span><span class="es">¿Una falsa alarma? Decilo una vez.</span></h2>
-    <p class="lead"><span class="en">A reviewer that repeats the same wrong warning stops being read. When the green pencil misses one, you hold it: tell tollbar it isn&rsquo;t a problem and it won&rsquo;t flag it again.</span><span class="es">Un revisor que repite el mismo aviso equivocado deja de leerse. Cuando al lápiz verde se le escapa una, lo agarrás vos: decile a tollbar que no es un problema y no lo vuelve a marcar.</span></p>
+    <p class="lead"><span class="en">A reviewer that repeats the same wrong warning stops being read. If tollbar flags something that isn&rsquo;t a problem for you, say so once and it won&rsquo;t flag it again.</span><span class="es">Un revisor que repite el mismo aviso equivocado deja de leerse. Si tollbar marca algo que para vos no es un problema, decíselo una vez y no lo vuelve a marcar.</span></p>
     <div class="strip">
       <pre>tollbar ignore 2 --reason "on purpose: the id is validated upstream"
 tollbar ignore 3 --rule --path "tools/**" --reason "internal scripts"</pre>
@@ -739,9 +739,9 @@ tollbar stats</pre>
     <ol class="steps">
       <li><span class="en">It finds your own &ldquo;fix&rdquo; commits and, with <code>git blame</code>, the commit that introduced each bug.</span><span class="es">Busca tus propios commits &ldquo;fix&rdquo; y, con <code>git blame</code>, el commit que metió cada bug.</span></li>
       <li><span class="en">It reviews that commit as if it were new.</span><span class="es">Revisa ese commit como si fuera nuevo.</span></li>
-      <li><span class="en">It checks whether it flagged those lines. Read the misses one by one before drawing conclusions.</span><span class="es">Se fija si marcó esas líneas. Mirá los que no agarró uno por uno antes de sacar conclusiones.</span></li>
+      <li><span class="en">It checks whether it flagged those lines.</span><span class="es">Se fija si marcó esas líneas.</span></li>
     </ol>
-    <p class="soft" style="max-width:36em"><span class="en">Real bugs it caught, with what it printed at the time: <a href="https://github.com/ernestojost/tollbar/blob/main/docs/caught.md">Caught for real</a> (in English). What it misses, and why: <a href="https://github.com/ernestojost/tollbar/blob/main/docs/blind-spots.md">What tollbar doesn't see</a>.</span><span class="es">Bugs reales que agarró, con lo que imprimió en su momento: <a href="https://github.com/ernestojost/tollbar/blob/main/docs/caught.md">Caught for real</a> (en inglés). Lo que se le escapa, y por qué: <a href="https://github.com/ernestojost/tollbar/blob/main/docs/blind-spots.md">What tollbar doesn't see</a> (en inglés).</span></p>
+    <p class="soft" style="max-width:36em"><span class="en">Real bugs it caught, with what it printed at the time: <a href="https://github.com/ernestojost/tollbar/blob/main/docs/caught.md">Caught for real</a> (in English).</span><span class="es">Bugs reales que agarró, con lo que imprimió en su momento: <a href="https://github.com/ernestojost/tollbar/blob/main/docs/caught.md">Caught for real</a> (en inglés).</span></p>
   </div>
 </div>
 </section>
